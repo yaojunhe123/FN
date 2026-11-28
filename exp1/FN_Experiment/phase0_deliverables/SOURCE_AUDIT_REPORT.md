@@ -12,4 +12,4 @@
 | `S6_unproved_claim_hygiene` | Checked | 8 | 0 |
 | `S7_hardware_abstraction` | Checked | 14 | 0 |
 | `S8_cold_replay_and_writeonce` | Checked | 1 | 0 |
-| `S9_proprietary_ip_redaction` | Checked | 786 | 0 |
+| `S9_proprietary_ip_redaction` | Checked | 789 | 0 |
