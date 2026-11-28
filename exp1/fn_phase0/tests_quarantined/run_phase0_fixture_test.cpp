@@ -116,6 +116,207 @@ LearnedLaw make_fixture_law(const AstProgram& fast_ast) {
     return l;
 }
 
+std::string read_text_local(const fs::path& p) {
+    std::ifstream ifs(p, std::ios::binary);
+    if (!ifs) return "";
+    std::ostringstream ss;
+    ss << ifs.rdbuf();
+    return ss.str();
+}
+
+std::string fixture_organ0_lean_script() {
+    return
+R"(theorem o0_n0 : getNode? decodedOrgan_0.nodes 0 = some { op := .lit, aux := 0, organId := -1, litVal := 0, c0 := -1, c1 := -1, c2 := -1, c3 := -1 } := by decide
+theorem o0_n1 : getNode? decodedOrgan_0.nodes 1 = some { op := .lit, aux := 0, organId := -1, litVal := 1, c0 := -1, c1 := -1, c2 := -1, c3 := -1 } := by decide
+theorem o0_n2 : getNode? decodedOrgan_0.nodes 2 = some { op := .var, aux := 0, organId := -1, litVal := 0, c0 := -1, c1 := -1, c2 := -1, c3 := -1 } := by decide
+theorem o0_n3 : getNode? decodedOrgan_0.nodes 3 = some { op := .var, aux := 2, organId := -1, litVal := 0, c0 := -1, c1 := -1, c2 := -1, c3 := -1 } := by decide
+theorem o0_n4 : getNode? decodedOrgan_0.nodes 4 = some { op := .var, aux := 3, organId := -1, litVal := 0, c0 := -1, c1 := -1, c2 := -1, c3 := -1 } := by decide
+theorem o0_n5 : getNode? decodedOrgan_0.nodes 5 = some { op := .alu2, aux := 0, organId := -1, litVal := 0, c0 := 4, c1 := 3, c2 := -1, c3 := -1 } := by decide
+theorem o0_n6 : getNode? decodedOrgan_0.nodes 6 = some { op := .forRange, aux := 2, organId := -1, litVal := 0, c0 := 1, c1 := 2, c2 := 0, c3 := 5 } := by decide
+
+theorem o0_slot0 (x n : Int) : getSlot (bindArgs [Value.scalar x] n) 0 = Value.scalar x := rfl
+theorem o0_slot2 (x n i s : Int) : getSlot (setSlot (setSlot (bindArgs [Value.scalar x] n) 2 (Value.scalar i)) (2 + 1) (Value.scalar s)) 2 = Value.scalar i := rfl
+theorem o0_slot3 (x n i s : Int) : getSlot (setSlot (setSlot (bindArgs [Value.scalar x] n) 2 (Value.scalar i)) (2 + 1) (Value.scalar s)) 3 = Value.scalar s := rfl
+
+def o0Step (e : Slots16) (tk : Nat) : Except ExecStatus (Value × Nat) :=
+  evalNode [] [] true 100000 0 decodedOrgan_0 5 e tk 7
+
+theorem o0Step_eq (x n : Int) (done : Nat) (hdom : done < 10000) :
+    o0Step (setSlot (setSlot (bindArgs [Value.scalar x] n) 2 (Value.scalar ((done : Int) + 1))) (2 + 1) (Value.scalar (indepSumRec done))) ((4 + 4 * done) + 1) =
+      .ok (Value.scalar (indepSumRec (done + 1)), 4 + 4 * (done + 1)) := by
+  have hb1 : ¬ (100000 ≤ (4 + 4 * done) + 1) := by omega
+  have hb2 : ¬ (100000 ≤ ((4 + 4 * done) + 1) + 1) := by omega
+  have hb3 : ¬ (100000 ≤ (((4 + 4 * done) + 1) + 1) + 1) := by omega
+  have hv2 : 2 < 16 := by decide
+  have hv3 : 3 < 16 := by decide
+  have hs128 := indepSumRec_inI128 (done + 1) (by omega)
+  have hadd_step : checkedAdd (indepSumRec done) ((done : Int) + 1) = .ok (indepSumRec (done + 1)) := by
+    unfold checkedAdd
+    have heq : indepSumRec done + ((done : Int) + 1) = indepSumRec (done + 1) := rfl
+    rw [heq]; simp only [hs128, ↓reduceIte]
+  have htk : (((4 + 4 * done) + 1) + 1) + 1 + 1 = 4 + 4 * (done + 1) := by omega
+  unfold o0Step
+  simp only [evalNode, o0_n5, o0_n4, o0_n3, o0_slot3, o0_slot2, scalar_lane0,
+    hb1, hb2, hb3, hv2, hv3, aluOfNat, evalAlu2_add, Bind.bind, Except.bind, ↓reduceIte,
+    hadd_step, htk]
+
+theorem organ0_loop_invariant (x n : Int) (rem done : Nat) (hdom : done + rem ≤ 10000) :
+    runForLoop o0Step 2 (bindArgs [Value.scalar x] n) 100000 rem ((done : Int) + 1)
+      (Value.scalar (indepSumRec done)) (4 + 4 * done) =
+      .ok (Value.scalar (indepSumRec (done + rem)), 4 + 4 * (done + rem)) := by
+  induction rem generalizing done with
+  | zero =>
+    have hz : done + 0 = done := Nat.add_zero done
+    rw [hz]; rfl
+  | succ m ih =>
+    have hb0 : ¬ (100000 ≤ 4 + 4 * done) := by omega
+    have hstep := o0Step_eq x n done (by omega)
+    have hcur : ((done : Int) + 1) + 1 = ((done + 1 : Nat) : Int) + 1 := by omega
+    have hadj : (done + 1) + m = done + (m + 1) := by omega
+    rw [runForLoop]
+    simp only [hb0, ↓reduceIte, Bind.bind, Except.bind, hstep, hcur]
+    rw [ih (done + 1) (by omega), hadj]
+
+theorem o0_child1 (env : Slots16) :
+    evalNode [] [] true 100000 0 decodedOrgan_0 1 env 1 7 = .ok (Value.scalar 1, 2) := by
+  have hb : ¬ (100000 ≤ 1) := by decide
+  rw [evalNode.eq_2]; simp only [hb, ↓reduceIte, o0_n1]
+
+theorem o0_child2 (x n : Int) :
+    evalNode [] [] true 100000 0 decodedOrgan_0 2 (bindArgs [Value.scalar x] n) 2 7 = .ok (Value.scalar x, 3) := by
+  have hb : ¬ (100000 ≤ 2) := by decide
+  have hv : 0 < 16 := by decide
+  rw [evalNode.eq_2]; simp only [hb, hv, ↓reduceIte, o0_n2, o0_slot0]
+
+theorem o0_child0 (env : Slots16) :
+    evalNode [] [] true 100000 0 decodedOrgan_0 0 env 3 7 = .ok (Value.scalar 0, 4) := by
+  have hb : ¬ (100000 ≤ 3) := by decide
+  rw [evalNode.eq_2]; simp only [hb, ↓reduceIte, o0_n0]
+
+theorem o0_root6 (k : Nat) (n : Int) (hk0 : k ≠ 0) (hk : k ≤ 10000) :
+    evalNode [] [] true 100000 0 decodedOrgan_0 6 (bindArgs [Value.scalar (k : Int)] n) 0 8 =
+      .ok (Value.scalar (indepSumRec k), 4 + 4 * k) := by
+  have hb0 : ¬ (100000 ≤ 0) := by decide
+  have hv15 : ¬ (15 ≤ 2) := by decide
+  have hge1 : ¬ ((k : Int) < 1) := by omega
+  have hcnt : ((k : Int) - 1 + 1).toNat = k := by omega
+  have hc1 := o0_child1 (bindArgs [Value.scalar (k : Int)] n)
+  have hc2 := o0_child2 (k : Int) n
+  have hc0 := o0_child0 (bindArgs [Value.scalar (k : Int)] n)
+  have hinv := organ0_loop_invariant (k : Int) n k 0 (by omega)
+  have h0z : ((0 : Nat) : Int) + 1 = 1 := rfl
+  have h0s : indepSumRec 0 = 0 := rfl
+  have h0t : 4 + 4 * 0 = 4 := rfl
+  have h0a : 0 + k = k := Nat.zero_add k
+  rw [h0z, h0s, h0t, h0a] at hinv
+  rw [evalNode.eq_2]
+  simp only [Nat.reduceAdd, hb0, hv15, ↓reduceIte, o0_n6, hc1, hc2, hc0, Bind.bind, Except.bind, scalar_lane0, hge1, hcnt]
+  exact hinv
+
+theorem organ0_universal_domain_proof (k : Nat) (hk : k ≤ 10000) :
+    evalProgram decodedOrgan_0 [(k : Int)] [] [] 100000 8 true = .ok (Value.scalar (indepSumRec k)) := by
+  by_cases hk0 : k = 0
+  · subst hk0; decide
+  · have hr6 := o0_root6 k (Int.ofNat 0) hk0 hk
+    have hsafe := indepSumRec_inSafeI64 k (by omega)
+    have hroot : decodedOrgan_0.root = 6 := rfl
+    have har : (decodedOrgan_0.returnArity = 1) = True := by decide
+    unfold evalProgram
+    simp only [List.take, List.map, List.length, hroot, har, hr6, Bind.bind, Except.bind, scalar_lane0, hsafe, ↓reduceIte]
+)";
+}
+
+std::string fixture_organ1_lean_script() {
+    return
+R"(theorem add1_ok (k : Nat) (hk : (k : Int) ≤ 1000000000) : checkedAdd (k : Int) 1 = .ok ((k : Int) + 1) := by
+  have hmi128 : i128Min < 0 := by decide
+  have hma128 : (1000000001 : Int) ≤ i128Max := by decide
+  unfold checkedAdd
+  have hlow : i128Min ≤ (k : Int) + 1 := by omega
+  have hhigh : (k : Int) + 1 ≤ i128Max := by omega
+  have hs : inI128 ((k : Int) + 1) = true := by simp [inI128, hlow, hhigh]
+  simp only [hs, ↓reduceIte]
+
+theorem mul_succ_ok (k : Nat) (hk : (k : Int) ≤ 1000000000) : checkedMul (k : Int) ((k : Int) + 1) = .ok ((k : Int) * ((k : Int) + 1)) := by
+  have hmi128 : i128Min < 0 := by decide
+  have hma128 : (1000000000 : Int) * 1000000001 ≤ i128Max := by decide
+  have hk2 : (k : Int) + 1 ≤ 1000000001 := by omega
+  have hub : (k : Int) * ((k : Int) + 1) ≤ (1000000000 : Int) * 1000000001 :=
+    Int.mul_le_mul hk hk2 (by omega) (by decide)
+  have hlb : 0 ≤ (k : Int) * ((k : Int) + 1) := Int.mul_nonneg (by omega) (by omega)
+  unfold checkedMul
+  have hlow : i128Min ≤ (k : Int) * ((k : Int) + 1) := by omega
+  have hhigh : (k : Int) * ((k : Int) + 1) ≤ i128Max := by omega
+  have hs : inI128 ((k : Int) * ((k : Int) + 1)) = true := by simp [inI128, hlow, hhigh]
+  simp only [hs, ↓reduceIte]
+
+theorem div2_ok (k : Nat) : checkedEdiv ((k : Int) * ((k : Int) + 1)) 2 = .ok (indepSumRec k) := by
+  have hmi128 : i128Min < 0 := by decide
+  have hlb : 0 ≤ (k : Int) * ((k : Int) + 1) := Int.mul_nonneg (by omega) (by omega)
+  unfold checkedEdiv
+  have hne : ¬ ((k : Int) * ((k : Int) + 1) = i128Min ∧ (2 : Int) = -1) := by omega
+  simp only [hne, ↓reduceIte, indepSumRec_ediv_closed]
+
+theorem o1_n0 : getNode? decodedOrgan_1.nodes 0 = some { op := .lit, aux := 0, organId := -1, litVal := 1, c0 := -1, c1 := -1, c2 := -1, c3 := -1 } := by decide
+theorem o1_n1 : getNode? decodedOrgan_1.nodes 1 = some { op := .lit, aux := 0, organId := -1, litVal := 2, c0 := -1, c1 := -1, c2 := -1, c3 := -1 } := by decide
+theorem o1_n2 : getNode? decodedOrgan_1.nodes 2 = some { op := .var, aux := 0, organId := -1, litVal := 0, c0 := -1, c1 := -1, c2 := -1, c3 := -1 } := by decide
+theorem o1_n3 : getNode? decodedOrgan_1.nodes 3 = some { op := .alu2, aux := 0, organId := -1, litVal := 0, c0 := 2, c1 := 0, c2 := -1, c3 := -1 } := by decide
+theorem o1_n4 : getNode? decodedOrgan_1.nodes 4 = some { op := .alu2, aux := 2, organId := -1, litVal := 0, c0 := 2, c1 := 3, c2 := -1, c3 := -1 } := by decide
+theorem o1_n5 : getNode? decodedOrgan_1.nodes 5 = some { op := .alu2, aux := 3, organId := -1, litVal := 0, c0 := 4, c1 := 1, c2 := -1, c3 := -1 } := by decide
+theorem o1_slot0 (x n : Int) : getSlot (bindArgs [Value.scalar x] n) 0 = Value.scalar x := rfl
+
+theorem o1_ev_var (x n : Int) (tk d : Nat) (hbt : ¬ (20 ≤ tk)) :
+    evalNode [] [] true 20 0 decodedOrgan_1 2 (bindArgs [Value.scalar x] n) tk (d + 1) = .ok (Value.scalar x, tk + 1) := by
+  have hv0 : 0 < 16 := by decide
+  rw [evalNode.eq_2]; simp only [hbt, hv0, ↓reduceIte, o1_n2, o1_slot0]
+
+theorem o1_ev_lit0 (env : Slots16) (tk d : Nat) (hbt : ¬ (20 ≤ tk)) :
+    evalNode [] [] true 20 0 decodedOrgan_1 0 env tk (d + 1) = .ok (Value.scalar 1, tk + 1) := by
+  rw [evalNode.eq_2]; simp only [hbt, ↓reduceIte, o1_n0]
+
+theorem o1_ev_lit1 (env : Slots16) (tk d : Nat) (hbt : ¬ (20 ≤ tk)) :
+    evalNode [] [] true 20 0 decodedOrgan_1 1 env tk (d + 1) = .ok (Value.scalar 2, tk + 1) := by
+  rw [evalNode.eq_2]; simp only [hbt, ↓reduceIte, o1_n1]
+
+theorem o1_ev_n3 (x n : Int) (hadd : checkedAdd x 1 = .ok (x + 1)) :
+    evalNode [] [] true 20 0 decodedOrgan_1 3 (bindArgs [Value.scalar x] n) 3 6 = .ok (Value.scalar (x + 1), 6) := by
+  have hb3 : ¬ (20 ≤ 3) := by decide
+  have hv := o1_ev_var x n 4 4 (by decide)
+  have hl := o1_ev_lit0 (bindArgs [Value.scalar x] n) 5 4 (by decide)
+  rw [evalNode.eq_2]
+  simp only [Nat.reduceAdd, hb3, ↓reduceIte, o1_n3, aluOfNat, hv, hl, Bind.bind, Except.bind, scalar_lane0, evalAlu2_add, hadd]
+
+theorem o1_ev_n4 (x n : Int) (hadd : checkedAdd x 1 = .ok (x + 1)) (hmul : checkedMul x (x + 1) = .ok (x * (x + 1))) :
+    evalNode [] [] true 20 0 decodedOrgan_1 4 (bindArgs [Value.scalar x] n) 1 7 = .ok (Value.scalar (x * (x + 1)), 6) := by
+  have hb1 : ¬ (20 ≤ 1) := by decide
+  have hv := o1_ev_var x n 2 5 (by decide)
+  have hn3 := o1_ev_n3 x n hadd
+  rw [evalNode.eq_2]
+  simp only [Nat.reduceAdd, hb1, ↓reduceIte, o1_n4, aluOfNat, hv, hn3, Bind.bind, Except.bind, scalar_lane0, evalAlu2_mul, hmul]
+
+theorem o1_ev_n5 (x n y : Int) (hadd : checkedAdd x 1 = .ok (x + 1)) (hmul : checkedMul x (x + 1) = .ok (x * (x + 1))) (hdiv : checkedEdiv (x * (x + 1)) 2 = .ok y) :
+    evalNode [] [] true 20 0 decodedOrgan_1 5 (bindArgs [Value.scalar x] n) 0 8 = .ok (Value.scalar y, 7) := by
+  have hb0 : ¬ (20 ≤ 0) := by decide
+  have hn4 := o1_ev_n4 x n hadd hmul
+  have hl1 := o1_ev_lit1 (bindArgs [Value.scalar x] n) 6 6 (by decide)
+  rw [evalNode.eq_2]
+  simp only [Nat.reduceAdd, hb0, ↓reduceIte, o1_n5, aluOfNat, hn4, hl1, Bind.bind, Except.bind, scalar_lane0, evalAlu2_div, hdiv]
+
+theorem o1_prog_step (x y : Int) (hadd : checkedAdd x 1 = .ok (x + 1)) (hmul : checkedMul x (x + 1) = .ok (x * (x + 1)))
+    (hdiv : checkedEdiv (x * (x + 1)) 2 = .ok y) (hsafe : inSafeI64 y = true) :
+    evalProgram decodedOrgan_1 [x] [] [] 20 8 true = .ok (Value.scalar y) := by
+  have hn5 := o1_ev_n5 x (Int.ofNat 0) y hadd hmul hdiv
+  have hroot : decodedOrgan_1.root = 5 := rfl
+  have har : (decodedOrgan_1.returnArity = 1) = True := by decide
+  unfold evalProgram
+  simp only [List.take, List.map, List.length, hroot, har, hn5, Bind.bind, Except.bind, scalar_lane0, hsafe, ↓reduceIte]
+
+theorem organ1_universal_domain_proof (k : Nat) (hk : (k : Int) ≤ 1000000000) :
+    evalProgram decodedOrgan_1 [(k : Int)] [] [] 20 8 true = .ok (Value.scalar (indepSumRec k)) :=
+  o1_prog_step (k : Int) (indepSumRec k) (add1_ok k hk) (mul_succ_ok k hk) (div2_ok k) (indepSumRec_inSafeI64 k hk)
+)";
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -124,6 +325,14 @@ int main(int argc, char** argv) {
     fs::path s00_img = exp_root / "phase0_deliverables" / "S00_initial" / "genome.fngenome";
     fs::path sandbox_dir = exp_root / "phase0_deliverables" / "quarantined_fixture_sandbox";
     fs::create_directories(sandbox_dir);
+
+    const fs::path repo_exp1 = exp_root.parent_path().empty() ? fs::current_path() : exp_root.parent_path();
+    std::string spec_preamble = read_text_local(repo_exp1 / "held_out_referee" / "fixture_spec_preamble.leanfrag");
+    if (spec_preamble.empty()) {
+        std::cerr << "[FAIL] Missing held_out_referee/fixture_spec_preamble.leanfrag\n";
+        return 1;
+    }
+    TrustedProofRegistry fixture_proof_registry;
 
     OrganomeState state;
     FnSuperblockPage sb0{};
@@ -153,7 +362,7 @@ int main(int argc, char** argv) {
             cands, ticks, leans, mdl_pre, mdl_pre
         };
 
-        apply_evolution_event(state, ev);
+        apply_evolution_event(state, ev, fixture_proof_registry);
         uint64_t mdl_post = compute_mdl_and_verify_kraft(state, 0).l_active_bits;
         ev.payload_budget_entry.mdl_active_after = mdl_post;
         state.budget_ledger.back().mdl_active_after = mdl_post;
@@ -195,9 +404,26 @@ int main(int argc, char** argv) {
         ev.type = EvolutionEventType::ProofAccepted;
         ev.epoch = 2;
         ev.stage_name = "fixture_pre";
-        ev.description = "Verified proof cert promotes Organ #0 -> Active and binds Route Task #0";
-        ev.payload_cert = {"CERT_FIX_0", "organ", 0, slow_sha, true, true, true, false, 100000, "0<=p0<=10000",
-                           "FNFixtureSpec.organ0_universal_domain_proof", true, true, 2, ""};
+        ev.description = "TrustedProofAuthority verifies Bare Lean universal proof -> promotes Organ #0 -> Active and binds Route Task #0";
+        ProofSubmissionRequest req;
+        req.cert_id = "CERT_FIX_0";
+        req.subject_type = "organ";
+        req.subject_id = 0;
+        req.domain_guard = "0<=p0<=10000";
+        req.domain_upper_bound = 10000ULL;
+        req.bound_uses_int_le = false;
+        req.resource_tick_bound = 100000ULL;
+        req.lean_theorem = "FNFixtureSpec.organ0_universal_domain_proof";
+        req.spec_fn_name = "indepSumRec";
+        req.lean_proof_script = fixture_organ0_lean_script();
+        req.cpp_diff_verified = true;
+        req.issued_epoch = 2;
+        std::string auth_err;
+        if (!TrustedProofAuthority::verify_and_issue(
+                req, state.organs[0], constitution_dir, spec_preamble, fixture_proof_registry, ev.payload_cert, auth_err)) {
+            std::cerr << "[FAIL] TrustedProofAuthority rejected FIX_E01: " << auth_err << "\n";
+            return 1;
+        }
         ev.has_route_update = true;
         ev.target_task_idx = 0;
         ev.target_task_name = "FIXTURE_TASK_0";
@@ -206,7 +432,7 @@ int main(int argc, char** argv) {
 
     const OrganomeState pre_state = state;
     const std::vector<EvolutionEvent> pre_events = events;
-    auto pre_mdl = write_full_snapshot(sandbox_dir / "fixture_pre", pre_state, pre_events, constitution_dir, true, &evolving_img);
+    auto pre_mdl = write_full_snapshot(sandbox_dir / "fixture_pre", pre_state, pre_events, constitution_dir, true, &evolving_img, &fixture_proof_registry);
     fs::copy_file(sandbox_dir / "fixture_pre" / "genome.fngenome", evolving_img, fs::copy_options::overwrite_existing);
 
     {
@@ -285,9 +511,26 @@ int main(int argc, char** argv) {
         ev.type = EvolutionEventType::ProofAccepted;
         ev.epoch = 9;
         ev.stage_name = "fixture_post";
-        ev.description = "All 4 orthogonal certs verified -> promote Organ #1 from CandidateQuarantined to Active";
-        ev.payload_cert = {"CERT_FIX_1", "organ", 1, fast_sha, true, true, true, true, 6, "0<=p0<=1e9",
-                           "FNFixtureSpec.organ1_universal_domain_proof", true, true, 9, ""};
+        ev.description = "TrustedProofAuthority verifies O(1) fast Organ #1 Bare Lean proof -> promote CandidateQuarantined to Active";
+        ProofSubmissionRequest req;
+        req.cert_id = "CERT_FIX_1";
+        req.subject_type = "organ";
+        req.subject_id = 1;
+        req.domain_guard = "0<=p0<=1000000000";
+        req.domain_upper_bound = 1000000000ULL;
+        req.bound_uses_int_le = true;
+        req.resource_tick_bound = 20ULL;
+        req.lean_theorem = "FNFixtureSpec.organ1_universal_domain_proof";
+        req.spec_fn_name = "indepSumRec";
+        req.lean_proof_script = fixture_organ1_lean_script();
+        req.cpp_diff_verified = true;
+        req.issued_epoch = 9;
+        std::string auth_err;
+        if (!TrustedProofAuthority::verify_and_issue(
+                req, state.organs[1], constitution_dir, spec_preamble, fixture_proof_registry, ev.payload_cert, auth_err)) {
+            std::cerr << "[FAIL] TrustedProofAuthority rejected FIX_E08: " << auth_err << "\n";
+            return 1;
+        }
         push_and_commit(std::move(ev), 1, 16, 1);
     }
     {
@@ -344,7 +587,7 @@ int main(int argc, char** argv) {
         push_and_commit(std::move(ev), 10, sp.total_vm_ticks, 0);
     }
 
-    auto post_mdl = write_full_snapshot(sandbox_dir / "fixture_post", state, events, constitution_dir, true, &evolving_img);
+    auto post_mdl = write_full_snapshot(sandbox_dir / "fixture_post", state, events, constitution_dir, true, &evolving_img, &fixture_proof_registry);
     fs::remove(evolving_img);
 
     auto diff = compute_five_layer_diff(pre_state, state, sandbox_dir / "fixture_diff", compute_constitution_bits(constitution_dir));

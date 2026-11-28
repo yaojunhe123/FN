@@ -51,12 +51,67 @@ int main(int argc, char** argv) {
     }
 
     OrganomeState cur = s00_disk;
+    TrustedProofRegistry cold_registry;
+    const auto repo_exp1 = exp_root.parent_path().empty() ? std::filesystem::current_path() : exp_root.parent_path();
+    const auto constitution_dir = exp_root / "constitution";
+    const auto certs_dir = deliv_dir / "quarantined_fixture_sandbox" / "fixture_post" / "proof_certificates";
+    std::string spec_preamble;
+    {
+        std::ifstream sifs(repo_exp1 / "held_out_referee" / "fixture_spec_preamble.leanfrag", std::ios::binary);
+        if (!sifs) {
+            std::cerr << "[FAIL] Missing held_out_referee/fixture_spec_preamble.leanfrag for cold proof replay!\n";
+            return 1;
+        }
+        std::ostringstream ss;
+        ss << sifs.rdbuf();
+        spec_preamble = ss.str();
+    }
+
     std::vector<EventReplayCheck> checks;
     bool intermediate_pre_match = false;
     for (const auto& ev : disk_events) {
         std::string pre_hash = compute_state_canonical_sha256(cur);
         bool pre_ok = (pre_hash == ev.prev_state_sha256);
-        apply_evolution_event(cur, ev);
+        if (ev.type == EvolutionEventType::ProofAccepted) {
+            const OrganPayload* target_org = nullptr;
+            for (const auto& o : cur.organs) {
+                if (o.id == ev.payload_cert.subject_id) { target_org = &o; break; }
+            }
+            std::filesystem::path pfile = certs_dir / (ev.payload_cert.cert_id + ".lean");
+            std::ifstream pifs(pfile, std::ios::binary);
+            if (!target_org || !pifs) {
+                std::cerr << "[FAIL] Missing target organ or proof file " << pfile << " for " << ev.event_id << "\n";
+                return 1;
+            }
+            std::ostringstream pss;
+            pss << pifs.rdbuf();
+            ProofSubmissionRequest req;
+            req.cert_id = ev.payload_cert.cert_id;
+            req.subject_type = ev.payload_cert.subject_type;
+            req.subject_id = ev.payload_cert.subject_id;
+            req.domain_guard = ev.payload_cert.domain_guard;
+            if (!parse_domain_upper_bound(req.domain_guard, req.domain_upper_bound, req.bound_uses_int_le)) {
+                std::cerr << "[FAIL] Unparseable domain_guard in event " << ev.event_id << "\n";
+                return 1;
+            }
+            req.resource_tick_bound = ev.payload_cert.resource_tick_bound;
+            req.lean_theorem = ev.payload_cert.lean_theorem;
+            req.spec_fn_name = "indepSumRec";
+            req.lean_proof_script = pss.str();
+            req.cpp_diff_verified = ev.payload_cert.cpp_diff_verified;
+            req.issued_epoch = ev.payload_cert.issued_epoch;
+
+            ProofCertRecord issued;
+            std::string err;
+            if (!TrustedProofAuthority::verify_and_issue(
+                    req, *target_org, constitution_dir, spec_preamble, cold_registry, issued, err) ||
+                issued.cert_sha256 != ev.payload_cert.cert_sha256) {
+                std::cerr << "[FAIL] Cold Bare Lean authority verification failed on " << ev.event_id << ": "
+                          << (err.empty() ? "cert_sha256 receipt mismatch vs disk .lean script" : err) << "\n";
+                return 1;
+            }
+        }
+        apply_evolution_event(cur, ev, cold_registry);
         std::string post_hash = compute_state_canonical_sha256(cur);
         bool post_ok = (post_hash == ev.post_state_sha256);
         auto mdl = compute_mdl_and_verify_kraft(cur);

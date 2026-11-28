@@ -37,6 +37,8 @@ struct GateResult {
 struct SnapshotAuditResult {
     std::string snapshot_name;
     bool all_passed{false};
+    bool lean_encoding_verified{false};
+    std::string lean_encoding_status;
     std::vector<GateResult> gates;
 };
 
@@ -293,38 +295,7 @@ bool run_bare_lean_file(const fs::path& lean_path, CmdRunOutcome& out) {
     return out.exited_normally;
 }
 
-bool verify_lean_kraft_correspondence(const OrganomeState& st, const fs::path& constitution_dir, const std::string& label) {
-    if (st.organs.size() > 16) return true;
-    const fs::path tmp_lean = fs::temp_directory_path() / ("fn_kraft_iso_" + label + ".lean");
-    std::string kraft_src = read_text_file(constitution_dir / "kraft_prefix_free_proof.lean");
-    if (kraft_src.empty()) return false;
-
-    BitWriter bw;
-    encode_full_organome(bw, st);
-    const auto& bits = bw.bits();
-
-    std::ostringstream os;
-    os << kraft_src << "\nnamespace FNCppCorr_" << label << "\nopen FNKraftCodec\n"
-       << emit_lean_full_organome_term(st, "phiS") << "\n"
-       << "def cppBits : Bits := [";
-    for (size_t i = 0; i < bits.size(); ++i) {
-        if (i) os << ", ";
-        os << (bits[i] ? "true" : "false");
-    }
-    os << "]\n\n"
-       << "set_option maxRecDepth 16384 in\n"
-       << "theorem cpp_equals_lean_encoding : encodeFullOrganome phiS = cppBits := by\n"
-       << "  decide\n"
-       << "end FNCppCorr_" << label << "\n";
-    write_text_file(tmp_lean, os.str());
-
-    CmdRunOutcome out;
-    bool ran = run_bare_lean_file(tmp_lean, out);
-    fs::remove(tmp_lean);
-    return ran && out.exit_code == 0;
-}
-
-// P0-01: Universal Domain Specification & Symbolic Loop-Invariant Proof + Finite Conformance + Strict Negative Rejection!
+// P0-01 + R3-P0-02 + R3-P1-03: Per-Organ TrustedProofAuthority Verification & Strict 4-Way Negative Rejection
 struct LeanVerificationDetails {
     bool finite_conformance_ok{false};
     bool universal_domain_spec_ok{false};
@@ -333,10 +304,18 @@ struct LeanVerificationDetails {
 };
 
 LeanVerificationDetails verify_organs_domain_specs_with_bare_lean(
-    const OrganomeState& st, const fs::path& constitution_dir, const std::string& label) {
+    const OrganomeState& st,
+    const fs::path& snap_dir,
+    const fs::path& repo_exp1,
+    const fs::path& constitution_dir,
+    const std::string& label) {
     LeanVerificationDetails det;
     std::string prim_src = read_text_file(constitution_dir / "primitive_semantics.lean");
-    if (prim_src.empty()) { det.detail = "missing primitive_semantics.lean"; return det; }
+    std::string spec_preamble = read_text_file(repo_exp1 / "held_out_referee" / "fixture_spec_preamble.leanfrag");
+    if (prim_src.empty() || spec_preamble.empty()) {
+        det.detail = "missing primitive_semantics.lean or held_out_referee/fixture_spec_preamble.leanfrag";
+        return det;
+    }
 
     // Part A: Finite Semantic Conformance ({0, 1, 5, 10, 37})
     const fs::path fin_lean = fs::temp_directory_path() / ("fn_fin_" + label + ".lean");
@@ -361,247 +340,15 @@ LeanVerificationDetails verify_organs_domain_specs_with_bare_lean(
         fs::remove(fin_lean);
     }
 
-    // Part B: Universal Domain Specification Proof against independent inductive spec indepSumRec : Nat -> Int
-    // ZERO VM outputs used here — independent inductive specification and symbolic ∀ k domain bounds!
-    const fs::path univ_lean = fs::temp_directory_path() / ("fn_univ_" + label + ".lean");
-    {
-        std::ostringstream os;
-        os << prim_src << "\nnamespace FNUnivSpec_" << label << "\nopen FNConstitutional\n\n"
-           << "-- Independent mathematical task specification (NOT generated from any VM run!)\n"
-           << "def indepSumRec : Nat → Int\n"
-           << "  | 0 => 0\n"
-           << "  | k + 1 => indepSumRec k + ((k : Int) + 1)\n\n"
-           << "theorem indepSumRec_nonneg (k : Nat) : 0 ≤ indepSumRec k := by\n"
-           << "  induction k with\n"
-           << "  | zero => decide\n"
-           << "  | succ m ih => simp only [indepSumRec]; omega\n\n"
-           << "theorem two_mul_indepSumRec (k : Nat) : 2 * indepSumRec k = (k : Int) * ((k : Int) + 1) := by\n"
-           << "  induction k with\n"
-           << "  | zero => rfl\n"
-           << "  | succ m ih =>\n"
-           << "    simp only [indepSumRec]\n"
-           << "    have hc : ((m + 1 : Nat) : Int) = (m : Int) + 1 := by omega\n"
-           << "    rw [hc]\n"
-           << "    have h1 : ((m : Int) + 1) * ((m : Int) + 1 + 1) = ((m : Int) + 1) * ((m : Int) + 1) + ((m : Int) + 1) * 1 := Int.mul_add _ _ _\n"
-           << "    have h2 : ((m : Int) + 1) * ((m : Int) + 1) = (m : Int) * ((m : Int) + 1) + 1 * ((m : Int) + 1) := Int.add_mul _ _ _\n"
-           << "    omega\n\n"
-           << "theorem indepSumRec_ediv_closed (k : Nat) : ediv ((k : Int) * ((k : Int) + 1)) 2 = indepSumRec k := by\n"
-           << "  have h2 := two_mul_indepSumRec k\n"
-           << "  rw [← h2]\n"
-           << "  have hid := ediv_emod_identity (2 * indepSumRec k) 2 (by decide)\n"
-           << "  have hrg := emod_in_half_open_range (2 * indepSumRec k) 2 (by decide)\n"
-           << "  have hna : Int.ofNat (2 : Int).natAbs = 2 := by decide\n"
-           << "  omega\n\n"
-           << "theorem indepSumRec_inI128 (k : Nat) (hk : (k : Int) ≤ 1000000000) : inI128 (indepSumRec k) = true := by\n"
-           << "  have hmi128 : i128Min < 0 := by decide\n"
-           << "  have hma128 : (1000000000 : Int) * 1000000001 ≤ 2 * i128Max := by decide\n"
-           << "  have hk2 : (k : Int) + 1 ≤ 1000000001 := by omega\n"
-           << "  have hub : (k : Int) * ((k : Int) + 1) ≤ (1000000000 : Int) * 1000000001 :=\n"
-           << "    Int.mul_le_mul hk hk2 (by omega) (by decide)\n"
-           << "  have h2 := two_mul_indepSumRec k\n"
-           << "  have hnn := indepSumRec_nonneg k\n"
-           << "  have hlow : i128Min ≤ indepSumRec k := by omega\n"
-           << "  have hhigh : indepSumRec k ≤ i128Max := by omega\n"
-           << "  simp [inI128, hlow, hhigh]\n\n"
-           << "theorem indepSumRec_inSafeI64 (k : Nat) (hk : (k : Int) ≤ 1000000000) : inSafeI64 (indepSumRec k) = true := by\n"
-           << "  have hmi64 : safeI64Min < 0 := by decide\n"
-           << "  have hma64 : (1000000000 : Int) * 1000000001 ≤ 2 * safeI64Max := by decide\n"
-           << "  have hk2 : (k : Int) + 1 ≤ 1000000001 := by omega\n"
-           << "  have hub : (k : Int) * ((k : Int) + 1) ≤ (1000000000 : Int) * 1000000001 :=\n"
-           << "    Int.mul_le_mul hk hk2 (by omega) (by decide)\n"
-           << "  have h2 := two_mul_indepSumRec k\n"
-           << "  have hnn := indepSumRec_nonneg k\n"
-           << "  have hlow : safeI64Min ≤ indepSumRec k := by omega\n"
-           << "  have hhigh : indepSumRec k ≤ safeI64Max := by omega\n"
-           << "  simp [inSafeI64, hlow, hhigh]\n\n"
-           << "theorem scalar_lane0 (x : Int) : (Value.scalar x).lane0 = x := rfl\n"
-           << "theorem evalAlu2_add (a b : Int) : evalAlu2 .add a b = checkedAdd a b := rfl\n"
-           << "theorem evalAlu2_mul (a b : Int) : evalAlu2 .mul a b = checkedMul a b := rfl\n"
-           << "theorem evalAlu2_div (a b : Int) : evalAlu2 .div a b = checkedEdiv a b := rfl\n\n";
-
-        for (size_t oi = 0; oi < st.organs.size(); ++oi) {
-            const auto& org = st.organs[oi];
-            os << emit_lean_ast_program(org.ast, "decodedOrgan_" + std::to_string(org.id)) << "\n";
-            if (org.id == 1u) {
-                os << "theorem add1_ok (k : Nat) (hk : (k : Int) ≤ 1000000000) : checkedAdd (k : Int) 1 = .ok ((k : Int) + 1) := by\n"
-                   << "  have hmi128 : i128Min < 0 := by decide\n"
-                   << "  have hma128 : (1000000001 : Int) ≤ i128Max := by decide\n"
-                   << "  unfold checkedAdd\n"
-                   << "  have hlow : i128Min ≤ (k : Int) + 1 := by omega\n"
-                   << "  have hhigh : (k : Int) + 1 ≤ i128Max := by omega\n"
-                   << "  have hs : inI128 ((k : Int) + 1) = true := by simp [inI128, hlow, hhigh]\n"
-                   << "  simp only [hs, ↓reduceIte]\n\n"
-                   << "theorem mul_succ_ok (k : Nat) (hk : (k : Int) ≤ 1000000000) : checkedMul (k : Int) ((k : Int) + 1) = .ok ((k : Int) * ((k : Int) + 1)) := by\n"
-                   << "  have hmi128 : i128Min < 0 := by decide\n"
-                   << "  have hma128 : (1000000000 : Int) * 1000000001 ≤ i128Max := by decide\n"
-                   << "  have hk2 : (k : Int) + 1 ≤ 1000000001 := by omega\n"
-                   << "  have hub : (k : Int) * ((k : Int) + 1) ≤ (1000000000 : Int) * 1000000001 :=\n"
-                   << "    Int.mul_le_mul hk hk2 (by omega) (by decide)\n"
-                   << "  have hlb : 0 ≤ (k : Int) * ((k : Int) + 1) := Int.mul_nonneg (by omega) (by omega)\n"
-                   << "  unfold checkedMul\n"
-                   << "  have hlow : i128Min ≤ (k : Int) * ((k : Int) + 1) := by omega\n"
-                   << "  have hhigh : (k : Int) * ((k : Int) + 1) ≤ i128Max := by omega\n"
-                   << "  have hs : inI128 ((k : Int) * ((k : Int) + 1)) = true := by simp [inI128, hlow, hhigh]\n"
-                   << "  simp only [hs, ↓reduceIte]\n\n"
-                   << "theorem div2_ok (k : Nat) : checkedEdiv ((k : Int) * ((k : Int) + 1)) 2 = .ok (indepSumRec k) := by\n"
-                   << "  have hmi128 : i128Min < 0 := by decide\n"
-                   << "  have hlb : 0 ≤ (k : Int) * ((k : Int) + 1) := Int.mul_nonneg (by omega) (by omega)\n"
-                   << "  unfold checkedEdiv\n"
-                   << "  have hne : ¬ ((k : Int) * ((k : Int) + 1) = i128Min ∧ (2 : Int) = -1) := by omega\n"
-                   << "  simp only [hne, ↓reduceIte, indepSumRec_ediv_closed]\n\n"
-                   << "theorem o1_n0 : getNode? decodedOrgan_1.nodes 0 = some { op := .lit, aux := 0, organId := -1, litVal := 1, c0 := -1, c1 := -1, c2 := -1, c3 := -1 } := by decide\n"
-                   << "theorem o1_n1 : getNode? decodedOrgan_1.nodes 1 = some { op := .lit, aux := 0, organId := -1, litVal := 2, c0 := -1, c1 := -1, c2 := -1, c3 := -1 } := by decide\n"
-                   << "theorem o1_n2 : getNode? decodedOrgan_1.nodes 2 = some { op := .var, aux := 0, organId := -1, litVal := 0, c0 := -1, c1 := -1, c2 := -1, c3 := -1 } := by decide\n"
-                   << "theorem o1_n3 : getNode? decodedOrgan_1.nodes 3 = some { op := .alu2, aux := 0, organId := -1, litVal := 0, c0 := 2, c1 := 0, c2 := -1, c3 := -1 } := by decide\n"
-                   << "theorem o1_n4 : getNode? decodedOrgan_1.nodes 4 = some { op := .alu2, aux := 2, organId := -1, litVal := 0, c0 := 2, c1 := 3, c2 := -1, c3 := -1 } := by decide\n"
-                   << "theorem o1_n5 : getNode? decodedOrgan_1.nodes 5 = some { op := .alu2, aux := 3, organId := -1, litVal := 0, c0 := 4, c1 := 1, c2 := -1, c3 := -1 } := by decide\n"
-                   << "theorem o1_slot0 (x n : Int) : getSlot (bindArgs [Value.scalar x] n) 0 = Value.scalar x := rfl\n\n"
-                   << "theorem o1_ev_var (x n : Int) (tk d : Nat) (hbt : ¬ (20 ≤ tk)) :\n"
-                   << "    evalNode [] [] true 20 0 decodedOrgan_1 2 (bindArgs [Value.scalar x] n) tk (d + 1) = .ok (Value.scalar x, tk + 1) := by\n"
-                   << "  have hv0 : 0 < 16 := by decide\n"
-                   << "  rw [evalNode.eq_2]; simp only [hbt, hv0, ↓reduceIte, o1_n2, o1_slot0]\n\n"
-                   << "theorem o1_ev_lit0 (env : Slots16) (tk d : Nat) (hbt : ¬ (20 ≤ tk)) :\n"
-                   << "    evalNode [] [] true 20 0 decodedOrgan_1 0 env tk (d + 1) = .ok (Value.scalar 1, tk + 1) := by\n"
-                   << "  rw [evalNode.eq_2]; simp only [hbt, ↓reduceIte, o1_n0]\n\n"
-                   << "theorem o1_ev_lit1 (env : Slots16) (tk d : Nat) (hbt : ¬ (20 ≤ tk)) :\n"
-                   << "    evalNode [] [] true 20 0 decodedOrgan_1 1 env tk (d + 1) = .ok (Value.scalar 2, tk + 1) := by\n"
-                   << "  rw [evalNode.eq_2]; simp only [hbt, ↓reduceIte, o1_n1]\n\n"
-                   << "theorem o1_ev_n3 (x n : Int) (hadd : checkedAdd x 1 = .ok (x + 1)) :\n"
-                   << "    evalNode [] [] true 20 0 decodedOrgan_1 3 (bindArgs [Value.scalar x] n) 3 6 = .ok (Value.scalar (x + 1), 6) := by\n"
-                   << "  have hb3 : ¬ (20 ≤ 3) := by decide\n"
-                   << "  have hv := o1_ev_var x n 4 4 (by decide)\n"
-                   << "  have hl := o1_ev_lit0 (bindArgs [Value.scalar x] n) 5 4 (by decide)\n"
-                   << "  rw [evalNode.eq_2]\n"
-                   << "  simp only [Nat.reduceAdd, hb3, ↓reduceIte, o1_n3, aluOfNat, hv, hl, Bind.bind, Except.bind, scalar_lane0, evalAlu2_add, hadd]\n\n"
-                   << "theorem o1_ev_n4 (x n : Int) (hadd : checkedAdd x 1 = .ok (x + 1)) (hmul : checkedMul x (x + 1) = .ok (x * (x + 1))) :\n"
-                   << "    evalNode [] [] true 20 0 decodedOrgan_1 4 (bindArgs [Value.scalar x] n) 1 7 = .ok (Value.scalar (x * (x + 1)), 6) := by\n"
-                   << "  have hb1 : ¬ (20 ≤ 1) := by decide\n"
-                   << "  have hv := o1_ev_var x n 2 5 (by decide)\n"
-                   << "  have hn3 := o1_ev_n3 x n hadd\n"
-                   << "  rw [evalNode.eq_2]\n"
-                   << "  simp only [Nat.reduceAdd, hb1, ↓reduceIte, o1_n4, aluOfNat, hv, hn3, Bind.bind, Except.bind, scalar_lane0, evalAlu2_mul, hmul]\n\n"
-                   << "theorem o1_ev_n5 (x n y : Int) (hadd : checkedAdd x 1 = .ok (x + 1)) (hmul : checkedMul x (x + 1) = .ok (x * (x + 1))) (hdiv : checkedEdiv (x * (x + 1)) 2 = .ok y) :\n"
-                   << "    evalNode [] [] true 20 0 decodedOrgan_1 5 (bindArgs [Value.scalar x] n) 0 8 = .ok (Value.scalar y, 7) := by\n"
-                   << "  have hb0 : ¬ (20 ≤ 0) := by decide\n"
-                   << "  have hn4 := o1_ev_n4 x n hadd hmul\n"
-                   << "  have hl1 := o1_ev_lit1 (bindArgs [Value.scalar x] n) 6 6 (by decide)\n"
-                   << "  rw [evalNode.eq_2]\n"
-                   << "  simp only [Nat.reduceAdd, hb0, ↓reduceIte, o1_n5, aluOfNat, hn4, hl1, Bind.bind, Except.bind, scalar_lane0, evalAlu2_div, hdiv]\n\n"
-                   << "theorem o1_prog_step (x y : Int) (hadd : checkedAdd x 1 = .ok (x + 1)) (hmul : checkedMul x (x + 1) = .ok (x * (x + 1)))\n"
-                   << "    (hdiv : checkedEdiv (x * (x + 1)) 2 = .ok y) (hsafe : inSafeI64 y = true) :\n"
-                   << "    evalProgram decodedOrgan_1 [x] [] [] 20 8 true = .ok (Value.scalar y) := by\n"
-                   << "  have hn5 := o1_ev_n5 x (Int.ofNat 0) y hadd hmul hdiv\n"
-                   << "  have hroot : decodedOrgan_1.root = 5 := rfl\n"
-                   << "  have har : (decodedOrgan_1.returnArity = 1) = True := by decide\n"
-                   << "  unfold evalProgram\n"
-                   << "  simp only [List.take, List.map, List.length, hroot, har, hn5, Bind.bind, Except.bind, scalar_lane0, hsafe, ↓reduceIte]\n\n"
-                   << "theorem organ1_universal_domain_spec_and_o1_resource (k : Nat) (hk : (k : Int) ≤ 1000000000) :\n"
-                   << "    evalProgram decodedOrgan_1 [(k : Int)] [] [] 20 8 true = .ok (Value.scalar (indepSumRec k)) :=\n"
-                   << "  o1_prog_step (k : Int) (indepSumRec k) (add1_ok k hk) (mul_succ_ok k hk) (div2_ok k) (indepSumRec_inSafeI64 k hk)\n\n";
-            } else if (org.id == 0u) {
-                os << "theorem o0_n0 : getNode? decodedOrgan_0.nodes 0 = some { op := .lit, aux := 0, organId := -1, litVal := 0, c0 := -1, c1 := -1, c2 := -1, c3 := -1 } := by decide\n"
-                   << "theorem o0_n1 : getNode? decodedOrgan_0.nodes 1 = some { op := .lit, aux := 0, organId := -1, litVal := 1, c0 := -1, c1 := -1, c2 := -1, c3 := -1 } := by decide\n"
-                   << "theorem o0_n2 : getNode? decodedOrgan_0.nodes 2 = some { op := .var, aux := 0, organId := -1, litVal := 0, c0 := -1, c1 := -1, c2 := -1, c3 := -1 } := by decide\n"
-                   << "theorem o0_n3 : getNode? decodedOrgan_0.nodes 3 = some { op := .var, aux := 2, organId := -1, litVal := 0, c0 := -1, c1 := -1, c2 := -1, c3 := -1 } := by decide\n"
-                   << "theorem o0_n4 : getNode? decodedOrgan_0.nodes 4 = some { op := .var, aux := 3, organId := -1, litVal := 0, c0 := -1, c1 := -1, c2 := -1, c3 := -1 } := by decide\n"
-                   << "theorem o0_n5 : getNode? decodedOrgan_0.nodes 5 = some { op := .alu2, aux := 0, organId := -1, litVal := 0, c0 := 4, c1 := 3, c2 := -1, c3 := -1 } := by decide\n"
-                   << "theorem o0_n6 : getNode? decodedOrgan_0.nodes 6 = some { op := .forRange, aux := 2, organId := -1, litVal := 0, c0 := 1, c1 := 2, c2 := 0, c3 := 5 } := by decide\n\n"
-                   << "theorem o0_slot0 (x n : Int) : getSlot (bindArgs [Value.scalar x] n) 0 = Value.scalar x := rfl\n"
-                   << "theorem o0_slot2 (x n i s : Int) : getSlot (setSlot (setSlot (bindArgs [Value.scalar x] n) 2 (Value.scalar i)) (2 + 1) (Value.scalar s)) 2 = Value.scalar i := rfl\n"
-                   << "theorem o0_slot3 (x n i s : Int) : getSlot (setSlot (setSlot (bindArgs [Value.scalar x] n) 2 (Value.scalar i)) (2 + 1) (Value.scalar s)) 3 = Value.scalar s := rfl\n\n"
-                   << "def o0Step (e : Slots16) (tk : Nat) : Except ExecStatus (Value × Nat) :=\n"
-                   << "  evalNode [] [] true 100000 0 decodedOrgan_0 5 e tk 7\n\n"
-                   << "theorem o0Step_eq (x n : Int) (done : Nat) (hdom : done < 10000) :\n"
-                   << "    o0Step (setSlot (setSlot (bindArgs [Value.scalar x] n) 2 (Value.scalar ((done : Int) + 1))) (2 + 1) (Value.scalar (indepSumRec done))) ((4 + 4 * done) + 1) =\n"
-                   << "      .ok (Value.scalar (indepSumRec (done + 1)), 4 + 4 * (done + 1)) := by\n"
-                   << "  have hb1 : ¬ (100000 ≤ (4 + 4 * done) + 1) := by omega\n"
-                   << "  have hb2 : ¬ (100000 ≤ ((4 + 4 * done) + 1) + 1) := by omega\n"
-                   << "  have hb3 : ¬ (100000 ≤ (((4 + 4 * done) + 1) + 1) + 1) := by omega\n"
-                   << "  have hv2 : 2 < 16 := by decide\n"
-                   << "  have hv3 : 3 < 16 := by decide\n"
-                   << "  have hs128 := indepSumRec_inI128 (done + 1) (by omega)\n"
-                   << "  have hadd_step : checkedAdd (indepSumRec done) ((done : Int) + 1) = .ok (indepSumRec (done + 1)) := by\n"
-                   << "    unfold checkedAdd\n"
-                   << "    have heq : indepSumRec done + ((done : Int) + 1) = indepSumRec (done + 1) := rfl\n"
-                   << "    rw [heq]; simp only [hs128, ↓reduceIte]\n"
-                   << "  have htk : (((4 + 4 * done) + 1) + 1) + 1 + 1 = 4 + 4 * (done + 1) := by omega\n"
-                   << "  unfold o0Step\n"
-                   << "  simp only [evalNode, o0_n5, o0_n4, o0_n3, o0_slot3, o0_slot2, scalar_lane0,\n"
-                   << "    hb1, hb2, hb3, hv2, hv3, aluOfNat, evalAlu2_add, Bind.bind, Except.bind, ↓reduceIte,\n"
-                   << "    hadd_step, htk]\n\n"
-                   << "theorem organ0_loop_invariant (x n : Int) (rem done : Nat) (hdom : done + rem ≤ 10000) :\n"
-                   << "    runForLoop o0Step 2 (bindArgs [Value.scalar x] n) 100000 rem ((done : Int) + 1)\n"
-                   << "      (Value.scalar (indepSumRec done)) (4 + 4 * done) =\n"
-                   << "      .ok (Value.scalar (indepSumRec (done + rem)), 4 + 4 * (done + rem)) := by\n"
-                   << "  induction rem generalizing done with\n"
-                   << "  | zero =>\n"
-                   << "    have hz : done + 0 = done := Nat.add_zero done\n"
-                   << "    rw [hz]; rfl\n"
-                   << "  | succ m ih =>\n"
-                   << "    have hb0 : ¬ (100000 ≤ 4 + 4 * done) := by omega\n"
-                   << "    have hstep := o0Step_eq x n done (by omega)\n"
-                   << "    have hcur : ((done : Int) + 1) + 1 = ((done + 1 : Nat) : Int) + 1 := by omega\n"
-                   << "    have hadj : (done + 1) + m = done + (m + 1) := by omega\n"
-                   << "    rw [runForLoop]\n"
-                   << "    simp only [hb0, ↓reduceIte, Bind.bind, Except.bind, hstep, hcur]\n"
-                   << "    rw [ih (done + 1) (by omega), hadj]\n\n"
-                   << "theorem o0_child1 (env : Slots16) :\n"
-                   << "    evalNode [] [] true 100000 0 decodedOrgan_0 1 env 1 7 = .ok (Value.scalar 1, 2) := by\n"
-                   << "  have hb : ¬ (100000 ≤ 1) := by decide\n"
-                   << "  rw [evalNode.eq_2]; simp only [hb, ↓reduceIte, o0_n1]\n\n"
-                   << "theorem o0_child2 (x n : Int) :\n"
-                   << "    evalNode [] [] true 100000 0 decodedOrgan_0 2 (bindArgs [Value.scalar x] n) 2 7 = .ok (Value.scalar x, 3) := by\n"
-                   << "  have hb : ¬ (100000 ≤ 2) := by decide\n"
-                   << "  have hv : 0 < 16 := by decide\n"
-                   << "  rw [evalNode.eq_2]; simp only [hb, hv, ↓reduceIte, o0_n2, o0_slot0]\n\n"
-                   << "theorem o0_child0 (env : Slots16) :\n"
-                   << "    evalNode [] [] true 100000 0 decodedOrgan_0 0 env 3 7 = .ok (Value.scalar 0, 4) := by\n"
-                   << "  have hb : ¬ (100000 ≤ 3) := by decide\n"
-                   << "  rw [evalNode.eq_2]; simp only [hb, ↓reduceIte, o0_n0]\n\n"
-                   << "theorem o0_root6 (k : Nat) (n : Int) (hk0 : k ≠ 0) (hk : k ≤ 10000) :\n"
-                   << "    evalNode [] [] true 100000 0 decodedOrgan_0 6 (bindArgs [Value.scalar (k : Int)] n) 0 8 =\n"
-                   << "      .ok (Value.scalar (indepSumRec k), 4 + 4 * k) := by\n"
-                   << "  have hb0 : ¬ (100000 ≤ 0) := by decide\n"
-                   << "  have hv15 : ¬ (15 ≤ 2) := by decide\n"
-                   << "  have hge1 : ¬ ((k : Int) < 1) := by omega\n"
-                   << "  have hcnt : ((k : Int) - 1 + 1).toNat = k := by omega\n"
-                   << "  have hc1 := o0_child1 (bindArgs [Value.scalar (k : Int)] n)\n"
-                   << "  have hc2 := o0_child2 (k : Int) n\n"
-                   << "  have hc0 := o0_child0 (bindArgs [Value.scalar (k : Int)] n)\n"
-                   << "  have hinv := organ0_loop_invariant (k : Int) n k 0 (by omega)\n"
-                   << "  have h0z : ((0 : Nat) : Int) + 1 = 1 := rfl\n"
-                   << "  have h0s : indepSumRec 0 = 0 := rfl\n"
-                   << "  have h0t : 4 + 4 * 0 = 4 := rfl\n"
-                   << "  have h0a : 0 + k = k := Nat.zero_add k\n"
-                   << "  rw [h0z, h0s, h0t, h0a] at hinv\n"
-                   << "  rw [evalNode.eq_2]\n"
-                   << "  simp only [Nat.reduceAdd, hb0, hv15, ↓reduceIte, o0_n6, hc1, hc2, hc0, Bind.bind, Except.bind, scalar_lane0, hge1, hcnt]\n"
-                   << "  exact hinv\n\n"
-                   << "theorem organ0_universal_domain_spec (k : Nat) (hk : k ≤ 10000) :\n"
-                   << "    evalProgram decodedOrgan_0 [(k : Int)] [] [] 100000 8 true = .ok (Value.scalar (indepSumRec k)) := by\n"
-                   << "  by_cases hk0 : k = 0\n"
-                   << "  · subst hk0; decide\n"
-                   << "  · have hr6 := o0_root6 k (Int.ofNat 0) hk0 hk\n"
-                   << "    have hsafe := indepSumRec_inSafeI64 k (by omega)\n"
-                   << "    have hroot : decodedOrgan_0.root = 6 := rfl\n"
-                   << "    have har : (decodedOrgan_0.returnArity = 1) = True := by decide\n"
-                   << "    unfold evalProgram\n"
-                   << "    simp only [List.take, List.map, List.length, hroot, har, hr6, Bind.bind, Except.bind, scalar_lane0, hsafe, ↓reduceIte]\n\n";
-            }
-        }
-        os << "end FNUnivSpec_" << label << "\n";
-        write_text_file(univ_lean, os.str());
-        CmdRunOutcome out;
-        bool ok_exec = run_bare_lean_file(univ_lean, out);
-        det.universal_domain_spec_ok = ok_exec && (out.exit_code == 0);
-        if (!det.universal_domain_spec_ok) {
-            std::string tail = out.output.size() > 300 ? out.output.substr(out.output.size() - 300) : out.output;
-            det.detail = "univ_lean_failed: " + tail;
-        }
-        fs::remove(univ_lean);
+    // Part B: Per-organ independent Bare Lean verification via TrustedProofAuthority (ZERO hardcoded organ IDs!)
+    auto cov_rep = verify_all_organs_via_proof_authority(
+        st, snap_dir / "proof_certificates", constitution_dir, spec_preamble, "indepSumRec");
+    det.universal_domain_spec_ok = cov_rep.all_active_or_routed_proved;
+    if (!det.universal_domain_spec_ok) {
+        det.detail = "univ_lean_failed: " + cov_rep.detail;
     }
 
-    // Part C: Strict Negative Rejection Test (MUST exit 1 with LOGICAL proof error, NEVER syntax/parse error!)
+    // Part C: Strict Negative Rejection Test using 4-way classifier (ONLY LogicalCounterexampleRefuted!)
     const fs::path neg_lean = fs::temp_directory_path() / ("fn_neg_" + label + ".lean");
     {
         std::ostringstream os;
@@ -612,26 +359,18 @@ LeanVerificationDetails verify_organs_domain_specs_with_bare_lean(
            << "  decide\n"
            << "end FNNegCheck_" << label << "\n";
         write_text_file(neg_lean, os.str());
-        CmdRunOutcome out;
-        bool exited = run_bare_lean_file(neg_lean, out);
-        bool is_logical_reject = ((out.output.find("Tactic `decide` proved that the proposition") != std::string::npos &&
-                                   out.output.find("is false") != std::string::npos) ||
-                                  out.output.find("tactic `decide` failed") != std::string::npos ||
-                                  out.output.find("failed to reduce") != std::string::npos ||
-                                  out.output.find("unsolved goals") != std::string::npos);
-        bool is_syntax_err = (out.output.find("unexpected token") != std::string::npos ||
-                              out.output.find("unknown identifier") != std::string::npos ||
-                              out.output.find("failed to open") != std::string::npos);
-        det.strict_negative_rejected_ok = exited && (out.exit_code != 0) && is_logical_reject && !is_syntax_err;
+        BareLeanCmdOutcome neg_out = run_bare_lean_cmd(neg_lean);
+        LeanCheckClassification neg_cls = classify_lean_outcome(neg_out);
+        det.strict_negative_rejected_ok = (neg_cls == LeanCheckClassification::LogicalCounterexampleRefuted);
         if (!det.strict_negative_rejected_ok) {
-            std::string tail = out.output.size() > 260 ? out.output.substr(out.output.size() - 260) : out.output;
-            det.detail += " neg_reject_invalid: " + tail;
+            std::string tail = neg_out.output.size() > 260 ? neg_out.output.substr(neg_out.output.size() - 260) : neg_out.output;
+            det.detail += " neg_reject_invalid(" + std::string(lean_classification_name(neg_cls)) + "): " + tail;
         }
         fs::remove(neg_lean);
     }
 
     if (det.finite_conformance_ok && det.universal_domain_spec_ok && det.strict_negative_rejected_ok) {
-        det.detail = "finite_conf=PASS universal_domain_spec=PASS strict_logical_neg_reject=PASS";
+        det.detail = "finite_conf=PASS " + cov_rep.detail + " strict_logical_neg_reject=PASS";
     }
     return det;
 }
@@ -652,7 +391,8 @@ SnapshotAuditResult verify_single_snapshot(
         "search_state.json", "counterexamples.jsonl", "provenance.jsonl",
         "events/event_stream.jsonl", "events/event_stream.kraft.bin",
         "dependency_graph.dot", "lineage_graph.dot",
-        "proof_certificates/certs.json", "generated.cpp", "executable.so",
+        "proof_certificates/certs.json", "proof_certificates/proof_coverage_manifest.json",
+        "generated.cpp", "executable.so",
         "rng_state.json", "environment.lock", "metrics.json",
         "capability_profile.json", "evidence_chains_triad.json",
         "bottleneck_map.json", "math_frontier.json", "attention_allocation.json",
@@ -723,7 +463,9 @@ SnapshotAuditResult verify_single_snapshot(
         using EvalTaskFullFn  = int32_t(*)(uint32_t, const int64_t*, uint8_t, const int64_t*, int32_t, uint64_t, int64_t*, uint8_t*, uint64_t*, int32_t*);
         auto fn_org = reinterpret_cast<EvalOrganFullFn>(dlsym(handle, "fn_eval_organ_full"));
         auto fn_tsk = reinterpret_cast<EvalTaskFullFn>(dlsym(handle, "fn_eval_task_full"));
-        if (fn_org && fn_tsk) {
+        void* fn_org_128 = dlsym(handle, "fn_eval_organ_i128");
+        void* fn_tsk_128 = dlsym(handle, "fn_eval_task_i128");
+        if (fn_org && fn_tsk && fn_org_128 && fn_tsk_128) {
             func_ok = true;
             std::vector<int64_t> trace{1, 3, 6, 10, 15};
             std::vector<int64_t> edge_vals = {0, 1, 2, 10, 100, -5, 1000};
@@ -891,35 +633,29 @@ SnapshotAuditResult verify_single_snapshot(
         encode_active_computational_core(bw_wt, m_wt);
         if (bw_wt.bits() == bw_base.bits()) sens_ok = false;
     }
-    bool lean_iso_ok = expect_pristine_s00 ? verify_lean_kraft_correspondence(restored, constitution_dir, out.snapshot_name) : true;
-    out.gates.push_back({6, "Lossless 1-to-1 Kraft + Complete Active MDL Sensitivity",
-                         mdl.full_state_lossless_eq_ok && mdl.kraft_roundtrip_ok && mdl.prefix_free_canary_ok && sens_ok && lean_iso_ok,
+    auto lean_corr = verify_lean_kraft_correspondence_exact(restored, constitution_dir, out.snapshot_name);
+    out.lean_encoding_verified = lean_corr.verified;
+    out.lean_encoding_status = lean_corr.label;
+    const bool lean_gate_ok = (lean_corr.status == LeanKraftCorrStatus::VerifiedExact) ||
+                              (lean_corr.status == LeanKraftCorrStatus::UnverifiedOutOfScope && lean_corr.bit_length > 4096);
+    out.gates.push_back({6, "Lossless 1-to-1 Kraft + Complete Active MDL Sensitivity + Explicit Lean Coverage",
+                         mdl.full_state_lossless_eq_ok && mdl.kraft_roundtrip_ok && mdl.prefix_free_canary_ok && sens_ok && lean_gate_ok,
                          "active_bits=" + std::to_string(mdl.l_active_bits) + " archive_bits=" + std::to_string(mdl.l_archive_bits) +
-                         (expect_pristine_s00 ? (lean_iso_ok ? " lean_eq_cpp=PASS" : " lean_eq_cpp=FAIL") : " active_mdl_billed=PASS")});
+                         " lean_kraft_corr=" + lean_corr.label});
 
-    // Gate 7: Finite Conformance + Universal Domain Spec Lean Proof + Strict Negative Rejection
+    // Gate 7: Finite Conformance + Per-Organ TrustedProofAuthority Lean Proof + Strict Negative Rejection
     bool cert_ok = false;
     std::string cert_detail;
+    const fs::path repo_exp1 = exp_root.parent_path().empty() ? fs::current_path() : exp_root.parent_path();
     if (restored.organs.empty()) {
         cert_ok = restored.proof_certs.empty();
         cert_detail = "0 organs / 0 certs (S00 pristine)";
     } else {
-        cert_ok = !restored.proof_certs.empty();
-        for (const auto& c : restored.proof_certs) {
-            bool found_org = false;
-            for (const auto& o : restored.organs) {
-                if (o.id == c.subject_id && o.ast_sha256 == c.ast_sha256 &&
-                    c.semantic_cert && c.safety_cert && c.termination_cert && c.lean_verified) {
-                    found_org = true;
-                }
-            }
-            if (!found_org) cert_ok = false;
-        }
-        auto ldet = verify_organs_domain_specs_with_bare_lean(restored, constitution_dir, out.snapshot_name);
-        cert_ok = cert_ok && ldet.finite_conformance_ok && ldet.universal_domain_spec_ok && ldet.strict_negative_rejected_ok;
+        auto ldet = verify_organs_domain_specs_with_bare_lean(restored, snap_dir, repo_exp1, constitution_dir, out.snapshot_name);
+        cert_ok = ldet.finite_conformance_ok && ldet.universal_domain_spec_ok && ldet.strict_negative_rejected_ok;
         cert_detail = ldet.detail;
     }
-    out.gates.push_back({7, "Finite Conformance + Universal Domain Spec Lean Proof (+ Strict Reject)", cert_ok, cert_detail});
+    out.gates.push_back({7, "Finite Conformance + Per-Organ TrustedProofAuthority (+ Strict Reject)", cert_ok, cert_detail});
 
     // Gate 8: Provenance, Lineage, Proof-Gate L5 State, & Event DAG Referential Integrity
     bool prov_ok = true;
@@ -957,11 +693,12 @@ SnapshotAuditResult verify_single_snapshot(
             no_leak = false;
         }
     }
-    // Execute actual learner_sandbox_probe under libfn_learner_guard.so
+    // Execute BOTH LD_PRELOAD guard AND Linux kernel namespace + pivot_root + EROFS C0 jail probe
     bool os_guard_ok = false;
-    const fs::path repo_exp1 = exp_root.parent_path().empty() ? fs::current_path() : exp_root.parent_path();
+    bool kernel_jail_ok = false;
     const fs::path guard_so = repo_exp1 / "fn_phase0" / "bin" / "libfn_learner_guard.so";
     const fs::path probe_bin = repo_exp1 / "fn_phase0" / "bin" / "learner_sandbox_probe";
+    const fs::path jail_bin = repo_exp1 / "fn_phase0" / "bin" / "c0_kernel_jail_probe";
     if (fs::exists(guard_so) && fs::exists(probe_bin)) {
         std::string deny_env = (repo_exp1 / "held_out_referee").string() + ":" +
                                (repo_exp1 / "fn_phase0" / "tests_quarantined").string() + ":quarantined_fixture";
@@ -973,8 +710,13 @@ SnapshotAuditResult verify_single_snapshot(
         CmdRunOutcome sbox_out = run_capture_cmd(cmd);
         os_guard_ok = sbox_out.exited_normally && (sbox_out.exit_code == 0);
     }
-    out.gates.push_back({9, "Cleanroom Constitution & OS Sandbox Access Isolation", no_leak && os_guard_ok,
-                         (no_leak && os_guard_ok) ? "cleanroom=PASS os_guard_denied_referee_and_fixtures=PASS" : "ISOLATION FAILURE"});
+    if (fs::exists(jail_bin)) {
+        CmdRunOutcome j_out = run_capture_cmd("\"" + jail_bin.string() + "\" \"" + exp_root.string() + "\"");
+        kernel_jail_ok = j_out.exited_normally && (j_out.exit_code == 0);
+    }
+    out.gates.push_back({9, "Cleanroom Constitution, Kernel VFS Jail & OS Sandbox Isolation", no_leak && os_guard_ok && kernel_jail_ok,
+                         (no_leak && os_guard_ok && kernel_jail_ok) ? "cleanroom=PASS kernel_pivot_erofs_ipc=PASS ld_preload_eacces=PASS"
+                                                                   : "ISOLATION FAILURE"});
 
     // Gate 10: Physical Page-Level Byte-for-Byte Write-Once Immutability across Evolution
     bool wo_ok = true;
@@ -1054,7 +796,10 @@ int main(int argc, char** argv) {
         const auto& ar = all[si];
         if (!ar.all_passed) overall = false;
         js << "    {\"snapshot\": \"" << ar.snapshot_name << "\", \"all_passed\": "
-           << (ar.all_passed ? "true" : "false") << ", \"gates\": [\n";
+           << (ar.all_passed ? "true" : "false")
+           << ", \"lean_encoding_verified\": " << (ar.lean_encoding_verified ? "true" : "false")
+           << ", \"lean_encoding_status\": \"" << json_escape(ar.lean_encoding_status)
+           << "\", \"gates\": [\n";
         md << "## Snapshot: `" << ar.snapshot_name << "` — **" << (ar.all_passed ? "10/10 PASS" : "FAIL") << "**\n\n"
            << "| Gate | Verification Item | Status | Evidence |\n| :---: | :--- | :---: | :--- |\n";
         for (size_t gi = 0; gi < ar.gates.size(); ++gi) {

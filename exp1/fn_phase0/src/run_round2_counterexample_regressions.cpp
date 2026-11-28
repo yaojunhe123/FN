@@ -1,4 +1,4 @@
-// Round-2 Defect-Reproducing Counterexample & Post-Fix Regression Suite (CE-01 .. CE-09)
+// Round-2/3 Defect-Reproducing Counterexample & Post-Fix Regression Suite (CE-01 .. CE-15)
 #include "../include/whitebox_snapshot_engine.hpp"
 
 #include <cstdlib>
@@ -91,6 +91,7 @@ int main(int argc, char** argv) {
     // CE-02 (P0-02): Proof Gate Blocks Unverified Route Entry & Uncertified Superseding
     {
         OrganomeState st;
+        TrustedProofRegistry empty_reg;
         AstProgram dummy; dummy.root = dummy.add({AstOp::Lit, 0, -1, 7, {-1, -1, -1, -1}});
 
         EvolutionEvent ev_bad_route;
@@ -101,10 +102,10 @@ int main(int argc, char** argv) {
         ev_bad_route.payload_organ.ast = dummy;
         ev_bad_route.has_route_update = true;
         bool blocked_direct_route = false;
-        try { apply_evolution_event(st, ev_bad_route); } catch (const std::runtime_error&) { blocked_direct_route = true; }
+        try { apply_evolution_event(st, ev_bad_route, empty_reg); } catch (const std::runtime_error&) { blocked_direct_route = true; }
 
         ev_bad_route.has_route_update = false;
-        apply_evolution_event(st, ev_bad_route);
+        apply_evolution_event(st, ev_bad_route, empty_reg);
         bool stays_quarantined = (st.find_status(0)->state == LifecycleState::CandidateQuarantined);
 
         EvolutionEvent ev_bad_sup;
@@ -113,7 +114,7 @@ int main(int argc, char** argv) {
         ev_bad_sup.target_organ_id = 0;
         ev_bad_sup.replacement_organ_id = 0; // still CandidateQuarantined!
         bool blocked_quarantined_sup = false;
-        try { apply_evolution_event(st, ev_bad_sup); } catch (const std::runtime_error&) { blocked_quarantined_sup = true; }
+        try { apply_evolution_event(st, ev_bad_sup, empty_reg); } catch (const std::runtime_error&) { blocked_quarantined_sup = true; }
 
         results.push_back({"CE-02", "P0-02 Proof Gate Blocks CandidateQuarantined Route & Supersede",
                            blocked_direct_route && stays_quarantined && blocked_quarantined_sup,
@@ -310,20 +311,227 @@ int main(int argc, char** argv) {
                            eng_p5_rejected_bad_law && labeled, "eng_p5_rejected_const55=PASS harness_labeled=PASS"});
     }
 
-    // CE-09 (P1-04): Live OS Preload Guard Allows Cleanroom Grammar & Denies Referee/Fixture/Exp2 Paths
+    // CE-09 (P1-04): Live OS Preload Guard Allows Cleanroom Grammar & Strictly Requires EACCES (Rejects ENOENT Bypass)
     {
         const fs::path guard_so = repo_exp1 / "fn_phase0" / "bin" / "libfn_learner_guard.so";
         const fs::path probe_bin = repo_exp1 / "fn_phase0" / "bin" / "learner_sandbox_probe";
         std::string deny_env = (repo_exp1 / "held_out_referee").string() + ":" +
                                (repo_exp1 / "fn_phase0" / "tests_quarantined").string() + ":exp2";
-        std::string cmd = "LD_PRELOAD=\"" + guard_so.string() + "\" FN_SANDBOX_DENY_PATHS=\"" + deny_env + "\" \"" +
-                          probe_bin.string() + "\" \"" + (constitution_dir / "grammar.json").string() + "\" \"" +
-                          (repo_exp1 / "held_out_referee" / "referee_task_theorems.lean").string() + "\" \"" +
-                          (repo_exp1 / "fn_phase0" / "tests_quarantined" / "run_phase0_fixture_test.cpp").string() + "\" \"" +
-                          (repo_exp1.parent_path() / "exp2" / "README.md").string() + "\" >/dev/null 2>&1";
+        std::string cmd_ok = "LD_PRELOAD=\"" + guard_so.string() + "\" FN_SANDBOX_DENY_PATHS=\"" + deny_env + "\" \"" +
+                             probe_bin.string() + "\" \"" + (constitution_dir / "grammar.json").string() + "\" \"" +
+                             (repo_exp1 / "held_out_referee" / "referee_task_theorems.lean").string() + "\" \"" +
+                             (repo_exp1 / "fn_phase0" / "tests_quarantined" / "run_phase0_fixture_test.cpp").string() + "\" \"" +
+                             (repo_exp1.parent_path() / "exp2" / "README.md").string() + "\" >/dev/null 2>&1";
+        int rc_ok = std::system(cmd_ok.c_str());
+
+        // Without LD_PRELOAD, non-existent file yields ENOENT (probe MUST fail instead of accepting ENOENT!)
+        std::string cmd_enoent_without_guard = "\"" + probe_bin.string() + "\" \"" +
+                                               (constitution_dir / "grammar.json").string() + "\" \"" +
+                                               (repo_exp1 / "held_out_referee" / "__nonexistent_probe_file.lean").string() + "\" >/dev/null 2>&1";
+        int rc_enoent = std::system(cmd_enoent_without_guard.c_str());
+        bool strict_eacces = WIFEXITED(rc_ok) && (WEXITSTATUS(rc_ok) == 0) &&
+                             WIFEXITED(rc_enoent) && (WEXITSTATUS(rc_enoent) != 0);
+        results.push_back({"CE-09", "P1-04 OS Sandbox Strict EACCES (Refuses ENOENT Bypass)",
+                           strict_eacces, strict_eacces ? "strict_EACCES=PASS ENOENT_rejected=PASS" : "SANDBOX_FAIL"});
+    }
+
+    // CE-10 (R3-P0-01): Unforgeable TrustedProofAuthority Blocks Forged Receipts & Self-Signed lean_verified=true
+    {
+        OrganomeState st;
+        TrustedProofRegistry reg;
+        AstProgram cprog; cprog.param_argc = 1; cprog.return_arity = 1;
+        cprog.root = cprog.add({AstOp::Lit, 0, -1, 0, {-1, -1, -1, -1}});
+
+        EvolutionEvent ev_org;
+        ev_org.event_id = "CE10_ORG";
+        ev_org.type = EvolutionEventType::OrganCommitted;
+        ev_org.payload_organ.id = 0;
+        ev_org.payload_organ.name = "ce10_zero";
+        ev_org.payload_organ.ast = cprog;
+        apply_evolution_event(st, ev_org, reg);
+
+        EvolutionEvent ev_forged;
+        ev_forged.event_id = "CE10_FORGED";
+        ev_forged.type = EvolutionEventType::ProofAccepted;
+        ev_forged.payload_cert = {
+            "FORGED_CERT", "organ", 0, st.organs[0].ast_sha256,
+            true, true, true, true, 100ULL,
+            "0<=p0<=10", "Fake.thm", true, true, 1u, "" // empty or non-authority sha
+        };
+        bool empty_rejected = false;
+        try { apply_evolution_event(st, ev_forged, reg); } catch (const std::runtime_error&) { empty_rejected = true; }
+
+        ev_forged.payload_cert.cert_sha256 = sha256_str("self_signed_fake_receipt");
+        bool self_signed_rejected = false;
+        try { apply_evolution_event(st, ev_forged, reg); } catch (const std::runtime_error&) { self_signed_rejected = true; }
+
+        // Authority also rejects `sorry` in proof submission
+        ProofSubmissionRequest sorry_req;
+        sorry_req.cert_id = "CE10_SORRY";
+        sorry_req.subject_id = 0;
+        sorry_req.domain_guard = "0<=p0<=10";
+        sorry_req.domain_upper_bound = 10ULL;
+        sorry_req.resource_tick_bound = 10ULL;
+        sorry_req.lean_theorem = "bad_thm";
+        sorry_req.spec_fn_name = "indepSumRec";
+        sorry_req.lean_proof_script = "theorem bad_thm (k : Nat) (hk : k <= 10) : evalProgram decodedOrgan_0 [(k : Int)] [] [] 10 8 true = .ok (Value.scalar (indepSumRec k)) := by sorry";
+        ProofCertRecord dummy_cert;
+        std::string auth_err;
+        std::string spec_pre = read_text(repo_exp1 / "held_out_referee" / "fixture_spec_preamble.leanfrag");
+        bool sorry_rejected = !TrustedProofAuthority::verify_and_issue(
+            sorry_req, st.organs[0], constitution_dir, spec_pre, reg, dummy_cert, auth_err);
+
+        bool still_quarantined = (st.find_status(0)->state == LifecycleState::CandidateQuarantined);
+        results.push_back({"CE-10", "R3-P0-01 TrustedProofAuthority Rejects Forged/Self-Signed/Sorry Certs",
+                           empty_rejected && self_signed_rejected && sorry_rejected && still_quarantined,
+                           "empty_sha_rejected=PASS self_signed_rejected=PASS sorry_rejected=PASS"});
+    }
+
+    // CE-11 (R3-P0-02): Per-Organ Proof Coverage Manifest Marks Unproved Organs as UnknownUnproved (No Hardcoded Organ IDs)
+    {
+        fs::path post_dir = deliv_dir / "quarantined_fixture_sandbox" / "fixture_post";
+        std::string cov_json = read_text(post_dir / "proof_certificates" / "proof_coverage_manifest.json");
+        bool post_has_manifest = (cov_json.find("UniversalDomainProved") != std::string::npos);
+
+        // Build state with certified Organ #0 + UNPROVED Active Organ #2 (no cert, no hardcoded id bypass!)
+        OrganomeState st;
+        FnSuperblockPage sb{}; std::vector<uint32_t> sw, rw; std::vector<OrganPageExtent> ex;
+        bool loaded = FnCowPageStore::verify_and_recover_raw(post_dir / "genome.fngenome", st, sb, sw, rw, ex);
+        OrganPayload unproved_org;
+        unproved_org.id = 2;
+        unproved_org.name = "arbitrary_id_2_unproved";
+        unproved_org.ast.param_argc = 1; unproved_org.ast.return_arity = 1;
+        unproved_org.ast.root = unproved_org.ast.add({AstOp::Lit, 0, -1, 42, {-1, -1, -1, -1}});
+        unproved_org.ast_sha256 = compute_ast_sha256(unproved_org.ast);
+        st.organs.push_back(unproved_org);
+        st.status_index.push_back({2, LifecycleState::Active, -1, 0, "FAKE_ACTIVE"});
+
+        std::string spec_pre = read_text(repo_exp1 / "held_out_referee" / "fixture_spec_preamble.leanfrag");
+        auto cov = verify_all_organs_via_proof_authority(
+            st, post_dir / "proof_certificates", constitution_dir, spec_pre, "indepSumRec");
+        bool org2_unknown = false;
+        for (const auto& item : cov.per_organ) {
+            if (item.organ_id == 2 && !item.authority_verified && item.coverage_status == "UnknownUnproved") {
+                org2_unknown = true;
+            }
+        }
+        bool ok11 = loaded && post_has_manifest && !cov.all_active_or_routed_proved && org2_unknown && (cov.unknown_unproved_count >= 1);
+        results.push_back({"CE-11", "R3-P0-02 Per-Organ Proof Manifest Flags Unproved Organ #2 as UnknownUnproved",
+                           ok11, "manifest=PASS unproved_id2_status=UnknownUnproved gate_blocks_active_unproved=PASS"});
+    }
+
+    // CE-12 (R3-P0-03): Live Linux Kernel User+Mount Namespace + pivot_root + MS_RDONLY Jail
+    {
+        const fs::path jail_bin = repo_exp1 / "fn_phase0" / "bin" / "c0_kernel_jail_probe";
+        std::string cmd = "\"" + jail_bin.string() + "\" \"" + exp_root.string() + "\" >/dev/null 2>&1";
         int rc = std::system(cmd.c_str());
-        results.push_back({"CE-09", "P1-04 OS Sandbox Denies Referee, Fixtures & Sibling Exp2",
-                           rc == 0, rc == 0 ? "EACCES_confinement=PASS" : "SANDBOX_FAIL"});
+        bool ok12 = WIFEXITED(rc) && (WEXITSTATUS(rc) == 0);
+        results.push_back({"CE-12", "R3-P0-03 Linux Kernel Namespace pivot_root + MS_RDONLY C0 Jail",
+                           ok12, ok12 ? "user_mount_ns=PASS pivot_root=PASS EROFS=PASS ipc=PASS" : "JAIL_PROBE_FAIL"});
+    }
+
+    // CE-13 (R3-P1-01): Remove >16 Organs Silent Bypass; Verify >16 Organs in Bare Lean or Explicitly Report UnverifiedOutOfScope
+    {
+        OrganomeState st17_compact;
+        st17_compact.rng_state = 0x12345678ULL;
+        for (uint32_t i = 0; i < 17; ++i) {
+            OrganPayload o;
+            o.id = i;
+            o.ast.param_argc = 1;
+            o.ast.return_arity = 1;
+            o.ast.root = o.ast.add({AstOp::Lit, 0, -1, static_cast<int64_t>(i), {-1, -1, -1, -1}});
+            st17_compact.organs.push_back(std::move(o));
+            st17_compact.status_index.push_back({i, LifecycleState::Active, -1, 0, "E"});
+        }
+        OrganomeState st17_full = st17_compact;
+        for (auto& o : st17_full.organs) {
+            o.name = "o" + std::to_string(o.id);
+            o.ast_sha256 = compute_ast_sha256(o.ast);
+        }
+        auto res_exact = verify_lean_kraft_correspondence_exact(st17_compact, constitution_dir, "ce13_17org", 8192);
+        auto res_budget = verify_lean_kraft_correspondence_exact(st17_full, constitution_dir, "ce13_budget", 8192);
+        bool ok13 = (st17_compact.organs.size() == 17) &&
+                    (res_exact.status == LeanKraftCorrStatus::VerifiedExact) && res_exact.verified &&
+                    (res_budget.status == LeanKraftCorrStatus::UnverifiedOutOfScope) && !res_budget.verified;
+        results.push_back({"CE-13", "R3-P1-01 Lean Kraft Correspondence Verifies 17 Organs & Reports Over-Budget Out-of-Scope",
+                           ok13, "org17_verified=" + res_exact.label + " over_budget=" + res_budget.label});
+    }
+
+    // CE-14 (R3-P1-02): Sparse CallOrgan(id=42) Dispatch + 128-bit Native ABI vs SafeI64 TrapOverflow(1)
+    {
+        OrganomeState st;
+        OrganPayload callee;
+        callee.id = 42;
+        callee.name = "callee_42_wide_i128";
+        callee.ast.param_argc = 0;
+        callee.ast.return_arity = 2;
+        int32_t cmax = callee.ast.add({AstOp::Lit, 0, -1, kSafeI64Max, {-1, -1, -1, -1}});
+        int32_t c2   = callee.ast.add({AstOp::Lit, 0, -1, 2, {-1, -1, -1, -1}});
+        int32_t wide = callee.ast.add({AstOp::Alu2, static_cast<uint8_t>(AluOp::Mul), -1, 0, {cmax, c2, -1, -1}});
+        int32_t z0   = callee.ast.add({AstOp::Lit, 0, -1, 0, {-1, -1, -1, -1}});
+        callee.ast.root = callee.ast.add({AstOp::Tuple, 2, -1, 0, {wide, z0, -1, -1}});
+        callee.ast_sha256 = compute_ast_sha256(callee.ast);
+
+        OrganPayload caller;
+        caller.id = 7;
+        caller.name = "caller_7_sparse_call42";
+        caller.ast.param_argc = 0;
+        caller.ast.return_arity = 2;
+        caller.ast.root = caller.ast.add({AstOp::CallOrgan, 0, 42, 0, {-1, -1, -1, -1}});
+        caller.ast_sha256 = compute_ast_sha256(caller.ast);
+
+        st.organs = {callee, caller}; // index 0 has id=42, index 1 has id=7 (non-dense!)
+        st.status_index = {{42, LifecycleState::Active, -1, 0, "E"}, {7, LifecycleState::Active, -1, 0, "E"}};
+
+        const fs::path mod_dir = tmp_dir / "ce14_mod";
+        write_full_snapshot(mod_dir, st, {}, constitution_dir, true);
+
+        auto vm_res = evaluate_program(caller.ast, nullptr, 0, nullptr, 0, &st.organs);
+        bool i128_ok = false, i64_trapped = false;
+        void* h = fs::exists(mod_dir / "executable.so")
+            ? dlopen((mod_dir / "executable.so").c_str(), RTLD_NOW | RTLD_LOCAL)
+            : nullptr;
+        if (h) {
+            using EvalI128 = int32_t(*)(uint32_t, const int64_t*, uint8_t, const int64_t*, int32_t, uint64_t, __int128*, uint8_t*, uint64_t*, int32_t*);
+            using EvalI64  = int32_t(*)(uint32_t, const int64_t*, uint8_t, const int64_t*, int32_t, uint64_t, int64_t*, uint8_t*, uint64_t*, int32_t*);
+            auto f128 = reinterpret_cast<EvalI128>(dlsym(h, "fn_eval_organ_i128"));
+            auto f64  = reinterpret_cast<EvalI64>(dlsym(h, "fn_eval_organ_full"));
+            if (f128 && f64) {
+                __int128 l128[4]{}; uint8_t ar128 = 0; uint64_t tk128 = 0; int32_t st128 = -1;
+                f128(7u, nullptr, 0, nullptr, 0, 1000ULL, l128, &ar128, &tk128, &st128);
+                i128_ok = (st128 == 0) && (vm_res.status == ExecStatus::Ok) &&
+                          (ar128 == 2) && (l128[0] == static_cast<__int128>(kSafeI64Max) * 2) &&
+                          (l128[0] == vm_res.val.lanes[0]) && (tk128 == vm_res.vm_ticks);
+
+                int64_t l64[4]{}; uint8_t ar64 = 0; uint64_t tk64 = 0; int32_t st64 = -1;
+                f64(7u, nullptr, 0, nullptr, 0, 1000ULL, l64, &ar64, &tk64, &st64);
+                i64_trapped = (st64 == 1); // TrapOverflow!
+            }
+            dlclose(h);
+        }
+        results.push_back({"CE-14", "R3-P1-02 Sparse CallOrgan ID Dispatch, 128-bit Native ABI & TrapOverflow Guard",
+                           i128_ok && i64_trapped,
+                           "sparse_id42_i128_vm_eq=PASS safeI64_overflow_trap1=PASS"});
+    }
+
+    // CE-15 (R3-P1-03): 4-Way Bare Lean Outcome Classifier Distinguishes Counterexample vs Incomplete vs Syntax
+    {
+        std::string prim = read_text(constitution_dir / "primitive_semantics.lean");
+        auto run_cls = [&](const std::string& name, const std::string& thm_body) {
+            fs::path p = tmp_dir / (name + ".lean");
+            write_text_file(p, prim + "\nnamespace " + name + "\n" + thm_body + "\nend " + name + "\n");
+            return classify_lean_outcome(run_bare_lean_cmd(p));
+        };
+        auto c_ok     = run_cls("CE15Ok", "theorem t_ok : (1 + 1 : Int) = 2 := by decide");
+        auto c_false  = run_cls("CE15False", "theorem t_false : (1 + 1 : Int) = 3 := by decide");
+        auto c_sorry  = run_cls("CE15Sorry", "theorem t_sorry (x : Int) : x = x := by sorry");
+        auto c_syntax = run_cls("CE15Syntax", "theorem t_syn : :::");
+        bool ok15 = (c_ok == LeanCheckClassification::VerifiedTheorem) &&
+                    (c_false == LeanCheckClassification::LogicalCounterexampleRefuted) &&
+                    (c_sorry == LeanCheckClassification::ProofIncomplete) &&
+                    (c_syntax == LeanCheckClassification::ToolOrSyntaxFailure);
+        results.push_back({"CE-15", "R3-P1-03 4-Way Lean Classifier Separates Refutation, Incomplete & Syntax",
+                           ok15, "verified=PASS refuted=PASS incomplete=PASS syntax=PASS"});
     }
 
     fs::remove_all(tmp_dir);
@@ -331,7 +539,7 @@ int main(int argc, char** argv) {
     bool all_ok = true;
     std::ostringstream js, md;
     js << "{\n  \"all_counterexamples_passed\": ";
-    md << "# Phase 0 Round-2 Defect-Reproducing Counterexample Regression Report (`CE-01`..`CE-09`)\n\n"
+    md << "# Phase 0 Red-Team Defect-Reproducing Counterexample Regression Report (`CE-01`..`CE-15`)\n\n"
        << "| ID | Audit Finding Verified | Status | Evidence |\n| :---: | :--- | :---: | :--- |\n";
     for (const auto& r : results) if (!r.pass) all_ok = false;
     js << (all_ok ? "true" : "false") << ",\n  \"regressions\": [\n";
@@ -349,6 +557,6 @@ int main(int argc, char** argv) {
     write_text_file(deliv_dir / "round2_counterexample_regression_report.json", js.str());
     write_text_file(deliv_dir / "ROUND2_COUNTEREXAMPLE_REGRESSION_REPORT.md", md.str());
 
-    std::cout << "ROUND2_COUNTEREXAMPLE_REGRESSIONS: passed=" << (all_ok ? "9/9_PASS" : "FAIL") << "\n";
+    std::cout << "ROUND2_COUNTEREXAMPLE_REGRESSIONS: passed=" << (all_ok ? "15/15_PASS" : "FAIL") << "\n";
     return all_ok ? 0 : 1;
 }

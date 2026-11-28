@@ -1,0 +1,56 @@
+def indepSumRec : Nat → Int
+  | 0 => 0
+  | k + 1 => indepSumRec k + ((k : Int) + 1)
+
+theorem indepSumRec_nonneg (k : Nat) : 0 ≤ indepSumRec k := by
+  induction k with
+  | zero => decide
+  | succ m ih => simp only [indepSumRec]; omega
+
+theorem two_mul_indepSumRec (k : Nat) : 2 * indepSumRec k = (k : Int) * ((k : Int) + 1) := by
+  induction k with
+  | zero => rfl
+  | succ m ih =>
+    simp only [indepSumRec]
+    have hc : ((m + 1 : Nat) : Int) = (m : Int) + 1 := by omega
+    rw [hc]
+    have h1 : ((m : Int) + 1) * ((m : Int) + 1 + 1) = ((m : Int) + 1) * ((m : Int) + 1) + ((m : Int) + 1) * 1 := Int.mul_add _ _ _
+    have h2 : ((m : Int) + 1) * ((m : Int) + 1) = (m : Int) * ((m : Int) + 1) + 1 * ((m : Int) + 1) := Int.add_mul _ _ _
+    omega
+
+theorem indepSumRec_ediv_closed (k : Nat) : ediv ((k : Int) * ((k : Int) + 1)) 2 = indepSumRec k := by
+  have h2 := two_mul_indepSumRec k
+  rw [← h2]
+  have hid := ediv_emod_identity (2 * indepSumRec k) 2 (by decide)
+  have hrg := emod_in_half_open_range (2 * indepSumRec k) 2 (by decide)
+  have hna : Int.ofNat (2 : Int).natAbs = 2 := by decide
+  omega
+
+theorem indepSumRec_inI128 (k : Nat) (hk : (k : Int) ≤ 1000000000) : inI128 (indepSumRec k) = true := by
+  have hmi128 : i128Min < 0 := by decide
+  have hma128 : (1000000000 : Int) * 1000000001 ≤ 2 * i128Max := by decide
+  have hk2 : (k : Int) + 1 ≤ 1000000001 := by omega
+  have hub : (k : Int) * ((k : Int) + 1) ≤ (1000000000 : Int) * 1000000001 :=
+    Int.mul_le_mul hk hk2 (by omega) (by decide)
+  have h2 := two_mul_indepSumRec k
+  have hnn := indepSumRec_nonneg k
+  have hlow : i128Min ≤ indepSumRec k := by omega
+  have hhigh : indepSumRec k ≤ i128Max := by omega
+  simp [inI128, hlow, hhigh]
+
+theorem indepSumRec_inSafeI64 (k : Nat) (hk : (k : Int) ≤ 1000000000) : inSafeI64 (indepSumRec k) = true := by
+  have hmi64 : safeI64Min < 0 := by decide
+  have hma64 : (1000000000 : Int) * 1000000001 ≤ 2 * safeI64Max := by decide
+  have hk2 : (k : Int) + 1 ≤ 1000000001 := by omega
+  have hub : (k : Int) * ((k : Int) + 1) ≤ (1000000000 : Int) * 1000000001 :=
+    Int.mul_le_mul hk hk2 (by omega) (by decide)
+  have h2 := two_mul_indepSumRec k
+  have hnn := indepSumRec_nonneg k
+  have hlow : safeI64Min ≤ indepSumRec k := by omega
+  have hhigh : indepSumRec k ≤ safeI64Max := by omega
+  simp [inSafeI64, hlow, hhigh]
+
+theorem scalar_lane0 (x : Int) : (Value.scalar x).lane0 = x := rfl
+theorem evalAlu2_add (a b : Int) : evalAlu2 .add a b = checkedAdd a b := rfl
+theorem evalAlu2_mul (a b : Int) : evalAlu2 .mul a b = checkedMul a b := rfl
+theorem evalAlu2_div (a b : Int) : evalAlu2 .div a b = checkedEdiv a b := rfl

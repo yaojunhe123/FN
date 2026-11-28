@@ -542,12 +542,17 @@ inline ExecStatus eval_ast_node(
             return ExecStatus::Ok;
         }
         case AstOp::CallOrgan: {
-            if (!env.organs || nd.organ_id < 0 ||
-                static_cast<size_t>(nd.organ_id) >= env.organs->size() ||
-                env.call_depth > 24) {
+            if (!env.organs || nd.organ_id < 0 || env.call_depth > 24) {
                 return ExecStatus::TrapInvalid;
             }
-            const OrganPayload& cal = (*env.organs)[static_cast<size_t>(nd.organ_id)];
+            const OrganPayload* cal = nullptr;
+            for (const auto& cand_org : *env.organs) {
+                if (cand_org.id == static_cast<uint32_t>(nd.organ_id)) {
+                    cal = &cand_org;
+                    break;
+                }
+            }
+            if (!cal) return ExecStatus::TrapInvalid;
             uint8_t argc = std::min<uint8_t>(nd.aux, 4);
             std::array<Value, 4> args{};
             for (uint8_t i = 0; i < argc; ++i) {
@@ -559,7 +564,7 @@ inline ExecStatus eval_ast_node(
             for (uint8_t i = 0; i < argc; ++i) env.slots[i] = args[i];
             env.slots[15] = Value::scalar(static_cast<__int128>(env.n));
             ++env.call_depth;
-            ExecStatus st = eval_ast_node(cal.ast, cal.ast.root, env, out);
+            ExecStatus st = eval_ast_node(cal->ast, cal->ast.root, env, out);
             --env.call_depth;
             env.slots = saved_slots;
             return st;
@@ -781,6 +786,7 @@ inline __int128 rt_shr(__int128 a, __int128 b) {
     return -static_cast<__int128>((mag - 1u) >> s) - 1;
 }
 } // namespace
+static RTVal dispatch_organ_by_id(int32_t oid, const RTVal* args, uint8_t argc, const int64_t* arr, int32_t n, ExecCtx& ctx);
 )";
 }
 
@@ -945,14 +951,16 @@ inline std::string emit_cpp_node(
                 return "RTVal::scalar(0)";
             }
             uint8_t argc = std::min<uint8_t>(nd.aux, 4);
-            std::string args[4];
-            for (uint8_t i = 0; i < argc; ++i) args[i] = emit_cpp_node(prog, nd.ch[i], tmp_counter, indent, stmts);
             std::string v = fresh();
+            stmts << indent << "RTVal " << v << "_args[4]{RTVal::scalar(0), RTVal::scalar(0), RTVal::scalar(0), RTVal::scalar(0)};\n";
+            for (uint8_t i = 0; i < argc; ++i) {
+                std::string ai = emit_cpp_node(prog, nd.ch[i], tmp_counter, indent, stmts);
+                stmts << indent << v << "_args[" << static_cast<int>(i) << "] = " << ai << ";\n";
+            }
             stmts << indent << "if (ctx.call_depth > 24) { ctx.status = 4; return RTVal::scalar(0); }\n";
             stmts << indent << "++ctx.call_depth;\n";
-            stmts << indent << "RTVal " << v << " = organ_" << nd.organ_id << "(";
-            for (uint8_t i = 0; i < argc; ++i) stmts << args[i] << ", ";
-            stmts << "arr, n, ctx);\n";
+            stmts << indent << "RTVal " << v << " = dispatch_organ_by_id(" << nd.organ_id << ", " << v << "_args, "
+                  << static_cast<int>(argc) << ", arr, n, ctx);\n";
             stmts << indent << "--ctx.call_depth;\n";
             stmts << indent << "if (ctx.status != 0) return RTVal::scalar(0);\n";
             return v;

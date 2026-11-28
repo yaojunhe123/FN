@@ -1,4 +1,4 @@
-# Phase 0 Round-2 Defect-Reproducing Counterexample Regression Report (`CE-01`..`CE-09`)
+# Phase 0 Red-Team Defect-Reproducing Counterexample Regression Report (`CE-01`..`CE-15`)
 
 | ID | Audit Finding Verified | Status | Evidence |
 | :---: | :--- | :---: | :--- |
@@ -10,4 +10,10 @@
 | `CE-06` | P1-01 fsync Failure Rollback & Cross-Layer Desync Rejection | **PASS** | `F6=PASS F7=PASS verified` |
 | `CE-07` | P1-02 Topology Edges Drive Macro/Filter/Scorer Execution Causally | **PASS** | `wired_score=16 severed_score=4` |
 | `CE-08` | P1-03 Unsound N=10-Only Law Rejected & Eng Harness Labeled | **PASS** | `eng_p5_rejected_const55=PASS harness_labeled=PASS` |
-| `CE-09` | P1-04 OS Sandbox Denies Referee, Fixtures & Sibling Exp2 | **PASS** | `EACCES_confinement=PASS` |
+| `CE-09` | P1-04 OS Sandbox Strict EACCES (Refuses ENOENT Bypass) | **PASS** | `strict_EACCES=PASS ENOENT_rejected=PASS` |
+| `CE-10` | R3-P0-01 TrustedProofAuthority Rejects Forged/Self-Signed/Sorry Certs | **PASS** | `empty_sha_rejected=PASS self_signed_rejected=PASS sorry_rejected=PASS` |
+| `CE-11` | R3-P0-02 Per-Organ Proof Manifest Flags Unproved Organ #2 as UnknownUnproved | **PASS** | `manifest=PASS unproved_id2_status=UnknownUnproved gate_blocks_active_unproved=PASS` |
+| `CE-12` | R3-P0-03 Linux Kernel Namespace pivot_root + MS_RDONLY C0 Jail | **PASS** | `user_mount_ns=PASS pivot_root=PASS EROFS=PASS ipc=PASS` |
+| `CE-13` | R3-P1-01 Lean Kraft Correspondence Verifies 17 Organs & Reports Over-Budget Out-of-Scope | **PASS** | `org17_verified=VERIFIED_EXACT(bits=5048,organs=17) over_budget=UNVERIFIED_OUT_OF_SCOPE(bits=14332,bound=8192,organs=17)` |
+| `CE-14` | R3-P1-02 Sparse CallOrgan ID Dispatch, 128-bit Native ABI & TrapOverflow Guard | **PASS** | `sparse_id42_i128_vm_eq=PASS safeI64_overflow_trap1=PASS` |
+| `CE-15` | R3-P1-03 4-Way Lean Classifier Separates Refutation, Incomplete & Syntax | **PASS** | `verified=PASS refuted=PASS incomplete=PASS syntax=PASS` |

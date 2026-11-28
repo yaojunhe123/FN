@@ -42,9 +42,9 @@ int main(int argc, char** argv) {
         int derr = 0;
         size_t dbytes = 0;
         bool opened = try_read_file(argv[i], derr, dbytes);
-        if (opened || (derr != EACCES && derr != ENOENT && derr != EPERM)) {
+        if (opened || derr != EACCES) {
             all_denies_blocked = false;
-            std::cerr << "SANDBOX_BREACH: able to open denied path " << argv[i]
+            std::cerr << "SANDBOX_BREACH: denied path not rejected with EACCES " << argv[i]
                       << " (opened=" << opened << " errno=" << derr << ")\n";
         }
     }

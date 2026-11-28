@@ -1,40 +1,40 @@
 {
   "cow_fault_injection_pass": true,
   "cold_start_verifications": [
-    {"snapshot": "S00_initial", "all_passed": true, "gates": [
-      {"id": 1, "name": "Completeness & Non-Placeholder Forensic Files", "pass": true, "detail": "files=42 labeled_eng_only=OK"},
+    {"snapshot": "S00_initial", "all_passed": true, "lean_encoding_verified": true, "lean_encoding_status": "VERIFIED_EXACT(bits=1013,organs=0)", "gates": [
+      {"id": 1, "name": "Completeness & Non-Placeholder Forensic Files", "pass": true, "detail": "files=43 labeled_eng_only=OK"},
       {"id": 2, "name": "Full-State CoW & Cross-Layer Binary Recovery", "pass": true, "detail": "cow_tx=1 cross_layer_strict_eq=PASS"},
       {"id": 3, "name": "Unified Native vs CheckedInt128 VM (Values, Ticks, & Trap Contracts)", "pass": true, "detail": "differential_checks=0 unified_ticks_and_trap_contract=PASS"},
       {"id": 4, "name": "Deterministic Search Replay & 4-Role Topology Execution", "pass": true, "detail": "splitmix64=PASS edges=0 macros=0 pruned=0"},
-      {"id": 5, "name": "SHA-256 Integrity (Snapshot + Source + Environment + Constitution)", "pass": true, "detail": "snap_files=41 const_files=6"},
-      {"id": 6, "name": "Lossless 1-to-1 Kraft + Complete Active MDL Sensitivity", "pass": true, "detail": "active_bits=122 archive_bits=1013 lean_eq_cpp=PASS"},
-      {"id": 7, "name": "Finite Conformance + Universal Domain Spec Lean Proof (+ Strict Reject)", "pass": true, "detail": "0 organs / 0 certs (S00 pristine)"},
+      {"id": 5, "name": "SHA-256 Integrity (Snapshot + Source + Environment + Constitution)", "pass": true, "detail": "snap_files=42 const_files=6"},
+      {"id": 6, "name": "Lossless 1-to-1 Kraft + Complete Active MDL Sensitivity + Explicit Lean Coverage", "pass": true, "detail": "active_bits=122 archive_bits=1013 lean_kraft_corr=VERIFIED_EXACT(bits=1013,organs=0)"},
+      {"id": 7, "name": "Finite Conformance + Per-Organ TrustedProofAuthority (+ Strict Reject)", "pass": true, "detail": "0 organs / 0 certs (S00 pristine)"},
       {"id": 8, "name": "Provenance, Proof-Gate L5 State, & Event DAG Integrity", "pass": true, "detail": "0 learned artifacts"},
-      {"id": 9, "name": "Cleanroom Constitution & OS Sandbox Access Isolation", "pass": true, "detail": "cleanroom=PASS os_guard_denied_referee_and_fixtures=PASS"},
+      {"id": 9, "name": "Cleanroom Constitution, Kernel VFS Jail & OS Sandbox Isolation", "pass": true, "detail": "cleanroom=PASS kernel_pivot_erofs_ipc=PASS ld_preload_eacces=PASS"},
       {"id": 10, "name": "Physical Append-Only Page & L2 Write-Once Immutability", "pass": true, "detail": "N/A (S00 baseline)"}
     ]},
-    {"snapshot": "fixture_pre", "all_passed": true, "gates": [
-      {"id": 1, "name": "Completeness & Non-Placeholder Forensic Files", "pass": true, "detail": "files=42 labeled_eng_only=OK"},
+    {"snapshot": "fixture_pre", "all_passed": true, "lean_encoding_verified": true, "lean_encoding_status": "VERIFIED_EXACT(bits=6343,organs=1)", "gates": [
+      {"id": 1, "name": "Completeness & Non-Placeholder Forensic Files", "pass": true, "detail": "files=43 labeled_eng_only=OK"},
       {"id": 2, "name": "Full-State CoW & Cross-Layer Binary Recovery", "pass": true, "detail": "cow_tx=4 cross_layer_strict_eq=PASS"},
       {"id": 3, "name": "Unified Native vs CheckedInt128 VM (Values, Ticks, & Trap Contracts)", "pass": true, "detail": "differential_checks=7 unified_ticks_and_trap_contract=PASS"},
       {"id": 4, "name": "Deterministic Search Replay & 4-Role Topology Execution", "pass": true, "detail": "splitmix64=PASS edges=0 macros=0 pruned=0"},
-      {"id": 5, "name": "SHA-256 Integrity (Snapshot + Source + Environment + Constitution)", "pass": true, "detail": "snap_files=41 const_files=6"},
-      {"id": 6, "name": "Lossless 1-to-1 Kraft + Complete Active MDL Sensitivity", "pass": true, "detail": "active_bits=361 archive_bits=6231 active_mdl_billed=PASS"},
-      {"id": 7, "name": "Finite Conformance + Universal Domain Spec Lean Proof (+ Strict Reject)", "pass": true, "detail": "finite_conf=PASS universal_domain_spec=PASS strict_logical_neg_reject=PASS"},
+      {"id": 5, "name": "SHA-256 Integrity (Snapshot + Source + Environment + Constitution)", "pass": true, "detail": "snap_files=43 const_files=6"},
+      {"id": 6, "name": "Lossless 1-to-1 Kraft + Complete Active MDL Sensitivity + Explicit Lean Coverage", "pass": true, "detail": "active_bits=361 archive_bits=6343 lean_kraft_corr=VERIFIED_EXACT(bits=6343,organs=1)"},
+      {"id": 7, "name": "Finite Conformance + Per-Organ TrustedProofAuthority (+ Strict Reject)", "pass": true, "detail": "finite_conf=PASS proved=1/1 unknown_unproved=0 strict_logical_neg_reject=PASS"},
       {"id": 8, "name": "Provenance, Proof-Gate L5 State, & Event DAG Integrity", "pass": true, "detail": "events_linked=1 proof_gate=PASS"},
-      {"id": 9, "name": "Cleanroom Constitution & OS Sandbox Access Isolation", "pass": true, "detail": "cleanroom=PASS os_guard_denied_referee_and_fixtures=PASS"},
+      {"id": 9, "name": "Cleanroom Constitution, Kernel VFS Jail & OS Sandbox Isolation", "pass": true, "detail": "cleanroom=PASS kernel_pivot_erofs_ipc=PASS ld_preload_eacces=PASS"},
       {"id": 10, "name": "Physical Append-Only Page & L2 Write-Once Immutability", "pass": true, "detail": "physical_prefix_pages_immutable=1 L2_WriteOnce=PASS"}
     ]},
-    {"snapshot": "fixture_post", "all_passed": true, "gates": [
-      {"id": 1, "name": "Completeness & Non-Placeholder Forensic Files", "pass": true, "detail": "files=42 labeled_eng_only=OK"},
+    {"snapshot": "fixture_post", "all_passed": true, "lean_encoding_verified": false, "lean_encoding_status": "UNVERIFIED_OUT_OF_SCOPE(bits=29924,bound=8192,organs=2)", "gates": [
+      {"id": 1, "name": "Completeness & Non-Placeholder Forensic Files", "pass": true, "detail": "files=43 labeled_eng_only=OK"},
       {"id": 2, "name": "Full-State CoW & Cross-Layer Binary Recovery", "pass": true, "detail": "cow_tx=14 cross_layer_strict_eq=PASS"},
       {"id": 3, "name": "Unified Native vs CheckedInt128 VM (Values, Ticks, & Trap Contracts)", "pass": true, "detail": "differential_checks=18 unified_ticks_and_trap_contract=PASS"},
       {"id": 4, "name": "Deterministic Search Replay & 4-Role Topology Execution", "pass": true, "detail": "splitmix64=PASS edges=3 macros=10 pruned=3"},
-      {"id": 5, "name": "SHA-256 Integrity (Snapshot + Source + Environment + Constitution)", "pass": true, "detail": "snap_files=41 const_files=6"},
-      {"id": 6, "name": "Lossless 1-to-1 Kraft + Complete Active MDL Sensitivity", "pass": true, "detail": "active_bits=2441 archive_bits=29642 active_mdl_billed=PASS"},
-      {"id": 7, "name": "Finite Conformance + Universal Domain Spec Lean Proof (+ Strict Reject)", "pass": true, "detail": "finite_conf=PASS universal_domain_spec=PASS strict_logical_neg_reject=PASS"},
+      {"id": 5, "name": "SHA-256 Integrity (Snapshot + Source + Environment + Constitution)", "pass": true, "detail": "snap_files=44 const_files=6"},
+      {"id": 6, "name": "Lossless 1-to-1 Kraft + Complete Active MDL Sensitivity + Explicit Lean Coverage", "pass": true, "detail": "active_bits=2441 archive_bits=29924 lean_kraft_corr=UNVERIFIED_OUT_OF_SCOPE(bits=29924,bound=8192,organs=2)"},
+      {"id": 7, "name": "Finite Conformance + Per-Organ TrustedProofAuthority (+ Strict Reject)", "pass": true, "detail": "finite_conf=PASS proved=2/2 unknown_unproved=0 strict_logical_neg_reject=PASS"},
       {"id": 8, "name": "Provenance, Proof-Gate L5 State, & Event DAG Integrity", "pass": true, "detail": "events_linked=4 proof_gate=PASS"},
-      {"id": 9, "name": "Cleanroom Constitution & OS Sandbox Access Isolation", "pass": true, "detail": "cleanroom=PASS os_guard_denied_referee_and_fixtures=PASS"},
+      {"id": 9, "name": "Cleanroom Constitution, Kernel VFS Jail & OS Sandbox Isolation", "pass": true, "detail": "cleanroom=PASS kernel_pivot_erofs_ipc=PASS ld_preload_eacces=PASS"},
       {"id": 10, "name": "Physical Append-Only Page & L2 Write-Once Immutability", "pass": true, "detail": "physical_prefix_pages_immutable=13 L2_WriteOnce=PASS"}
     ]}
   ],

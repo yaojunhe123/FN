@@ -110,45 +110,6 @@ inline std::string compute_constitution_aggregate_sha256(const fs::path& constit
     return sha256_str(agg.str());
 }
 
-inline std::string lean_ast_op_ctor(AstOp op) {
-    switch (op) {
-        case AstOp::Lit: return ".lit";
-        case AstOp::Var: return ".var";
-        case AstOp::ArrLoad: return ".arrLoad";
-        case AstOp::Alu2: return ".alu2";
-        case AstOp::Tuple: return ".tuple";
-        case AstOp::Proj: return ".proj";
-        case AstOp::Let: return ".letBind";
-        case AstOp::Select: return ".select";
-        case AstOp::ForRange: return ".forRange";
-        case AstOp::WhileLoop: return ".whileLoop";
-        case AstOp::CallOrgan: return ".callOrgan";
-    }
-    return ".lit";
-}
-
-inline std::string emit_lean_ast_program(const AstProgram& p, const std::string& def_name) {
-    std::ostringstream os;
-    os << "def " << def_name << " : FNConstitutional.AstProg :=\n"
-       << "  { nodes := [\n";
-    for (size_t i = 0; i < p.nodes.size(); ++i) {
-        const auto& nd = p.nodes[i];
-        os << "      { op := " << lean_ast_op_ctor(nd.op)
-           << ", aux := " << static_cast<unsigned>(nd.aux)
-           << ", organId := " << nd.organ_id
-           << ", litVal := " << nd.lit_val
-           << ", c0 := " << nd.ch[0]
-           << ", c1 := " << nd.ch[1]
-           << ", c2 := " << nd.ch[2]
-           << ", c3 := " << nd.ch[3] << " }"
-           << (i + 1 < p.nodes.size() ? "," : "") << "\n";
-    }
-    os << "    ], root := " << p.root
-       << ", paramArgc := " << static_cast<unsigned>(p.param_argc)
-       << ", returnArity := " << static_cast<unsigned>(p.return_arity) << " }\n";
-    return os.str();
-}
-
 inline std::string emit_lean_byte_list(const std::string& s) {
     std::ostringstream os;
     os << "[";
@@ -367,6 +328,97 @@ inline std::string emit_lean_full_organome_term(const OrganomeState& st, const s
     }
     os << "] }\n";
     return os.str();
+}
+
+enum class LeanKraftCorrStatus : uint8_t {
+    VerifiedExact        = 0,
+    FailedMismatch       = 1,
+    UnverifiedOutOfScope = 2,
+};
+
+struct LeanKraftCorrResult {
+    LeanKraftCorrStatus status{LeanKraftCorrStatus::UnverifiedOutOfScope};
+    bool                verified{false};
+    size_t              bit_length{0};
+    size_t              organ_count{0};
+    std::string         label;
+};
+
+// Bounded kernel-decide Kraft correspondence check: NEVER returns verified=true on unverified organs!
+inline LeanKraftCorrResult verify_lean_kraft_correspondence_exact(
+    const OrganomeState& st,
+    const fs::path& constitution_dir,
+    const std::string& label,
+    size_t max_decide_bits = 8192,
+    bool flip_last_bit_for_test = false) {
+    LeanKraftCorrResult res;
+    res.organ_count = st.organs.size();
+
+    BitWriter bw;
+    encode_full_organome(bw, st);
+    std::vector<uint8_t> bits = bw.bits();
+    res.bit_length = bits.size();
+
+    if (flip_last_bit_for_test && !bits.empty()) {
+        bits.back() ^= 1u;
+    }
+
+    if (bits.size() > max_decide_bits) {
+        res.status = LeanKraftCorrStatus::UnverifiedOutOfScope;
+        res.verified = false;
+        res.label = "UNVERIFIED_OUT_OF_SCOPE(bits=" + std::to_string(bits.size()) +
+                    ",bound=" + std::to_string(max_decide_bits) + ",organs=" + std::to_string(st.organs.size()) + ")";
+        return res;
+    }
+
+    std::ifstream kifs(constitution_dir / "kraft_prefix_free_proof.lean", std::ios::binary);
+    if (!kifs) {
+        res.status = LeanKraftCorrStatus::FailedMismatch;
+        res.verified = false;
+        res.label = "FAILED_MISSING_CODEC_LEAN";
+        return res;
+    }
+    std::ostringstream kss;
+    kss << kifs.rdbuf();
+
+    std::string ns;
+    for (char c : label) ns.push_back((std::isalnum(static_cast<unsigned char>(c)) || c == '_') ? c : '_');
+
+    std::ostringstream os;
+    os << kss.str() << "\nnamespace FNCppCorr_" << ns << "\nopen FNKraftCodec\n"
+       << emit_lean_full_organome_term(st, "phiS") << "\n"
+       << "def cppBits : Bits := [";
+    for (size_t i = 0; i < bits.size(); ++i) {
+        if (i) os << ", ";
+        os << (bits[i] ? "true" : "false");
+    }
+    os << "]\n\n"
+       << "set_option maxRecDepth 32768 in\n"
+       << "theorem cpp_equals_lean_encoding : encodeFullOrganome phiS = cppBits := by\n"
+       << "  decide\n"
+       << "end FNCppCorr_" << ns << "\n";
+
+    const fs::path tmp_lean = fs::temp_directory_path() /
+        ("fn_kraft_iso_" + ns + "_" + std::to_string(::getpid()) + ".lean");
+    {
+        std::ofstream ofs(tmp_lean, std::ios::binary | std::ios::trunc);
+        ofs << os.str();
+    }
+    BareLeanCmdOutcome out = run_bare_lean_cmd(tmp_lean);
+    std::error_code ec;
+    fs::remove(tmp_lean, ec);
+
+    LeanCheckClassification cls = classify_lean_outcome(out);
+    if (cls == LeanCheckClassification::VerifiedTheorem) {
+        res.status = LeanKraftCorrStatus::VerifiedExact;
+        res.verified = true;
+        res.label = "VERIFIED_EXACT(bits=" + std::to_string(bits.size()) + ",organs=" + std::to_string(st.organs.size()) + ")";
+    } else {
+        res.status = LeanKraftCorrStatus::FailedMismatch;
+        res.verified = false;
+        res.label = "FAILED_MISMATCH(" + std::string(lean_classification_name(cls)) + ")";
+    }
+    return res;
 }
 
 inline std::string render_computational_topology_svg(const OrganomeState& st) {
@@ -634,7 +686,8 @@ inline MdlBreakdown write_full_snapshot(
     const std::vector<EvolutionEvent>& events,
     const fs::path& constitution_dir,
     bool compile_shared_lib = true,
-    const fs::path* incremental_cow_base = nullptr) {
+    const fs::path* incremental_cow_base = nullptr,
+    const TrustedProofRegistry* proof_registry = nullptr) {
     fs::create_directories(dir);
     fs::create_directories(dir / "events");
     fs::create_directories(dir / "proof_certificates");
@@ -672,6 +725,12 @@ inline MdlBreakdown write_full_snapshot(
             for (uint8_t i = 0; i < o.ast.param_argc; ++i) cpp << "RTVal, ";
             cpp << "const int64_t*, int32_t, ExecCtx&);\n";
         }
+        for (const auto& lo : st.learner.learner_organs) {
+            uint32_t lid = 10000u + lo.id;
+            cpp << "static RTVal organ_" << lid << "(";
+            for (uint8_t i = 0; i < lo.ast.param_argc; ++i) cpp << "RTVal, ";
+            cpp << "const int64_t*, int32_t, ExecCtx&);\n";
+        }
         for (const auto& o : st.organs) cpp << emit_cpp_organ_fn(o) << "\n";
         for (const auto& lo : st.learner.learner_organs) {
             OrganPayload tmp;
@@ -679,10 +738,25 @@ inline MdlBreakdown write_full_snapshot(
             tmp.ast = lo.ast;
             cpp << emit_cpp_organ_fn(tmp) << "\n";
         }
-        cpp << "extern \"C\" int32_t fn_eval_organ_full(\n"
+        // Organ-ID dispatcher unifying CallOrgan addressing semantics with CheckedInt128 VM
+        cpp << "static RTVal dispatch_organ_by_id(int32_t oid, const RTVal* args, uint8_t argc, const int64_t* arr, int32_t n, ExecCtx& ctx) {\n"
+            << "  if (oid < 0) { ctx.status = 4; return RTVal::scalar(0); }\n"
+            << "  RTVal ps[8]{};\n"
+            << "  uint8_t na = (argc < 8) ? argc : 8;\n"
+            << "  if (args) { for (uint8_t i = 0; i < na; ++i) ps[i] = args[i]; }\n"
+            << "  switch (static_cast<uint32_t>(oid)) {\n";
+        for (const auto& o : st.organs) {
+            cpp << "    case " << o.id << ": return organ_" << o.id << "(";
+            for (uint8_t a = 0; a < o.ast.param_argc; ++a) cpp << "ps[" << static_cast<int>(a) << "], ";
+            cpp << "arr, n, ctx);\n";
+        }
+        cpp << "    default: ctx.status = 4; return RTVal::scalar(0);\n"
+            << "  }\n}\n";
+
+        cpp << "extern \"C\" int32_t fn_eval_organ_i128(\n"
             << "    uint32_t organ_id, const int64_t* params, uint8_t num_params,\n"
             << "    const int64_t* arr, int32_t n, uint64_t tick_budget,\n"
-            << "    int64_t* lanes_out, uint8_t* arity_out, uint64_t* ticks_out, int32_t* status_out) {\n"
+            << "    __int128* lanes128_out, uint8_t* arity_out, uint64_t* ticks_out, int32_t* status_out) {\n"
             << "  ExecCtx ctx{0, tick_budget, 0, 0};\n"
             << "  RTVal res = RTVal::scalar(0);\n"
             << "  uint8_t expect_ret = 1;\n"
@@ -717,9 +791,28 @@ inline MdlBreakdown write_full_snapshot(
             << "    return 1;\n"
             << "  }\n"
             << "  if (arity_out) *arity_out = res.arity;\n"
-            << "  if (lanes_out) {\n"
-            << "    for (uint8_t k = 0; k < res.arity && k < 4; ++k) lanes_out[k] = static_cast<int64_t>(res.lanes[k]);\n"
+            << "  if (lanes128_out) {\n"
+            << "    for (uint8_t k = 0; k < res.arity && k < 4; ++k) lanes128_out[k] = res.lanes[k];\n"
             << "  }\n"
+            << "  if (status_out) *status_out = 0;\n"
+            << "  return 0;\n"
+            << "}\n";
+
+        cpp << "extern \"C\" int32_t fn_eval_organ_full(\n"
+            << "    uint32_t organ_id, const int64_t* params, uint8_t num_params,\n"
+            << "    const int64_t* arr, int32_t n, uint64_t tick_budget,\n"
+            << "    int64_t* lanes_out, uint8_t* arity_out, uint64_t* ticks_out, int32_t* status_out) {\n"
+            << "  __int128 lanes128[4]{0, 0, 0, 0};\n"
+            << "  uint8_t ar = 0; int32_t st = 0;\n"
+            << "  fn_eval_organ_i128(organ_id, params, num_params, arr, n, tick_budget, lanes128, &ar, ticks_out, &st);\n"
+            << "  if (st != 0) { if (status_out) *status_out = st; if (arity_out) *arity_out = 0; return st; }\n"
+            << "  for (uint8_t k = 0; k < ar && k < 4; ++k) {\n"
+            << "    if (lanes128[k] < kSafeI64Min || lanes128[k] > kSafeI64Max) {\n"
+            << "      if (status_out) *status_out = 1; if (arity_out) *arity_out = 0; return 1;\n"
+            << "    }\n"
+            << "  }\n"
+            << "  if (arity_out) *arity_out = ar;\n"
+            << "  if (lanes_out) { for (uint8_t k = 0; k < ar && k < 4; ++k) lanes_out[k] = static_cast<int64_t>(lanes128[k]); }\n"
             << "  if (status_out) *status_out = 0;\n"
             << "  return 0;\n"
             << "}\n";
@@ -731,6 +824,25 @@ inline MdlBreakdown write_full_snapshot(
             << "}\n";
 
         // Strict routing check: NEVER convert active_organ_id == -1 into organ 0! Also enforce Active L5 status.
+        cpp << "extern \"C\" int32_t fn_eval_task_i128(\n"
+            << "    uint32_t task_idx, const int64_t* params, uint8_t num_params,\n"
+            << "    const int64_t* arr, int32_t n, uint64_t tick_budget,\n"
+            << "    __int128* lanes128_out, uint8_t* arity_out, uint64_t* ticks_out, int32_t* status_out) {\n"
+            << "  switch (task_idx) {\n";
+        for (const auto& rt : st.routing_table) {
+            const auto* se = (rt.active_organ_id >= 0) ? st.find_status(static_cast<uint32_t>(rt.active_organ_id)) : nullptr;
+            bool routable = (rt.active_organ_id >= 0) && se && (se->state == LifecycleState::Active);
+            if (!routable) {
+                cpp << "    case " << rt.task_idx << ": if (status_out) *status_out = 4; if (arity_out) *arity_out = 0; if (ticks_out) *ticks_out = 0; return 4;\n";
+            } else {
+                cpp << "    case " << rt.task_idx << ": return fn_eval_organ_i128(" << static_cast<uint32_t>(rt.active_organ_id)
+                    << "u, params, num_params, arr, n, tick_budget, lanes128_out, arity_out, ticks_out, status_out);\n";
+            }
+        }
+        cpp << "    default: if (status_out) *status_out = 4; if (arity_out) *arity_out = 0; if (ticks_out) *ticks_out = 0; return 4;\n"
+            << "  }\n"
+            << "}\n";
+
         cpp << "extern \"C\" int32_t fn_eval_task_full(\n"
             << "    uint32_t task_idx, const int64_t* params, uint8_t num_params,\n"
             << "    const int64_t* arr, int32_t n, uint64_t tick_budget,\n"
@@ -1047,6 +1159,51 @@ inline MdlBreakdown write_full_snapshot(
         }
         cj << "  ]\n}\n";
         write_text_file(dir / "proof_certificates" / "certs.json", cj.str());
+
+        if (proof_registry) {
+            for (const auto& [cid, script] : proof_registry->proof_scripts()) {
+                for (const auto& c : st.proof_certs) {
+                    if (c.cert_id == cid) {
+                        write_text_file(dir / "proof_certificates" / (cid + ".lean"), script);
+                        break;
+                    }
+                }
+            }
+        }
+
+        // Explicit per-organ proof coverage manifest (R3-P0-02: UnknownUnproved vs UniversalDomainProved)
+        std::ostringstream cov;
+        cov << "{\n  \"total_organs\": " << st.organs.size() << ",\n  \"organs\": [\n";
+        for (size_t i = 0; i < st.organs.size(); ++i) {
+            const auto& o = st.organs[i];
+            const auto* se = st.find_status(o.id);
+            bool routed = false;
+            for (const auto& rt : st.routing_table) {
+                if (rt.active_organ_id == static_cast<int32_t>(o.id)) { routed = true; break; }
+            }
+            const ProofCertRecord* matched_cert = nullptr;
+            for (const auto& c : st.proof_certs) {
+                if (c.subject_id == o.id && c.ast_sha256 == o.ast_sha256 &&
+                    c.semantic_cert && c.safety_cert && c.termination_cert && c.lean_verified &&
+                    !c.cert_sha256.empty()) {
+                    matched_cert = &c;
+                    break;
+                }
+            }
+            std::string pfile = matched_cert ? (matched_cert->cert_id + ".lean") : "";
+            cov << "    {\"organ_id\": " << o.id
+                << ", \"name\": \"" << json_escape(o.name)
+                << "\", \"lifecycle_state\": \"" << (se ? lifecycle_name(se->state) : "Unknown")
+                << "\", \"is_routed\": " << (routed ? "true" : "false")
+                << ", \"coverage_status\": \"" << (matched_cert ? "UniversalDomainProved" : "UnknownUnproved")
+                << "\", \"cert_id\": \"" << json_escape(matched_cert ? matched_cert->cert_id : "")
+                << "\", \"lean_theorem\": \"" << json_escape(matched_cert ? matched_cert->lean_theorem : "")
+                << "\", \"domain_guard\": \"" << json_escape(matched_cert ? matched_cert->domain_guard : "")
+                << "\", \"proof_file\": \"" << json_escape(pfile) << "\"}"
+                << (i + 1 < st.organs.size() ? "," : "") << "\n";
+        }
+        cov << "  ]\n}\n";
+        write_text_file(dir / "proof_certificates" / "proof_coverage_manifest.json", cov.str());
     }
     write_text_file(dir / "rng_state.json",
         "{\n  \"rng_algorithm\": \"splitmix64\",\n  \"seed_u64\": \"" + std::to_string(st.learner.search_state.splitmix64_seed) +

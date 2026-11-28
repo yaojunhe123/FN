@@ -3,6 +3,11 @@
   "isolation": "Physically isolated outside constitution; forbidden from learner reads.",
   "files": [
     {
+      "path": "held_out_referee/fixture_spec_preamble.leanfrag",
+      "sha256": "c0769c217cbb4450d6038fbc889b98d98e0399519c37c7e9fbe4f86842444a8c",
+      "bytes": 2653
+    },
+    {
       "path": "held_out_referee/referee_task_theorems.lean",
       "sha256": "97f1d7e0240f6795c3ae2029d6df5e3d86d99ab8a48fd4189d53afebca655f18",
       "bytes": 3847

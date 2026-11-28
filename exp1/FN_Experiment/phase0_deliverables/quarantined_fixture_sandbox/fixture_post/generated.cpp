@@ -66,8 +66,13 @@ inline __int128 rt_shr(__int128 a, __int128 b) {
     return -static_cast<__int128>((mag - 1u) >> s) - 1;
 }
 } // namespace
+static RTVal dispatch_organ_by_id(int32_t oid, const RTVal* args, uint8_t argc, const int64_t* arr, int32_t n, ExecCtx& ctx);
 static RTVal organ_0(RTVal, const int64_t*, int32_t, ExecCtx&);
 static RTVal organ_1(RTVal, const int64_t*, int32_t, ExecCtx&);
+static RTVal organ_10000(RTVal, const int64_t*, int32_t, ExecCtx&);
+static RTVal organ_10001(RTVal, const int64_t*, int32_t, ExecCtx&);
+static RTVal organ_10002(RTVal, RTVal, RTVal, RTVal, const int64_t*, int32_t, ExecCtx&);
+static RTVal organ_10003(RTVal, RTVal, RTVal, RTVal, const int64_t*, int32_t, ExecCtx&);
 static RTVal organ_0(RTVal p0, const int64_t* arr, int32_t n, ExecCtx& ctx) {
   std::array<RTVal, 16> s{};
   s[0] = p0;
@@ -242,10 +247,21 @@ static RTVal organ_10003(RTVal p0, RTVal p1, RTVal p2, RTVal p3, const int64_t* 
   return t6;
 }
 
-extern "C" int32_t fn_eval_organ_full(
+static RTVal dispatch_organ_by_id(int32_t oid, const RTVal* args, uint8_t argc, const int64_t* arr, int32_t n, ExecCtx& ctx) {
+  if (oid < 0) { ctx.status = 4; return RTVal::scalar(0); }
+  RTVal ps[8]{};
+  uint8_t na = (argc < 8) ? argc : 8;
+  if (args) { for (uint8_t i = 0; i < na; ++i) ps[i] = args[i]; }
+  switch (static_cast<uint32_t>(oid)) {
+    case 0: return organ_0(ps[0], arr, n, ctx);
+    case 1: return organ_1(ps[0], arr, n, ctx);
+    default: ctx.status = 4; return RTVal::scalar(0);
+  }
+}
+extern "C" int32_t fn_eval_organ_i128(
     uint32_t organ_id, const int64_t* params, uint8_t num_params,
     const int64_t* arr, int32_t n, uint64_t tick_budget,
-    int64_t* lanes_out, uint8_t* arity_out, uint64_t* ticks_out, int32_t* status_out) {
+    __int128* lanes128_out, uint8_t* arity_out, uint64_t* ticks_out, int32_t* status_out) {
   ExecCtx ctx{0, tick_budget, 0, 0};
   RTVal res = RTVal::scalar(0);
   uint8_t expect_ret = 1;
@@ -273,9 +289,27 @@ extern "C" int32_t fn_eval_organ_full(
     return 1;
   }
   if (arity_out) *arity_out = res.arity;
-  if (lanes_out) {
-    for (uint8_t k = 0; k < res.arity && k < 4; ++k) lanes_out[k] = static_cast<int64_t>(res.lanes[k]);
+  if (lanes128_out) {
+    for (uint8_t k = 0; k < res.arity && k < 4; ++k) lanes128_out[k] = res.lanes[k];
   }
+  if (status_out) *status_out = 0;
+  return 0;
+}
+extern "C" int32_t fn_eval_organ_full(
+    uint32_t organ_id, const int64_t* params, uint8_t num_params,
+    const int64_t* arr, int32_t n, uint64_t tick_budget,
+    int64_t* lanes_out, uint8_t* arity_out, uint64_t* ticks_out, int32_t* status_out) {
+  __int128 lanes128[4]{0, 0, 0, 0};
+  uint8_t ar = 0; int32_t st = 0;
+  fn_eval_organ_i128(organ_id, params, num_params, arr, n, tick_budget, lanes128, &ar, ticks_out, &st);
+  if (st != 0) { if (status_out) *status_out = st; if (arity_out) *arity_out = 0; return st; }
+  for (uint8_t k = 0; k < ar && k < 4; ++k) {
+    if (lanes128[k] < kSafeI64Min || lanes128[k] > kSafeI64Max) {
+      if (status_out) *status_out = 1; if (arity_out) *arity_out = 0; return 1;
+    }
+  }
+  if (arity_out) *arity_out = ar;
+  if (lanes_out) { for (uint8_t k = 0; k < ar && k < 4; ++k) lanes_out[k] = static_cast<int64_t>(lanes128[k]); }
   if (status_out) *status_out = 0;
   return 0;
 }
@@ -283,6 +317,15 @@ extern "C" int64_t fn_eval_organ(uint32_t organ_id, const int64_t* params, const
   int64_t lanes[4]{0, 0, 0, 0};
   fn_eval_organ_full(organ_id, params, 4, arr, n, 50000000ULL, lanes, nullptr, nullptr, status_out);
   return lanes[0];
+}
+extern "C" int32_t fn_eval_task_i128(
+    uint32_t task_idx, const int64_t* params, uint8_t num_params,
+    const int64_t* arr, int32_t n, uint64_t tick_budget,
+    __int128* lanes128_out, uint8_t* arity_out, uint64_t* ticks_out, int32_t* status_out) {
+  switch (task_idx) {
+    case 0: return fn_eval_organ_i128(1u, params, num_params, arr, n, tick_budget, lanes128_out, arity_out, ticks_out, status_out);
+    default: if (status_out) *status_out = 4; if (arity_out) *arity_out = 0; if (ticks_out) *ticks_out = 0; return 4;
+  }
 }
 extern "C" int32_t fn_eval_task_full(
     uint32_t task_idx, const int64_t* params, uint8_t num_params,

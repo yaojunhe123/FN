@@ -1,0 +1,6 @@
+{
+  "total_organs": 1,
+  "organs": [
+    {"organ_id": 0, "name": "fixture_emp_loop", "lifecycle_state": "Active", "is_routed": true, "coverage_status": "UniversalDomainProved", "cert_id": "CERT_FIX_0", "lean_theorem": "FNFixtureSpec.organ0_universal_domain_proof", "domain_guard": "0<=p0<=10000", "proof_file": "CERT_FIX_0.lean"}
+  ]
+}

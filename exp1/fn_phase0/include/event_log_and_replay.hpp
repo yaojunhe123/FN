@@ -1,6 +1,7 @@
 #pragma once
 
 #include "fn_page_store.hpp"
+#include "trusted_proof_authority.hpp"
 
 #include <cctype>
 #include <filesystem>
@@ -73,16 +74,6 @@ struct EvolutionEvent {
     bool                  has_neg_transfer{false};
     NegativeTransferEntry payload_neg_transfer{};
 };
-
-inline std::string compute_expected_proof_receipt_sha256(const ProofCertRecord& pc) {
-    std::ostringstream cos;
-    cos << pc.cert_id << "|" << pc.subject_type << "#" << pc.subject_id << "|"
-        << pc.ast_sha256 << "|" << (pc.semantic_cert ? 1 : 0) << (pc.safety_cert ? 1 : 0)
-        << (pc.termination_cert ? 1 : 0) << (pc.resource_cert ? 1 : 0) << "|"
-        << pc.resource_tick_bound << "|" << pc.domain_guard << "|" << pc.lean_theorem << "|"
-        << (pc.lean_verified ? 1 : 0) << (pc.cpp_diff_verified ? 1 : 0);
-    return sha256_str(cos.str());
-}
 
 inline std::string bytes_to_hex(const std::vector<uint8_t>& bytes) {
     static constexpr char kHex[] = "0123456789abcdef";
@@ -337,7 +328,10 @@ inline std::string compute_state_canonical_sha256(const OrganomeState& st) {
     return sha256_bytes(packed.data(), packed.size());
 }
 
-inline void apply_evolution_event(OrganomeState& st, const EvolutionEvent& ev) {
+inline void apply_evolution_event(
+    OrganomeState& st,
+    const EvolutionEvent& ev,
+    const TrustedProofRegistry& trusted_registry) {
     auto apply_route_if_requested = [&](int32_t organ_id) {
         if (!ev.has_route_update) return;
         bool found = false;
@@ -383,6 +377,10 @@ inline void apply_evolution_event(OrganomeState& st, const EvolutionEvent& ev) {
             if (!target_org) {
                 throw std::runtime_error("ProofGateViolation: ProofAccepted references non-existent subject organ");
             }
+            const auto* cur_status = st.find_status(pc.subject_id);
+            if (!cur_status || cur_status->state != LifecycleState::CandidateQuarantined) {
+                throw std::runtime_error("ProofGateViolation: ProofAccepted subject must be in CandidateQuarantined state");
+            }
             if (pc.ast_sha256 != target_org->ast_sha256) {
                 throw std::runtime_error("ProofGateViolation: ProofAccepted ast_sha256 mismatch against stored organ");
             }
@@ -392,9 +390,12 @@ inline void apply_evolution_event(OrganomeState& st, const EvolutionEvent& ev) {
             if (pc.lean_theorem.empty() || pc.lean_theorem == "none" || pc.domain_guard.empty() || pc.domain_guard == "none") {
                 throw std::runtime_error("ProofGateViolation: ProofAccepted missing domain_guard or lean_theorem binding");
             }
-            const std::string expected_receipt = compute_expected_proof_receipt_sha256(pc);
-            if (!pc.cert_sha256.empty() && pc.cert_sha256 != expected_receipt) {
-                throw std::runtime_error("ProofGateViolation: ProofAccepted cert_sha256 receipt mismatch");
+            if (pc.cert_sha256.empty()) {
+                throw std::runtime_error("ProofGateViolation: empty cert_sha256 receipt rejected");
+            }
+            if (!trusted_registry.is_certified(pc, target_org->ast_sha256)) {
+                throw std::runtime_error(
+                    "ProofGateViolation: unissued, self-signed, or forged ProofCertRecord rejected by TrustedProofRegistry");
             }
             break;
         }
@@ -487,8 +488,7 @@ inline void apply_evolution_event(OrganomeState& st, const EvolutionEvent& ev) {
         }
         case EvolutionEventType::ProofAccepted: {
             ProofCertRecord pc = ev.payload_cert;
-            pc.issued_epoch = ev.epoch;
-            pc.cert_sha256 = compute_expected_proof_receipt_sha256(pc);
+            if (pc.issued_epoch == 0) pc.issued_epoch = ev.epoch;
             if (auto* se = st.find_status_mut(pc.subject_id)) {
                 if (se->state == LifecycleState::CandidateQuarantined) {
                     se->state = LifecycleState::Active;
@@ -601,6 +601,7 @@ struct EventReplayCheck {
 inline std::vector<EventReplayCheck> verify_event_chain_replay(
     const OrganomeState& initial_s00,
     const std::vector<EvolutionEvent>& events,
+    const TrustedProofRegistry& trusted_registry,
     OrganomeState* final_state_out = nullptr) {
     OrganomeState cur = initial_s00;
     std::vector<EventReplayCheck> checks;
@@ -610,7 +611,7 @@ inline std::vector<EventReplayCheck> verify_event_chain_replay(
         std::string pre_hash = compute_state_canonical_sha256(cur);
         bool pre_ok = (pre_hash == ev.prev_state_sha256);
 
-        apply_evolution_event(cur, ev);
+        apply_evolution_event(cur, ev, trusted_registry);
         std::string post_hash = compute_state_canonical_sha256(cur);
         bool post_ok = (post_hash == ev.post_state_sha256);
         auto mdl = compute_mdl_and_verify_kraft(cur);

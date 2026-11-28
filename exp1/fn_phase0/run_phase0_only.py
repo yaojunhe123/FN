@@ -110,7 +110,7 @@ def main() -> int:
     )
     manifest = {
         "schema_version": "FN-v2.3-Final",
-        "phase": "Phase_0_Infrastructure_Gate_Round2_Remediated",
+        "phase": "Phase_0_Infrastructure_Gate_Round3_Remediated",
         "files": [
             {"path": p.relative_to(REPO_ROOT).as_posix(), "sha256": sha256_file(p), "bytes": p.stat().st_size}
             for p in source_files
@@ -138,6 +138,7 @@ def main() -> int:
 
     targets = [
         ("fn_phase0/bin/learner_sandbox_probe", "fn_phase0/src/learner_sandbox_probe.cpp"),
+        ("fn_phase0/bin/c0_kernel_jail_probe", "fn_phase0/src/c0_kernel_jail_probe.cpp"),
         ("fn_phase0/bin/build_phase0_s00", "fn_phase0/src/build_phase0_s00.cpp"),
         ("fn_phase0/bin/run_phase0_fixture_test", "fn_phase0/tests_quarantined/run_phase0_fixture_test.cpp"),
         ("fn_phase0/bin/replay_events_cold", "fn_phase0/src/replay_events_cold.cpp"),
@@ -156,49 +157,47 @@ def main() -> int:
     run_cmd([str(asan_bin), "FN_Experiment"], "Verify Fixture CoW Appends under ASan + UBSan")
     run_cmd(["./fn_phase0/bin/run_phase0_fixture_test", "FN_Experiment"], "Regenerate Release Fixture Snapshot")
     run_cmd(["./fn_phase0/bin/replay_events_cold", "FN_Experiment"], "Independent Cold OS-Process Disk Event Replay")
-    run_cmd(["./fn_phase0/bin/verify_phase0_coldstart", "FN_Experiment"], "Independent 10-Gate Cold-Start + 7 CoW Fault + Universal Lean Verifier")
-    run_cmd(["./fn_phase0/bin/run_round2_counterexample_regressions", "FN_Experiment"], "Run Round-2 CE-01..CE-09 Counterexample Regressions")
+    run_cmd(["./fn_phase0/bin/verify_phase0_coldstart", "FN_Experiment"], "Independent 10-Gate Cold-Start + 7 CoW Fault + Per-Organ Lean Verifier")
+    run_cmd(["./fn_phase0/bin/run_round2_counterexample_regressions", "FN_Experiment"], "Run Round-2/3 CE-01..CE-15 Counterexample Regressions")
     run_cmd(["python3", "fn_phase0/audit_phase0_provenance.py"], "10-Surface Provenance, Cleanroom & IP Audit")
 
     # 5. Write Remediation & Submission Package Docs (leaving constitution/ untouched!)
-    pkg = r"""# FN v2.3-Final — Phase 0 工程证据送审总包（第二轮红队复验版）
+    pkg = r"""# FN v2.3-Final — Phase 0 工程证据送审总包（第三轮红队复验版）
 
-本目录严格遵循 **Phase 0 准入边界** 构建，**尚未启动任何 Phase I 正式学习实验**。针对 `f95e235` 第一轮与 `2a325e7` 第二轮红队审查指出的全部 P0 阻断缺陷与 P1 重大问题已完成外科手术式修复，并附带 `CE-01`..`CE-09` 可复现反例回归证据。
+本目录严格遵循 **Phase 0 准入边界** 构建，**尚未启动任何 Phase I 正式学习实验**。针对 `f95e235` 第一轮、`2a325e7` 第二轮与 `ac738d8` 第三轮红队审查指出的全部 P0 阻断缺陷与 P1 重大问题已完成外科手术式修复，并附带 `CE-01`..`CE-15` 可复现反例回归证据。
 
 ## 实物证据索引
 
-1. **第二轮红队反例复现与修复回归报告（9/9 PASS）**：[`ROUND2_COUNTEREXAMPLE_REGRESSION_REPORT.md`](ROUND2_COUNTEREXAMPLE_REGRESSION_REPORT.md)（[`round2_counterexample_regression_report.json`](round2_counterexample_regression_report.json)）
+1. **红队反例复现与修复回归报告（15/15 PASS）**：[`ROUND2_COUNTEREXAMPLE_REGRESSION_REPORT.md`](ROUND2_COUNTEREXAMPLE_REGRESSION_REPORT.md)（[`round2_counterexample_regression_report.json`](round2_counterexample_regression_report.json)）
 2. **红队整改总表**：[`PHASE0_REMEDIATION_VERIFICATION_REPORT.md`](PHASE0_REMEDIATION_VERIFICATION_REPORT.md)
-3. **物理隔离 HELD-OUT 裁判与 OS 沙箱负向阻断**：[`held_out_referee/referee_task_theorems.lean`](../../held_out_referee/referee_task_theorems.lean) + [`learner_sandbox_preload.cpp`](../../fn_phase0/src/learner_sandbox_preload.cpp)
+3. **物理隔离 HELD-OUT 裁判与内核级 VFS/Namespace 隔离**：[`held_out_referee/referee_task_theorems.lean`](../../held_out_referee/referee_task_theorems.lean) + [`c0_kernel_jail_probe.cpp`](../../fn_phase0/src/c0_kernel_jail_probe.cpp) + [`learner_sandbox_preload.cpp`](../../fn_phase0/src/learner_sandbox_preload.cpp)
 4. **S00 先天干净白盒快照**：[`S00_initial/whitebox_report.html`](S00_initial/whitebox_report.html)（含 `phiS` 全量 14 段 Lean $\leftrightarrow$ C++ 比特一致性验证）
 5. **隔离沙箱 4 角色拓扑演进前后快照与差分**：[`quarantined_fixture_sandbox/`](quarantined_fixture_sandbox/fixture_diff/structure_diff.svg)（仅作 Phase 0 工程就绪探针，明确标注非科研学习结论）
 6. **CoW 崩溃/fsync失败/跨层篡改故障注入报告（7/7 PASS）**：[`COW_FAULT_INJECTION_REPORT.md`](COW_FAULT_INJECTION_REPORT.md)（[`cow_fault_injection_report.json`](cow_fault_injection_report.json)）
-7. **独立冷进程纯磁盘事件重放报告**：[`EVENT_REPLAY_REPORT.md`](EVENT_REPLAY_REPORT.md)（[`event_replay_report.json`](event_replay_report.json)）
-8. **独立冷启动 10 项验收（含独立归纳规范全域 Lean 证明与严格逻辑负向拒绝）**：[`COLD_START_RECOVERY_REPORT.md`](COLD_START_RECOVERY_REPORT.md)（[`cold_start_recovery_report.json`](cold_start_recovery_report.json)）
+7. **独立冷进程纯磁盘事件重放报告（含 TrustedProofAuthority Lean 核验）**：[`EVENT_REPLAY_REPORT.md`](EVENT_REPLAY_REPORT.md)（[`event_replay_report.json`](event_replay_report.json)）
+8. **独立冷启动 10 项验收（含逐器官 `proof_coverage_manifest.json` 覆盖台账）**：[`COLD_START_RECOVERY_REPORT.md`](COLD_START_RECOVERY_REPORT.md)（[`cold_start_recovery_report.json`](cold_start_recovery_report.json)）
 9. **Bare Lean 4.36.0 机器语义与全字段 1-to-1 无前缀编码证明**：[`primitive_semantics.lean`](../constitution/primitive_semantics.lean)、[`kraft_prefix_free_proof.lean`](../constitution/kraft_prefix_free_proof.lean)
 10. **十面溯源、脱敏、源码与环境冻结台账**：[`SOURCE_AUDIT_REPORT.md`](SOURCE_AUDIT_REPORT.md)、[`source_manifest.json`](../constitution/source_manifest.json)、[`environment_manifest.json`](../constitution/environment_manifest.json)
 """
     (DELIV_DIR / "PHASE0_SUBMISSION_PACKAGE.md").write_text(pkg, encoding="utf-8")
 
-    rem = """# Phase 0 Round-2 Red-Team Remediation Matrix (Post `2a325e7`)
+    rem = r"""# Phase 0 Red-Team Remediation Matrix (Post `ac738d8` Round-3)
 
 | Finding | Counterexample / Defect Fixed | Verification Proof & Artifact |
 | :--- | :--- | :--- |
-| **P0-01** | Split `FiniteSemanticConformance` from `UniversalDomainSpecProof` vs independent inductive spec `indepSumRec`; reject cheating `{1,5,10}` ASTs; strict negative check requires Lean logical failure (`tactic decide failed`), NOT syntax error | Gate 7 (`finite_conf=PASS`, `universal_domain_spec=PASS`, `strict_logical_neg_reject=PASS`) & [`CE-01`](ROUND2_COUNTEREXAMPLE_REGRESSION_REPORT.md) |
-| **P0-02** | `OrganCommitted`/`OperatorSynthesized` enter strictly as `CandidateQuarantined` and throw `ProofGateViolation` if attempting unverified routing; `ProofAccepted` validates obligations+hashes+domain guard before `Active`; `StructureSuperseded` requires certified `Active` target | Gate 8 (`proof_gate=PASS`) & [`CE-02`](ROUND2_COUNTEREXAMPLE_REGRESSION_REPORT.md) |
-| **P0-03** | Replaced all 5 `List ByteList` abstractions in [`kraft_prefix_free_proof.lean`](../constitution/kraft_prefix_free_proof.lean) with exact field-for-field `QuotientCode`, `CounterexampleCode`, `ProvenanceCode`, `BudgetEntryCode`, `NegTransferCode`, `LearnerEdgeCode`, and 11x 10-bit `opWeights`; proved `encodeFullOrganome phiS = cppBits` in Bare Lean | Gate 6 (`lean_eq_cpp=PASS`) & [`CE-03`](ROUND2_COUNTEREXAMPLE_REGRESSION_REPORT.md) (14-section non-empty witness) |
-| **P0-04** | Eliminated `std::max(0, rt.active_organ_id)` bug (`active_organ_id == -1` returns `status=4 TrapInvalid`); unified native `generated.cpp` with `CheckedInt128` VM via `ExecCtx` (global node+loop fuel, slot checks, 0..8 params, tuple return lanes, `eval_routed_task`) | Gate 3 (`unified_ticks_and_trap_contract=PASS`) & [`CE-04`](ROUND2_COUNTEREXAMPLE_REGRESSION_REPORT.md) |
-| **P0-05** | `encode_active_computational_core` bills transitively reachable `CallOrgan` dependencies (including `Superseded` targets), fallback routes, laws, accepted algebras/quotients, active `LearnerOrgan`s, `LearnerTopologyEdge`s, stage, guidance bit, and all 11 `op_prior_weights` | Gate 6 (`active_mdl_billed=PASS`) & [`CE-05`](ROUND2_COUNTEREXAMPLE_REGRESSION_REPORT.md) |
-| **P1-01** | Added `fsync_checked` error propagation across all CoW barriers + cross-layer verification matching every independent WriteOnce organ blob AST, status dir, and routing dir against decoded state | [`COW_FAULT_INJECTION_REPORT.md`](COW_FAULT_INJECTION_REPORT.md) (`F6`, `F7` **7/7 PASS**) & [`CE-06`](ROUND2_COUNTEREXAMPLE_REGRESSION_REPORT.md) |
-| **P1-02** | Wired all 4 `LearnerOrganRole`s (`Extractor -> Macro, Filter, Scorer`) strictly via live `LearnerTopologyEdge` routing in `run_deterministic_learner_search_probe` | Gate 4 (`edges=3`, `macros=10`, `pruned>0`) & [`CE-07`](ROUND2_COUNTEREXAMPLE_REGRESSION_REPORT.md) |
-| **P1-03** | Separated engineering readiness probes (`ENG_P1..ENG_P8`, labeled `PHASE0_ENGINEERING_HARNESS_READINESS_ONLY`) and upgraded `ENG_P5_RewriteLawEquivalence` to multi-point hole-substituted trace checks | Gate 1 & [`CE-08`](ROUND2_COUNTEREXAMPLE_REGRESSION_REPORT.md) |
-| **P1-04** | Built real OS path-confinement guard ([`libfn_learner_guard.so`](../../fn_phase0/src/learner_sandbox_preload.cpp)) + negative-access probe binary verifying `EACCES` on `held_out_referee/`, `tests_quarantined/`, and sibling `exp2` | Gate 9 (`os_guard_denied_referee_and_fixtures=PASS`) & [`CE-09`](ROUND2_COUNTEREXAMPLE_REGRESSION_REPORT.md) |
+| **R3-P0-01** | Separated untrusted `ProofSubmissionRequest` from unforgeable `TrustedProofAuthority` + `TrustedProofRegistry` (per-process random nonce, Bare Lean `#print axioms` verification); removed self-issued `compute_expected_proof_receipt_sha256`; cold replay re-runs Bare Lean verification on disk `.lean` certs | Gate 7, Cold Replay (`replay_events_cold`), [`CE-10`](ROUND2_COUNTEREXAMPLE_REGRESSION_REPORT.md) |
+| **R3-P0-02** | Eliminated hardcoded `if (org.id == 1u)` / `org.id == 0u` branches in Gate 7; emit per-organ `proof_certificates/proof_coverage_manifest.json` & `<cert_id>.lean`; any unproved `Active` or routed organ is explicitly marked `UnknownUnproved` and fails Gate 7 | Gate 7 (`verify_all_organs_via_proof_authority`), [`CE-11`](ROUND2_COUNTEREXAMPLE_REGRESSION_REPORT.md) |
+| **R3-P0-03** | Replaced `ENOENT`-permissive preload probe check with strict `EACCES`-only requirement and built Linux kernel user+mount namespace isolation (`CLONE_NEWUSER \| CLONE_NEWNS` + `pivot_root` + `MNT_DETACH` + `MS_RDONLY`/`EROFS` + raw `SYS_openat` confinement + pipe referee IPC) | Gate 9 (`kernel_pivot_erofs_ipc=PASS ld_preload_eacces=PASS`), [`CE-12`](ROUND2_COUNTEREXAMPLE_REGRESSION_REPORT.md) |
+| **R3-P1-01** | Deleted `if (st.organs.size() > 16) return true;` silent bypass; runs Bare Lean Kraft isomorphism check on all snapshots including `>16` organs up to `8192` bits, and explicitly reports `UnverifiedOutOfScope` (`verified=false`) when exceeding budget | Gate 6 (`lean_encoding_verified` / `lean_encoding_status`), [`CE-13`](ROUND2_COUNTEREXAMPLE_REGRESSION_REPORT.md) |
+| **R3-P1-02** | Unified `CallOrgan` Organ-ID lookup (`cand_org.id == nd.organ_id`) in VM and native `dispatch_organ_by_id`; exported 128-bit ABI (`fn_eval_organ_i128` / `fn_eval_task_i128`) and trapped `TrapOverflow(1)` on out-of-range 64-bit returns | [`CE-14`](ROUND2_COUNTEREXAMPLE_REGRESSION_REPORT.md) |
+| **R3-P1-03** | Added 4-way Bare Lean outcome classifier `classify_lean_outcome` (`VerifiedTheorem`, `LogicalCounterexampleRefuted`, `ProofIncomplete`, `ResourceExhausted`, `ToolOrSyntaxFailure`) so timeouts/`sorry`/unsolved goals never masquerade as refutations | Gate 7 Part C (`strict_logical_neg=LogicalCounterexampleRefuted`), [`CE-15`](ROUND2_COUNTEREXAMPLE_REGRESSION_REPORT.md) |
+| **P0-01..P1-04** | Preserved all Round-2 fixes (inductive spec, quarantined lifecycle, 14-section Lean Kraft codec, `ExecCtx` unified ticks/traps, full Active MDL, `fsync_checked` + 7 CoW faults, 4-role topology execution, engineering harness split, preload `EACCES`) | Gates 1..10 & [`CE-01`..`CE-09`](ROUND2_COUNTEREXAMPLE_REGRESSION_REPORT.md) |
 """
     (DELIV_DIR / "PHASE0_REMEDIATION_VERIFICATION_REPORT.md").write_text(rem, encoding="utf-8")
 
     # Run final 10-surface audit after writing submission docs
     run_cmd(["python3", "fn_phase0/audit_phase0_provenance.py"], "Final 10-Surface Audit after Packaging")
-    print("\nALL ROUND-2 REMEDIATED PHASE 0 GATES AND CE-01..CE-09 REGRESSIONS PASSED. READY FOR REVIEW.")
+    print("\nALL ROUND-3 REMEDIATED PHASE 0 GATES AND CE-01..CE-15 REGRESSIONS PASSED. READY FOR REVIEW.")
     return 0
 
 

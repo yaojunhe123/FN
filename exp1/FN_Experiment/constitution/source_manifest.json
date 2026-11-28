@@ -1,6 +1,6 @@
 {
   "schema_version": "FN-v2.3-Final",
-  "phase": "Phase_0_Infrastructure_Gate_Round2_Remediated",
+  "phase": "Phase_0_Infrastructure_Gate_Round3_Remediated",
   "files": [
     {
       "path": "FN_Experiment/constitution/environment_manifest.json",
@@ -29,18 +29,23 @@
     },
     {
       "path": "fn_phase0/audit_phase0_provenance.py",
-      "sha256": "69455846e46c2fc6412f58eebd47824bd870ab1827394e02143717204daaed0c",
-      "bytes": 12629
+      "sha256": "e29605858da911f72798ba659767eb73b979fb36e7b3dc0b70d82bf74726ceef",
+      "bytes": 12691
     },
     {
       "path": "fn_phase0/include/bare_ast_vm.hpp",
-      "sha256": "be15ef50fa59598e5d44526e24b1f06aaae955964c403448f8aa5ebedb07f9ea",
-      "bytes": 43072
+      "sha256": "0725e677a0f274fc21e89d556d32596f0e31990d3f77c8808b8fb8d29c58fffd",
+      "bytes": 43575
+    },
+    {
+      "path": "fn_phase0/include/c0_kernel_jail.hpp",
+      "sha256": "e41c31e494138853ca912b5ec10e89558667d2fc2e69bf9ebaf210b6ff83ab2b",
+      "bytes": 6879
     },
     {
       "path": "fn_phase0/include/event_log_and_replay.hpp",
-      "sha256": "d683a8ef2a3ad4610ed98eec01fa0888ca64fd79f1562c89ddeb5bc42f04470f",
-      "bytes": 28177
+      "sha256": "93b1a0f672cdfce8c6d9b8396167b27c2fe11cdf267d953a150ffd2197c37c39",
+      "bytes": 28153
     },
     {
       "path": "fn_phase0/include/fn_page_store.hpp",
@@ -58,19 +63,29 @@
       "bytes": 5582
     },
     {
+      "path": "fn_phase0/include/trusted_proof_authority.hpp",
+      "sha256": "0ff94189b79ded0c584e505d6fa5c0c9f1796f6bffc4cd472c7ee4bfbe7c1efc",
+      "bytes": 24092
+    },
+    {
       "path": "fn_phase0/include/whitebox_snapshot_engine.hpp",
-      "sha256": "c714d05613b59836284afec6017873fc1dfad7e37b6ee3deb7adfcc9e5c0ecb3",
-      "bytes": 73203
+      "sha256": "34b8bfdb1d92e43caebce7b0ddcdaf0812ccad682fe3547b9333d77af84204a9",
+      "bytes": 81306
     },
     {
       "path": "fn_phase0/run_phase0_only.py",
-      "sha256": "0bfbaec7b4551e3088051e5088c5beec9607a593f2a0faa5fac41e7acfc34fd7",
-      "bytes": 14527
+      "sha256": "b157b7c37cccde07f178a42b3b20b0bb2729a143f38184c3b256adf8e3cbcea2",
+      "bytes": 14094
     },
     {
       "path": "fn_phase0/src/build_phase0_s00.cpp",
       "sha256": "ddad19a7db74c41990bdeb879dc76da2b4232a063f425c49b8884431cb1c92fb",
       "bytes": 1388
+    },
+    {
+      "path": "fn_phase0/src/c0_kernel_jail_probe.cpp",
+      "sha256": "e11a7e016dd95b257fa4dd099ea925eca27f5a708d39962e95f14e8030226721",
+      "bytes": 10036
     },
     {
       "path": "fn_phase0/src/learner_sandbox_preload.cpp",
@@ -79,28 +94,28 @@
     },
     {
       "path": "fn_phase0/src/learner_sandbox_probe.cpp",
-      "sha256": "7d8ec92e74932bdada9cea0c05ef9a9b0b70ae271cbe412c449abcf848d4d3a0",
-      "bytes": 1782
+      "sha256": "c92f5ed99039647cebead0feb2aa4a4d6399150c9e9659aafe899ff73d3a39d0",
+      "bytes": 1757
     },
     {
       "path": "fn_phase0/src/replay_events_cold.cpp",
-      "sha256": "90b43a6220a8b22c4d62371eb3d5a9aef94b622677fc64b9bccc62b777c5a217",
-      "bytes": 6547
+      "sha256": "cb2453b25cddba45ea22a391354604938aff51d818c707611bc748828b187650",
+      "bytes": 9429
     },
     {
       "path": "fn_phase0/src/run_round2_counterexample_regressions.cpp",
-      "sha256": "0e656596fd548d3ad9ddf434335677dc4fcd82337139fb4e56acb7bfc1bcf2e2",
-      "bytes": 20264
+      "sha256": "af9824fe45a7f461ba4abdc6ab391de715c0fae1a9ab98c6d361fbe229ac002b",
+      "bytes": 32952
     },
     {
       "path": "fn_phase0/src/verify_phase0_coldstart.cpp",
-      "sha256": "abf21eb18cffe7fa64ca545f394d6996e27ec36224ed84727cd6771088f184ae",
-      "bytes": 67047
+      "sha256": "1c5b5de3546ebdc40bcaa25c83f06e68f1e8b05b834ef6b55ddf81901d521545",
+      "bytes": 45514
     },
     {
       "path": "fn_phase0/tests_quarantined/run_phase0_fixture_test.cpp",
-      "sha256": "9c36a4cdfb24bc8bebb98325ba03d1c74fb1a40be155e80fa64aa1db56c7832b",
-      "bytes": 17177
+      "sha256": "e78e3616c3fe7908fc2d7c3d9acd16663178e726d664c7801283372e340bd665",
+      "bytes": 31370
     }
   ]
 }

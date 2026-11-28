@@ -7,7 +7,7 @@
       "violations": []
     },
     "S2_production_source_code": {
-      "files": 8,
+      "files": 10,
       "violations": []
     },
     "S3_initial_seed_S00": {
@@ -15,7 +15,7 @@
       "violations": []
     },
     "S4_fixture_quarantine": {
-      "files": 12,
+      "files": 15,
       "violations": []
     },
     "S5_bare_lean_purity": {
@@ -27,7 +27,7 @@
       "violations": []
     },
     "S7_hardware_abstraction": {
-      "files": 12,
+      "files": 15,
       "violations": []
     },
     "S8_cold_replay_and_writeonce": {
@@ -35,7 +35,7 @@
       "violations": []
     },
     "S9_proprietary_ip_redaction": {
-      "files": 168,
+      "files": 178,
       "violations": []
     },
     "S10_held_out_referee_cow_faults_and_r2_regressions": {
