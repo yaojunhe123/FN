@@ -1,0 +1,11 @@
+{
+  "schema_version": "FN-PhysX-v2.1-Exp3",
+  "stage_name": "fixture_post",
+  "dsl_tier": "DSL-Core",
+  "epoch": 8,
+  "constitution_sha256": "c45108ee4e2d3aa085434a6f8a591b2839c0bffab47de423bdcf4a0d7e7249ee",
+  "state_canonical_sha256": "b7b234ee97cc19ef1176e148e7931b60cdd030e7c3f68f501b611d7d0f374880",
+  "num_organs": 3,
+  "num_laws": 0,
+  "whitebox_file_count": 51
+}

@@ -1,0 +1,4 @@
+{
+  "carriers": ["Int128", "ModM", "ExactRat", "IntervalQ64_64"],
+  "wide_product_bits": 256
+}

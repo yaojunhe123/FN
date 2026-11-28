@@ -1,0 +1,8 @@
+{"seq_no":0,"event_id":"T_E00","type":"OrganCommitted","prev":"f3be3a5bd83df0063ae1da3dcd08a32f978ff3708dc430b87bdaf094859c11c5","post":"e584602a6d9555902402d4e57f42a533262714d0f059dfc1b639b18d7c523b05"}
+{"seq_no":1,"event_id":"T_E01","type":"OrganCommitted","prev":"e584602a6d9555902402d4e57f42a533262714d0f059dfc1b639b18d7c523b05","post":"b00ed66ec3ff3f61d608714c66d3257ed9b76e761df1a6b74c8e44f6863515d3"}
+{"seq_no":2,"event_id":"T_E02","type":"QuotientCreated","prev":"b00ed66ec3ff3f61d608714c66d3257ed9b76e761df1a6b74c8e44f6863515d3","post":"d35a4886083215ae3e939caa26d87a5d5811a7ef6d2487c4cee0f35d7299a26b"}
+{"seq_no":3,"event_id":"T_E03","type":"ClosureDiscovered","prev":"d35a4886083215ae3e939caa26d87a5d5811a7ef6d2487c4cee0f35d7299a26b","post":"0c5fef6513756268de236af5fcfe3113b448059868ff05149fb5926f6e46294a"}
+{"seq_no":4,"event_id":"T_E04","type":"ProofAccepted","prev":"0c5fef6513756268de236af5fcfe3113b448059868ff05149fb5926f6e46294a","post":"3e96c378c79c972a3e2a7fd189a0d17ed26bb922d4f17f4a5faa2fb5a8140284"}
+{"seq_no":5,"event_id":"T_E05","type":"OrganCommitted","prev":"3e96c378c79c972a3e2a7fd189a0d17ed26bb922d4f17f4a5faa2fb5a8140284","post":"050daa66d468bfde5f19dd6ddc82601213e389657418df3133b5a922392aef13"}
+{"seq_no":6,"event_id":"T_E06","type":"StructureSuperseded","prev":"050daa66d468bfde5f19dd6ddc82601213e389657418df3133b5a922392aef13","post":"1a90330a4169cd1a31dd8151ec7671c00a3376574e9b21b4cd8675e110ae18f0"}
+{"seq_no":7,"event_id":"T_E07","type":"LearningPolicyChanged","prev":"1a90330a4169cd1a31dd8151ec7671c00a3376574e9b21b4cd8675e110ae18f0","post":"b7b234ee97cc19ef1176e148e7931b60cdd030e7c3f68f501b611d7d0f374880"}

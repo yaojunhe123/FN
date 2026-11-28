@@ -1,0 +1,11 @@
+{"seq_no":0,"event_id":"E00","type":"OrganCommitted","prev":"0a5877b7b99a9a36098283a133667da7ca8b841650fba799a4c6eaf57ec49c8c","post":"95b71da7beb095b924a100cfd970b7c5e7bd2a87b3229a87dd2394463cd32de2"}
+{"seq_no":1,"event_id":"E01","type":"ProofAccepted","prev":"95b71da7beb095b924a100cfd970b7c5e7bd2a87b3229a87dd2394463cd32de2","post":"c62207019689bc1fe0a360e1d5faabfc8ebc242ba993d3555f5fdba00ebcea94"}
+{"seq_no":2,"event_id":"E02","type":"HypothesisCreated","prev":"c62207019689bc1fe0a360e1d5faabfc8ebc242ba993d3555f5fdba00ebcea94","post":"7fcec9f4bdca222a656efe3a648285853a66c73a18aca578be920a9b8cddac5a"}
+{"seq_no":3,"event_id":"E03","type":"CounterexampleFound","prev":"7fcec9f4bdca222a656efe3a648285853a66c73a18aca578be920a9b8cddac5a","post":"a1e96dedcf2905285ea219e05bec928c57d118c84559d8d7e63029e7ae86880a"}
+{"seq_no":4,"event_id":"E04","type":"StructureRejected","prev":"a1e96dedcf2905285ea219e05bec928c57d118c84559d8d7e63029e7ae86880a","post":"db46eaf41bb53f3534f02ffce6e57a0e2f8cc0390d2a77057562166f69b010c7"}
+{"seq_no":5,"event_id":"E05","type":"QuotientCreated","prev":"db46eaf41bb53f3534f02ffce6e57a0e2f8cc0390d2a77057562166f69b010c7","post":"c116a7b2816d63b20b3ac0ef4d06f20f2373ab186c948851b81297badc23b474"}
+{"seq_no":6,"event_id":"E06","type":"ClosureDiscovered","prev":"c116a7b2816d63b20b3ac0ef4d06f20f2373ab186c948851b81297badc23b474","post":"ea603722331dbe0206d744106612d8af68f903d1fa066d2fc426f3d5280b3220"}
+{"seq_no":7,"event_id":"E07","type":"OperatorSynthesized","prev":"ea603722331dbe0206d744106612d8af68f903d1fa066d2fc426f3d5280b3220","post":"e17910bb952d2db256b0ddc10e051299e3cde008261b15f7992c5eab4a579331"}
+{"seq_no":8,"event_id":"E08","type":"OrganCommitted","prev":"e17910bb952d2db256b0ddc10e051299e3cde008261b15f7992c5eab4a579331","post":"78851f491810078743edbc2b0fb1e84a04295a25abe4377433ca0ff7f317e2aa"}
+{"seq_no":9,"event_id":"E09","type":"StructureSuperseded","prev":"78851f491810078743edbc2b0fb1e84a04295a25abe4377433ca0ff7f317e2aa","post":"15816cb082f66ae76514e5d14309756252a0ce1056bac26cc1e565561f4ec95e"}
+{"seq_no":10,"event_id":"E10","type":"LearningPolicyChanged","prev":"15816cb082f66ae76514e5d14309756252a0ce1056bac26cc1e565561f4ec95e","post":"c79157550d354d886e3ef19a17464b84f5c1a2ac0fb9c1388c5db6667ddd241a"}

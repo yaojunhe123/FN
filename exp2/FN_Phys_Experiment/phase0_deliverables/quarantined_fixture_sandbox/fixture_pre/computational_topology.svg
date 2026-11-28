@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="152" style="background:#0d1117;font-family:monospace">
+<text x="20" y="30" fill="#e6edf3" font-size="15" font-weight="bold">FN-PhysX Topology: fixture_pre (organs=1)</text>
+<rect x="20" y="52" width="720" height="34" rx="5" fill="#122132" stroke="#58a6ff"/>
+<text x="32" y="73" fill="#e6edf3" font-size="12">Organ #0 (fix_slow) | Active | sha=f8e88c694f89</text>
+</svg>

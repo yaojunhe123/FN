@@ -1,0 +1,2 @@
+{"seq_no":0,"event_id":"E00","type":"OrganCommitted","prev":"0a5877b7b99a9a36098283a133667da7ca8b841650fba799a4c6eaf57ec49c8c","post":"95b71da7beb095b924a100cfd970b7c5e7bd2a87b3229a87dd2394463cd32de2"}
+{"seq_no":1,"event_id":"E01","type":"ProofAccepted","prev":"95b71da7beb095b924a100cfd970b7c5e7bd2a87b3229a87dd2394463cd32de2","post":"c62207019689bc1fe0a360e1d5faabfc8ebc242ba993d3555f5fdba00ebcea94"}

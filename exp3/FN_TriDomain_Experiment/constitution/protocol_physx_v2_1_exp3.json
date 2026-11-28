@@ -1,0 +1,9 @@
+{
+  "schema_version": "FN-PhysX-v2.1-Exp3",
+  "track": "Track_III_Phys_Math_CF",
+  "prior_knowledge_regime": "C0_Cleanroom",
+  "curricula_11_arms": ["H1","H2","H3","H4","H5","H6","H7","H8","H9","H10","H11"],
+  "transfer_controls_6_ways": ["NoTransfer","RandomTransfer","ShamTransfer","ManualTransfer_L1","AutoSelect_L2","AutoMerge_L3"],
+  "source_library_comparisons_4_ways": ["Single_P","Single_C","Unmerged_Union_P_C","UnifiedParentSchema"],
+  "opaque_bank_blindness": "domain_origin is strictly write-only in forensics logs; learner reads anonymous organ_xxxxx only."
+}

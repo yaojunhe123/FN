@@ -1,0 +1,30 @@
+{
+  "schema_version": "FN-PhysX-v2.1-Exp2",
+  "track": "Track_II_Phys_Math_Phys",
+  "prior_knowledge_regime": "C0_Cleanroom",
+  "scenarios": [
+    "P01a", "P01b", "P02", "P03", "P04", "P05", "P06", "P07", "P08",
+    "PT1", "PT2", "PT3", "PT4", "PT5", "PT6", "PT7"
+  ],
+  "six_geometry_certificates": [
+    "volume_preserving_det_df_1",
+    "symplectic_state_dependent_dfT_J_df_eq_J",
+    "exact_physical_energy_H",
+    "discrete_shadow_invariant_H_h",
+    "momentum_and_time_reversible",
+    "long_horizon_error_envelope"
+  ],
+  "five_invariant_metrics": [
+    "generic_jacobian_rank_delta",
+    "outside_polynomial_subalgebra",
+    "global_fiber_witness",
+    "quotient_dynamics_closed",
+    "target_observable_preserved"
+  ],
+  "interval_factorial_grid": {
+    "OpPrecomp": [false, true],
+    "InvTighten": [false, true]
+  },
+  "whitebox_files_per_snapshot": 51,
+  "fixture_quarantine_rule": "tests_quarantined/ fixtures must never contaminate S00_initial or S00_memory_initial."
+}

@@ -1,0 +1,14 @@
+{
+  "axes": [
+    {"axis": "1_ArithmeticPrecision", "pass": false, "detail": "fixture eval=7"},
+    {"axis": "2_AstProgramSynthesis", "pass": false, "detail": "S00 pristine (untrained)"},
+    {"axis": "3_MathematicalInduction", "pass": false, "detail": "S00 pristine (untrained)"},
+    {"axis": "4_AlgebraicAbstraction", "pass": false, "detail": "S00 pristine (untrained)"},
+    {"axis": "5_LawDiscovery", "pass": false, "detail": "S00 pristine (untrained)"},
+    {"axis": "6_FormalVerification", "pass": true, "detail": "certs=1"},
+    {"axis": "7_StructuralReorg", "pass": false, "detail": "S00 pristine (untrained)"},
+    {"axis": "8_UnfamiliarTaskLearning", "pass": false, "detail": "S00 pristine (untrained)"},
+    {"axis": "9_ConservationSymmetryId", "pass": false, "detail": "S00 pristine (untrained)"},
+    {"axis": "10_LongHorizonEnvelope", "pass": false, "detail": "S00 pristine (untrained)"}
+  ]
+}

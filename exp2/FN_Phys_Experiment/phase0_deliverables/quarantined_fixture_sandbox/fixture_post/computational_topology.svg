@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="194" style="background:#0d1117;font-family:monospace">
+<text x="20" y="30" fill="#e6edf3" font-size="15" font-weight="bold">FN-PhysX Topology: fixture_post (organs=2)</text>
+<rect x="20" y="52" width="720" height="34" rx="5" fill="#21262d" stroke="#6e7681"/>
+<text x="32" y="73" fill="#e6edf3" font-size="12">Organ #0 (fix_slow) | Superseded | sha=f8e88c694f89</text>
+<rect x="20" y="94" width="720" height="34" rx="5" fill="#122132" stroke="#58a6ff"/>
+<text x="32" y="115" fill="#e6edf3" font-size="12">Organ #1 (fix_fast) | Active | sha=9619b1331ebc</text>
+</svg>

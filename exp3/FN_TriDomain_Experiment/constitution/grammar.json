@@ -1,0 +1,7 @@
+{
+  "schema_version": "FN-PhysX-v2.1-Exp3",
+  "opaque_organ_id_format": "organ_%05u",
+  "abstraction_tiers": ["T0_Concrete", "T1_PresetPoly", "T2_DiscoveredSufficientAxioms", "T3_SynthesizedInterface"],
+  "relation_certificates_multilabel": ["R1_ParametricSchema", "R2_NontrivialQuotientWithObsRecovery", "R3_BijectiveConjugacy"],
+  "third_domain_tiers": ["NearTransfer", "CompositionalTransfer", "StructuralTransfer"]
+}

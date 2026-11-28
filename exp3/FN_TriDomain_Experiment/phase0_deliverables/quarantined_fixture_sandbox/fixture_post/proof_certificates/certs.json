@@ -1,0 +1,5 @@
+{
+  "certificates": [
+    {"cert_id": "CERT_R1", "ast_sha256": "96486a499e1003896f7d804eb1945f2c217b4ad0de3abf27e158ff49be442653", "safety": true}
+  ]
+}
