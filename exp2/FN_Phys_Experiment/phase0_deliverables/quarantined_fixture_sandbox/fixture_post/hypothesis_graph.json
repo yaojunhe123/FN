@@ -1,3 +1,6 @@
 {
-  "nodes": 2
+  "hypotheses": [
+    {"kind": "algebra", "id": 0, "name": "OrthogonalRot345_Invariants", "status": "Verified"}
+  ],
+  "frontier_items": []
 }

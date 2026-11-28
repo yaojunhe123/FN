@@ -1,3 +1,5 @@
 {
-  "algebra_count": 2
+  "algebras": [
+    {"id": 0, "name": "OrthogonalRot345_Invariants", "carrier": "IntervalQ64_64", "modulus": 0, "verified_in_lean": true, "lean_theorem": "FNPhysConstitutional.mulOutward_sound", "axioms": ["radius_sq_preserved", "outward_wide256_sound"], "source_organs": [0, 2]}
+  ]
 }

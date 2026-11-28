@@ -1,1 +1,9 @@
-digraph Lineage { label="FN-PhysX-fixture_pre"; }
+digraph Lineage {
+  organ_10000 [label="organ_10000 e1 Ossified"];
+  organ_10001 [label="organ_10001 e3 Ossified"];
+  organ_10002 [label="organ_10002_poly_schema e5 Ossified"];
+  organ_10000 -> organ_10002 [label="parent"];
+  organ_10001 -> organ_10002 [label="parent"];
+  organ_10000 -> organ_10002 [label="anti_unify"];
+  organ_10001 -> organ_10002 [label="anti_unify"];
+}

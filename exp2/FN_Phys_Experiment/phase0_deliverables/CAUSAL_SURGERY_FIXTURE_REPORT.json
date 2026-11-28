@@ -1,1 +1,7 @@
-{"overall_pass":true,"knockout_active":-1,"restored_active":0,"sham_active":0}
+{
+  "classification": "MANUAL_PHASE0_CAUSAL_SURGERY_FIXTURE",
+  "baseline_ticks": 112, "knockout_fallback_ticks": 1264,
+  "restoration_ticks": 112, "random_knockout_ticks": 112, "sham_ticks": 112,
+  "functional_checksum_invariant": true,
+  "overall_pass": true
+}

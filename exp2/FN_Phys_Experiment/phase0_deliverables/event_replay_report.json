@@ -1,1 +1,14 @@
-{"overall_pass":true,"events_replayed":11,"event_types_covered":10}
+{
+  "events_total": 10, "disk_only_replay_ok": true, "steps": [
+    {"seq": 0, "id": "ev00_birth_slow", "type": "OrganBirth", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 1, "id": "ev01_cert_0", "type": "CertAttached", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 2, "id": "ev02_birth_mod7", "type": "OrganBirth", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 3, "id": "ev03_cert_1", "type": "CertAttached", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 4, "id": "ev04_route_0", "type": "RouteUpdated", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 5, "id": "ev05_birth_fast", "type": "OrganBirth", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 6, "id": "ev06_cert_2", "type": "CertAttached", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 7, "id": "ev07_algebra_rot", "type": "AlgebraRegistered", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 8, "id": "ev08_supersede_0", "type": "OrganSuperseded", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 9, "id": "ev09_reroute_to_2", "type": "RouteUpdated", "prev_ok": true, "post_ok": true, "kraft_ok": true}
+  ]
+}

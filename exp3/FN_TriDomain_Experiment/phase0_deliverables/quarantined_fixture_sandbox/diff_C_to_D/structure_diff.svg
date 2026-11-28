@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="220">
+<rect width="100%" height="100%" fill="#f4f7fb"/>
+<text x="16" y="28" font-family="monospace" font-size="15" font-weight="bold">Structural Transition Diff: snapshot_C_cf -&gt; snapshot_D_unified</text>
+<text x="16" y="58" font-family="monospace" font-size="13">Epoch: 8 -&gt; 14 | Organs: 3 -&gt; 5 (delta 2)</text>
+<text x="16" y="84" font-family="monospace" font-size="13">Algebras: 1 -&gt; 1 | Quotients: 0 -&gt; 1 | Laws: 0 -&gt; 0</text>
+<text x="16" y="110" font-family="monospace" font-size="13">Merges: 1 -&gt; 1 | Bindings: 0 -&gt; 1</text>
+<text x="16" y="136" font-family="monospace" font-size="13">L_active_bits: 14495 -&gt; 23704 (delta 9209) | L_archive_bits: 0 -&gt; 0</text>
+<text x="16" y="166" font-family="monospace" font-size="13" fill="#1b5e20">L2 Page Immortality (.fngenome offsets+SHA): VERIFIED_IMMUTABLE</text>
+</svg>

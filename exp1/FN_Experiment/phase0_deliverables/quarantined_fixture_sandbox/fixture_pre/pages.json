@@ -1,10 +1,9 @@
 {
-  "cow_pages": [
-    {"page_id": 0, "role": "Superblock_ActiveSlot", "mutability": "atomic_alternating_cow", "entries": 1, "crc32": 898725040},
-    {"page_id": 2, "role": "ActiveStatusIndex_CoW", "mutability": "versioned_cow_update", "entries": 1, "crc32": 516909075},
-    {"page_id": 3, "role": "TaskRoutingTable_CoW", "mutability": "atomic_versioned_cow", "entries": 1, "crc32": 717919025}
-  ],
-  "write_once_organ_payload_slots": [
-    {"organ_id": 0, "birth_epoch": 1, "payload_sha256": "70a6ed0c15df5ebc7311cac97b04cee1a6f7a09b915060f72bcd2cdbd85455e7", "mutability": "WriteOnceImmutable"}
+  "pages": [
+    {"page_id": 1, "role": "Superblock_ActiveSlot", "mutability": "atomic_alternating_cow", "entries": 1, "crc32": 2831378491},
+    {"page_id": 8, "role": "ActiveStatusIndex_CoW", "mutability": "versioned_cow_append", "entries": 1, "crc32": 486366188},
+    {"page_id": 9, "role": "TaskRoutingTable_CoW", "mutability": "atomic_versioned_cow_append", "entries": 1, "crc32": 4276288235},
+    {"page_id": 10, "role": "OrganL2Directory_CoW", "mutability": "append_only_l2_index", "entries": 1, "crc32": 2353884045},
+    {"page_id": 6, "role": "Organ_0_L2Payload", "mutability": "write_once_immutable", "entries": 1, "crc32": 0}
   ]
 }

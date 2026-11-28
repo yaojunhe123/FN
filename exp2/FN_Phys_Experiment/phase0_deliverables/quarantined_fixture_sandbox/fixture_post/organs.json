@@ -1,6 +1,7 @@
 {
   "organs": [
-    {"id": 0, "name": "fix_slow", "lifecycle": "Superseded", "payload_sha256": "2eb465fed82e302369e8008e4ac1c91da1762d7ed38afee7a60b9f495c3c3ca0", "ast_sha256": "f8e88c694f89b2daebfb484198639c0a21b02b2da1b7fe6d915f4e881f9ef7a6"},
-    {"id": 1, "name": "fix_fast", "lifecycle": "Active", "payload_sha256": "5f67f4c18e0c3aea2bf9d13fafa40a570a0ac3089a5c8f59fc56bf1260fc3868", "ast_sha256": "9619b1331ebca5fc917d680fc8a4cd90d38c8188623dabfe78cb3c32fc05d0be"}
+    {"id": 0, "name": "fixture_slow_sum_0", "mut_stage": "Superseded", "knowledge": "SupersededKeepHistory", "birth_epoch": 1, "l2_start_page": 0, "l2_page_count": 0, "ast_sha256": "a08ad28ee34dd5b1c2cece771b1d3b4f46c3b88b221678ff78914f7f2c643dc4", "payload_sha256": "37b3be73e57db4cad1b59505a1eba2fd112d64e750578769d8aaa75939787b3f", "parents": []},
+    {"id": 1, "name": "fixture_mod7_add_1", "mut_stage": "Ossified", "knowledge": "Verified", "birth_epoch": 3, "l2_start_page": 0, "l2_page_count": 0, "ast_sha256": "8060e0685da97526f980f0d7022b24531fbf1198e28e01a5d07ecad82120589c", "payload_sha256": "cbfd6d6d6bba55854ec205e7ae6b4fe6df2eb5bfd8e20481dad50450f096370d", "parents": []},
+    {"id": 2, "name": "fixture_closed_sum_2", "mut_stage": "Ossified", "knowledge": "Verified", "birth_epoch": 6, "l2_start_page": 0, "l2_page_count": 0, "ast_sha256": "09a80ef5c0a7d6561d32536fba8975d63a2c3358e1a25d4ef6470c46f13b8842", "payload_sha256": "b3b0ece87c6dc23a2ad09082cfb7b44dc3b063cd888b3c5402bc84a49a8d4887", "parents": [0]}
   ]
 }

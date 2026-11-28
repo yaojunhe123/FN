@@ -1,5 +1,7 @@
 {
-  "stage_id": 0,
-  "dsl_tier": "DSL-Memory",
-  "probe_mask": 0
+  "learner_stage": 0,
+  "probe_mask": 0,
+  "total_steps": 0,
+  "mdl_bits_budget": 0,
+  "active_policy": "phase0_frozen_C0_cleanroom"
 }

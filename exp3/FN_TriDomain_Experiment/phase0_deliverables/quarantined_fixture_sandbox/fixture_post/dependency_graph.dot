@@ -1,1 +1,10 @@
-digraph Dep { label="FN-PhysX-fixture_post"; }
+digraph Dependencies {
+  organ_10000 [label="organ_10000 (ModM)", style=solid];
+  organ_10001 [label="organ_10001 (ExactRat)", style=solid];
+  organ_10002 [label="organ_10002_poly_schema (TypeVar)", style=solid];
+  organ_10003 [label="organ_10003_cf_inst (ModM)", style=solid];
+  organ_10004 [label="organ_10004_quot_obs (Int128)", style=solid];
+  organ_10002 -> organ_10000 [label="abstracts_from"];
+  organ_10002 -> organ_10001 [label="abstracts_from"];
+  organ_10002 -> organ_10003 [label="bind_ModM"];
+}

@@ -1,0 +1,5 @@
+{
+  "programs": [
+    {"organ_id": 10000, "dsl_tier": "Core11", "default_carrier": "ModM", "default_modulus": 1000000007, "root": 4, "ast_sha256": "aa4e0669c99ed511463b4e7211eb9cbe5b181325869349bb57f96e1165d7a46a", "nodes": [{"id":0,"op":"Var","subop":0,"carrier":"ModM","mod":1000000007,"imm":0,"ch":[-1,-1,-1,-1]},{"id":1,"op":"Lit","subop":0,"carrier":"ModM","mod":1000000007,"imm":3,"ch":[-1,-1,-1,-1]},{"id":2,"op":"Alu2","subop":2,"carrier":"ModM","mod":1000000007,"imm":0,"ch":[0,1,-1,-1]},{"id":3,"op":"Var","subop":1,"carrier":"ModM","mod":1000000007,"imm":0,"ch":[-1,-1,-1,-1]},{"id":4,"op":"Alu2","subop":0,"carrier":"ModM","mod":1000000007,"imm":0,"ch":[2,3,-1,-1]}]}
+  ]
+}

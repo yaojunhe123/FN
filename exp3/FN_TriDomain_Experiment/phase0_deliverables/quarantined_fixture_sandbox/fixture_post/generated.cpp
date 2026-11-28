@@ -1,37 +1,377 @@
+// Auto-generated FN Unified Shared-Kernel Native C++20 Module
+// Supports Int128, ModM, ExactRat, IntervalQ64_64, & DSL-Memory with exact trap parity.
+#include <array>
 #include <cstdint>
-#include <algorithm>
-
-namespace {
-inline __int128 fn_ediv(__int128 a, __int128 b) { if(b==0) return 0; __int128 q=a/b,r=a%b; if(r!=0&&((r<0)!=(b<0))) q+=(b>0?-1:1); if(a-q*b<0) q+=(b>0?-1:1); return q; }
-inline __int128 fn_emod(__int128 a, __int128 b) { return (b==0)?0:(a-b*fn_ediv(a,b)); }
-inline __int128 arr_get(const int64_t* a,int32_t n,__int128 i){ return (!a||i<0||i>=n)?0:(__int128)a[i]; }
-} // namespace
+#include <vector>
 
 extern "C" {
-int64_t fn_organ_0(const int64_t* p,const int64_t* arr,int32_t arr_len,int32_t* st_out){
-  __int128 v[16]{}; for(int i=0;i<4;++i) v[i]=p?p[i]:0;
-  __int128 res=((v[0])+(1LL)); if(st_out)*st_out=0; return (int64_t)res;
+
+namespace {
+
+static constexpr __int128 kI128Min = static_cast<__int128>(static_cast<unsigned __int128>(1) << 127);
+static constexpr __int128 kI128Max = static_cast<__int128>((static_cast<unsigned __int128>(1) << 127) - 1u);
+
+struct NativeVal {
+    uint8_t arity{1};
+    std::array<__int128, 4> lanes{};
+    __int128 iv_lo{0}, iv_hi{0};
+    bool is_iv{false};
+    __int128 rat_num{0}, rat_den{1};
+    bool is_rat{false};
+};
+
+struct NativeCtx {
+    uint64_t ticks{0};
+    uint64_t fuel{50000000ULL};
+    uint32_t depth{0};
+    std::array<NativeVal, 16> slots{};
+    std::vector<std::vector<__int128>> bufs{};
+    int status{0};
+};
+
+inline bool tick_ok(NativeCtx& c) noexcept {
+    if (++c.ticks > c.fuel) { c.status = 2; return false; }
+    return true;
 }
-int64_t fn_organ_1(const int64_t* p,const int64_t* arr,int32_t arr_len,int32_t* st_out){
-  __int128 v[16]{}; for(int i=0;i<4;++i) v[i]=p?p[i]:0;
-  __int128 res=((v[0])+(1LL)); if(st_out)*st_out=0; return (int64_t)res;
+
+inline __int128 ediv_i128(__int128 a, __int128 b, NativeCtx& c) noexcept {
+    if (b == 0) return 0;
+    if (a == kI128Min && b == -1) { c.status = 1; return 0; }
+    __int128 q = a / b, r = a % b;
+    if (r < 0) q += (b > 0) ? -1 : 1;
+    return q;
 }
-int64_t fn_organ_2(const int64_t* p,const int64_t* arr,int32_t arr_len,int32_t* st_out){
-  __int128 v[16]{}; for(int i=0;i<4;++i) v[i]=p?p[i]:0;
-  __int128 res=((v[0])+(1LL)); if(st_out)*st_out=0; return (int64_t)res;
+
+inline __int128 emod_i128(__int128 a, __int128 b, NativeCtx& c) noexcept {
+    if (b == 0) return 0;
+    if (a == kI128Min && b == -1) { c.status = 1; return 0; }
+    __int128 r = a % b;
+    if (r < 0) r += (b < 0 ? -b : b);
+    return r;
 }
-int64_t fn_eval_organ(uint32_t oid,const int64_t* p,const int64_t* arr,int32_t arr_len,int32_t* st_out){
-  switch(oid){
-    case 0: return fn_organ_0(p,arr,arr_len,st_out);
-    case 1: return fn_organ_1(p,arr,arr_len,st_out);
-    case 2: return fn_organ_2(p,arr,arr_len,st_out);
-    default: if(st_out)*st_out=4; return 0;
-  }
+
+inline __int128 fshr_i128(__int128 a, __int128 sh) noexcept {
+    if (sh <= 0) return a;
+    if (sh >= 127) return (a < 0) ? -1 : 0;
+    uint32_t s = static_cast<uint32_t>(sh);
+    if (a >= 0) return a >> s;
+    unsigned __int128 ua = static_cast<unsigned __int128>(-(a + 1)) + 1u;
+    unsigned __int128 q = (ua + ((static_cast<unsigned __int128>(1) << s) - 1u)) >> s;
+    return (q == 0) ? 0 : (-static_cast<__int128>(q - 1u) - 1);
 }
-int64_t fn_eval_task(uint32_t tid,const int64_t* p,const int64_t* arr,int32_t arr_len,int32_t* st_out){
-  switch(tid){
-    case 0: return fn_organ_2(p,arr,arr_len,st_out);
-    default: if(st_out)*st_out=4; return 0;
-  }
+
+inline __int128 norm_mod(__int128 x, uint64_t m) noexcept {
+    __int128 mod = static_cast<__int128>(m);
+    __int128 r = x % mod;
+    if (r < 0) r += mod;
+    return r;
 }
+
+inline bool mod_inv(__int128 a, uint64_t m, uint64_t& inv_out) noexcept {
+    __int128 t = 0, newt = 1, r = static_cast<__int128>(m), newr = norm_mod(a, m);
+    if (newr == 0) return false;
+    while (newr != 0) {
+        __int128 q = r / newr;
+        __int128 nt = t - q * newt; t = newt; newt = nt;
+        __int128 nr = r - q * newr; r = newr; newr = nr;
+    }
+    if (r != 1) return false;
+    if (t < 0) t += static_cast<__int128>(m);
+    inv_out = static_cast<uint64_t>(t);
+    return true;
 }
+
+inline unsigned __int128 gcd_u128(unsigned __int128 a, unsigned __int128 b) noexcept {
+    while (b != 0u) { unsigned __int128 t = a % b; a = b; b = t; }
+    return a;
+}
+
+inline NativeVal make_rat_norm(__int128 num, __int128 den, NativeCtx& c) noexcept {
+    if (den == 0) { c.status = 7; return {}; }
+    if (num == 0) { NativeVal v{}; v.is_rat = true; v.rat_num = 0; v.rat_den = 1; return v; }
+    if (den < 0) {
+        if (num == kI128Min || den == kI128Min) { c.status = 1; return {}; }
+        num = -num; den = -den;
+    }
+    unsigned __int128 un = (num < 0) ? (static_cast<unsigned __int128>(-(num + 1)) + 1u) : static_cast<unsigned __int128>(num);
+    unsigned __int128 ud = static_cast<unsigned __int128>(den);
+    unsigned __int128 g = gcd_u128(un, ud);
+    if (g > 1u) { num /= static_cast<__int128>(g); den /= static_cast<__int128>(g); }
+    NativeVal v{}; v.is_rat = true; v.rat_num = num; v.rat_den = den; v.lanes[0] = (num / den);
+    return v;
+}
+
+inline NativeVal rat_alu(int subop, const NativeVal& a, const NativeVal& b, NativeCtx& c) noexcept {
+    __int128 an = a.is_rat ? a.rat_num : a.lanes[0], ad = a.is_rat ? a.rat_den : 1;
+    __int128 bn = b.is_rat ? b.rat_num : b.lanes[0], bd = b.is_rat ? b.rat_den : 1;
+    if (ad == 0 || bd == 0) { c.status = 7; return {}; }
+    if (subop == 0 || subop == 1) {
+        __int128 p1 = 0, p2 = 0, den = 0, num = 0;
+        __int128 sbn = (subop == 0) ? bn : -bn;
+        if (__builtin_mul_overflow(an, bd, &p1) || __builtin_mul_overflow(sbn, ad, &p2) ||
+            __builtin_mul_overflow(ad, bd, &den) || __builtin_add_overflow(p1, p2, &num)) { c.status = 1; return {}; }
+        return make_rat_norm(num, den, c);
+    } else if (subop == 2) {
+        __int128 num = 0, den = 0;
+        if (__builtin_mul_overflow(an, bn, &num) || __builtin_mul_overflow(ad, bd, &den)) { c.status = 1; return {}; }
+        return make_rat_norm(num, den, c);
+    } else if (subop == 3) {
+        if (bn == 0) { c.status = 7; return {}; }
+        __int128 num = 0, den = 0;
+        if (__builtin_mul_overflow(an, bd, &num) || __builtin_mul_overflow(ad, bn, &den)) { c.status = 1; return {}; }
+        return make_rat_norm(num, den, c);
+    } else {
+        __int128 lhs = 0, rhs = 0;
+        if (__builtin_mul_overflow(an, bd, &lhs) || __builtin_mul_overflow(bn, ad, &rhs)) { c.status = 1; return {}; }
+        NativeVal r{};
+        if (subop == 8) r.lanes[0] = (lhs < rhs) ? 1 : 0;
+        else if (subop == 9) r.lanes[0] = (lhs <= rhs) ? 1 : 0;
+        else if (subop == 10) r.lanes[0] = (lhs == rhs) ? 1 : 0;
+        else if (subop == 11) r.lanes[0] = (lhs != rhs) ? 1 : 0;
+        else c.status = 4;
+        return r;
+    }
+}
+
+inline NativeVal iv_mul(__int128 al, __int128 ah, __int128 bl, __int128 bh, NativeCtx& c) noexcept {
+    const __int128 ca[4]{al, al, ah, ah};
+    const __int128 cb[4]{bl, bh, bl, bh};
+    __int128 olo = kI128Max, ohi = kI128Min;
+    for (int i = 0; i < 4; ++i) {
+        __int128 a = ca[i], b = cb[i];
+        if (a == 0 || b == 0) { if (0 < olo) olo = 0; if (0 > ohi) ohi = 0; continue; }
+        bool neg = ((a < 0) != (b < 0));
+        unsigned __int128 ua = (a < 0) ? (static_cast<unsigned __int128>(-(a + 1)) + 1u) : static_cast<unsigned __int128>(a);
+        unsigned __int128 ub = (b < 0) ? (static_cast<unsigned __int128>(-(b + 1)) + 1u) : static_cast<unsigned __int128>(b);
+        uint64_t a0 = static_cast<uint64_t>(ua), a1 = static_cast<uint64_t>(ua >> 64);
+        uint64_t b0 = static_cast<uint64_t>(ub), b1 = static_cast<uint64_t>(ub >> 64);
+        unsigned __int128 p00 = static_cast<unsigned __int128>(a0) * b0;
+        unsigned __int128 p01 = static_cast<unsigned __int128>(a0) * b1;
+        unsigned __int128 p10 = static_cast<unsigned __int128>(a1) * b0;
+        unsigned __int128 p11 = static_cast<unsigned __int128>(a1) * b1;
+        uint64_t l0 = static_cast<uint64_t>(p00);
+        unsigned __int128 col1 = (p00 >> 64) + static_cast<uint64_t>(p01) + static_cast<uint64_t>(p10);
+        uint64_t l1 = static_cast<uint64_t>(col1);
+        unsigned __int128 col2 = (col1 >> 64) + (p01 >> 64) + (p10 >> 64) + static_cast<uint64_t>(p11);
+        uint64_t l2 = static_cast<uint64_t>(col2);
+        unsigned __int128 col3 = (col2 >> 64) + (p11 >> 64);
+        if (static_cast<uint64_t>(col3) != 0) { c.status = 9; return {}; }
+        unsigned __int128 mq = (static_cast<unsigned __int128>(l2) << 64) | l1;
+        static constexpr unsigned __int128 kMP = (static_cast<unsigned __int128>(0x7FFFFFFFFFFFFFFFULL) << 64) | 0xFFFFFFFFFFFFFFFFULL;
+        static constexpr unsigned __int128 kMN = static_cast<unsigned __int128>(1) << 127;
+        __int128 fl = 0, cl = 0;
+        if (!neg) {
+            if (mq > kMP) { c.status = 9; return {}; }
+            fl = static_cast<__int128>(mq);
+            unsigned __int128 mqc = (l0 != 0) ? (mq + 1u) : mq;
+            if ((l0 != 0 && mqc == 0) || mqc > kMP) { c.status = 9; return {}; }
+            cl = static_cast<__int128>(mqc);
+        } else {
+            unsigned __int128 mqf = (l0 != 0) ? (mq + 1u) : mq;
+            if ((l0 != 0 && mqf == 0) || mqf > kMN || mq > kMN) { c.status = 9; return {}; }
+            fl = (mqf == 0) ? 0 : (-static_cast<__int128>(mqf - 1u) - 1);
+            cl = (mq == 0) ? 0 : (-static_cast<__int128>(mq - 1u) - 1);
+        }
+        if (fl < olo) olo = fl;
+        if (cl > ohi) ohi = cl;
+    }
+    NativeVal out{}; out.is_iv = true; out.iv_lo = olo; out.iv_hi = ohi;
+    return out;
+}
+
+static NativeVal eval_organ_dispatch(NativeCtx& ctx, uint32_t oid, const NativeVal* args, size_t argc, const __int128* arr, size_t arr_len);
+
+static NativeVal eval_organ_10000(NativeCtx& ctx, const NativeVal* args, size_t argc, const __int128* arr, size_t arr_len) {
+    (void)args; (void)argc; (void)arr; (void)arr_len;
+    auto fn = [&](auto& self, int32_t nid) -> NativeVal {
+        if (ctx.status != 0) return {};
+        if (!tick_ok(ctx)) return {};
+        switch (nid) {
+        case 0: {
+            if (0u < argc) return args[0u];
+            return ctx.slots[0u];
+        }
+        case 1: {
+            NativeVal v{}; v.lanes[0] = norm_mod(static_cast<__int128>(3LL), 1000000007ULL); return v;
+        }
+        case 2: {
+            NativeVal a = self(self, 0);
+            NativeVal b = self(self, 1);
+            if (ctx.status != 0) return {};
+            NativeVal r{};
+            __int128 na = norm_mod(a.lanes[0], 1000000007ULL);
+            __int128 nb = norm_mod(b.lanes[0], 1000000007ULL);
+            r.lanes[0] = static_cast<__int128>((static_cast<unsigned __int128>(na) * static_cast<unsigned __int128>(nb)) % 1000000007ULL);
+            return r;
+        }
+        case 3: {
+            if (1u < argc) return args[1u];
+            return ctx.slots[1u];
+        }
+        case 4: {
+            NativeVal a = self(self, 2);
+            NativeVal b = self(self, 3);
+            if (ctx.status != 0) return {};
+            NativeVal r{};
+            __int128 na = norm_mod(a.lanes[0], 1000000007ULL);
+            __int128 nb = norm_mod(b.lanes[0], 1000000007ULL);
+            r.lanes[0] = (na + nb) % 1000000007ULL;
+            return r;
+        }
+        default: ctx.status = 4; return {};
+        }
+    };
+    return fn(fn, 4);
+}
+
+static NativeVal eval_organ_10001(NativeCtx& ctx, const NativeVal* args, size_t argc, const __int128* arr, size_t arr_len) {
+    (void)args; (void)argc; (void)arr; (void)arr_len;
+    auto fn = [&](auto& self, int32_t nid) -> NativeVal {
+        if (ctx.status != 0) return {};
+        if (!tick_ok(ctx)) return {};
+        switch (nid) {
+        case 0: {
+            if (0u < argc) return args[0u];
+            return ctx.slots[0u];
+        }
+        case 1: {
+            NativeVal v{}; v.is_rat = true; v.rat_num = static_cast<__int128>(5LL); v.rat_den = 1; v.lanes[0] = v.rat_num; return v;
+        }
+        case 2: {
+            NativeVal a = self(self, 0);
+            NativeVal b = self(self, 1);
+            if (ctx.status != 0) return {};
+            return rat_alu(2, a, b, ctx);
+        }
+        case 3: {
+            if (1u < argc) return args[1u];
+            return ctx.slots[1u];
+        }
+        case 4: {
+            NativeVal v{}; v.is_rat = true; v.rat_num = static_cast<__int128>(2LL); v.rat_den = 1; v.lanes[0] = v.rat_num; return v;
+        }
+        case 5: {
+            NativeVal a = self(self, 3);
+            NativeVal b = self(self, 4);
+            if (ctx.status != 0) return {};
+            return rat_alu(2, a, b, ctx);
+        }
+        case 6: {
+            NativeVal a = self(self, 2);
+            NativeVal b = self(self, 5);
+            if (ctx.status != 0) return {};
+            return rat_alu(0, a, b, ctx);
+        }
+        default: ctx.status = 4; return {};
+        }
+    };
+    return fn(fn, 6);
+}
+
+static NativeVal eval_organ_10003(NativeCtx& ctx, const NativeVal* args, size_t argc, const __int128* arr, size_t arr_len) {
+    (void)args; (void)argc; (void)arr; (void)arr_len;
+    auto fn = [&](auto& self, int32_t nid) -> NativeVal {
+        if (ctx.status != 0) return {};
+        if (!tick_ok(ctx)) return {};
+        switch (nid) {
+        case 0: {
+            if (0u < argc) return args[0u];
+            return ctx.slots[0u];
+        }
+        case 1: {
+            NativeVal v{}; v.lanes[0] = norm_mod(static_cast<__int128>(13LL), 998244353ULL); return v;
+        }
+        case 2: {
+            NativeVal a = self(self, 0);
+            NativeVal b = self(self, 1);
+            if (ctx.status != 0) return {};
+            NativeVal r{};
+            __int128 na = norm_mod(a.lanes[0], 998244353ULL);
+            __int128 nb = norm_mod(b.lanes[0], 998244353ULL);
+            r.lanes[0] = static_cast<__int128>((static_cast<unsigned __int128>(na) * static_cast<unsigned __int128>(nb)) % 998244353ULL);
+            return r;
+        }
+        case 3: {
+            if (1u < argc) return args[1u];
+            return ctx.slots[1u];
+        }
+        case 4: {
+            NativeVal a = self(self, 2);
+            NativeVal b = self(self, 3);
+            if (ctx.status != 0) return {};
+            NativeVal r{};
+            __int128 na = norm_mod(a.lanes[0], 998244353ULL);
+            __int128 nb = norm_mod(b.lanes[0], 998244353ULL);
+            r.lanes[0] = (na + nb) % 998244353ULL;
+            return r;
+        }
+        default: ctx.status = 4; return {};
+        }
+    };
+    return fn(fn, 4);
+}
+
+static NativeVal eval_organ_10004(NativeCtx& ctx, const NativeVal* args, size_t argc, const __int128* arr, size_t arr_len) {
+    (void)args; (void)argc; (void)arr; (void)arr_len;
+    auto fn = [&](auto& self, int32_t nid) -> NativeVal {
+        if (ctx.status != 0) return {};
+        if (!tick_ok(ctx)) return {};
+        switch (nid) {
+        case 0: {
+            if (0u < argc) return args[0u];
+            return ctx.slots[0u];
+        }
+        case 1: {
+            if (1u < argc) return args[1u];
+            return ctx.slots[1u];
+        }
+        case 2: {
+            NativeVal a = self(self, 0);
+            NativeVal b = self(self, 1);
+            if (ctx.status != 0) return {};
+            NativeVal r{};
+            if (__builtin_add_overflow(a.lanes[0], b.lanes[0], &r.lanes[0])) { ctx.status = 1; return {}; } return r;
+        }
+        default: ctx.status = 4; return {};
+        }
+    };
+    return fn(fn, 2);
+}
+
+static NativeVal eval_organ_dispatch(NativeCtx& ctx, uint32_t oid, const NativeVal* args, size_t argc, const __int128* arr, size_t arr_len) {
+    (void)ctx; (void)args; (void)argc; (void)arr; (void)arr_len;
+    switch (oid) {
+        case 10000u: return eval_organ_10000(ctx, args, argc, arr, arr_len);
+        case 10001u: return eval_organ_10001(ctx, args, argc, arr, arr_len);
+        case 10003u: return eval_organ_10003(ctx, args, argc, arr, arr_len);
+        case 10004u: return eval_organ_10004(ctx, args, argc, arr, arr_len);
+        default: ctx.status = 4; return {};
+    }
+}
+
+} // namespace
+
+int64_t fn_native_eval(uint32_t organ_id, int64_t x0, int64_t x1, int32_t* st_out) {
+    NativeCtx ctx{};
+    NativeVal args[2]{};
+    args[0].lanes[0] = static_cast<__int128>(x0); args[0].iv_lo = static_cast<__int128>(x0) << 64; args[0].iv_hi = args[0].iv_lo; args[0].rat_num = x0; args[0].rat_den = 1; args[0].is_rat = true;
+    args[1].lanes[0] = static_cast<__int128>(x1); args[1].iv_lo = static_cast<__int128>(x1) << 64; args[1].iv_hi = args[1].iv_lo; args[1].rat_num = x1; args[1].rat_den = 1; args[1].is_rat = true;
+    NativeVal r = eval_organ_dispatch(ctx, organ_id, args, 2u, nullptr, 0u);
+    if (st_out) *st_out = ctx.status;
+    return r.is_iv ? static_cast<int64_t>(r.iv_lo) : static_cast<int64_t>(r.lanes[0]);
+}
+
+void fn_native_eval_rat(uint32_t organ_id, int64_t n0, int64_t d0, int64_t n1, int64_t d1,
+                        int64_t* num_out, int64_t* den_out, int32_t* st_out) {
+    NativeCtx ctx{};
+    NativeVal args[2]{};
+    args[0] = make_rat_norm(n0, d0, ctx);
+    args[1] = make_rat_norm(n1, d1, ctx);
+    NativeVal r{};
+    if (ctx.status == 0) r = eval_organ_dispatch(ctx, organ_id, args, 2u, nullptr, 0u);
+    if (st_out) *st_out = ctx.status;
+    if (num_out) *num_out = static_cast<int64_t>(r.is_rat ? r.rat_num : r.lanes[0]);
+    if (den_out) *den_out = static_cast<int64_t>(r.is_rat ? r.rat_den : 1);
+}
+
+} // extern "C"

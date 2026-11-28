@@ -1,4 +1,4 @@
 {
-  "equations": [],
-  "stage": "fixture_post"
+  "phase0_fixture_organs": 3,
+  "phase1_autonomous_discovery": "NOT_IMPLEMENTED_IN_PHASE0"
 }

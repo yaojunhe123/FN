@@ -1,1 +1,18 @@
-{"overall_pass":true,"naive_width_x":0.000000,"op_precomp_width_x":0.000000,"inv_tighten_width_x":0.000000,"combined_width_x":0.000000,"rat400_output_bits":1035}
+{
+  "classification": "MANUAL_PHASE0_NUMERICAL_MECHANISM_FIXTURE",
+  "note": "Matrix M=[[3/5,-4/5],[4/5,3/5]] tested at T=64 and T=160 against ExactRat ground truth at every step. At T=64, observable width reduction comes from OpPrecomp; width reduction != runtime speedup.",
+  "t64_op_precomp_width_ratio": 1.93563901154822335e+07,
+  "t64_inv_tighten_alone_width_ratio": 1.58883702197916657e+08,
+  "all_steps_exact_rat_included": true,
+  "rows": [
+    {"steps": 64, "mode": "OpPrecomp=OFF,InvTighten=OFF", "x_width": 8.26857864458501596e-10, "y_width": 8.26857864458501596e-10, "exact_rat_included": true, "status": "Valid", "attribution": "baseline_naive_wrapping"},
+    {"steps": 64, "mode": "OpPrecomp=ON,InvTighten=OFF", "x_width": 4.27175655959288747e-17, "y_width": 4.26091453786803243e-17, "exact_rat_included": true, "status": "Valid", "attribution": "precomp_matrix_binary_squaring_only"},
+    {"steps": 64, "mode": "OpPrecomp=OFF,InvTighten=ON", "x_width": 5.20417042793042128e-18, "y_width": 1.43114686768086585e-17, "exact_rat_included": true, "status": "Valid", "attribution": "circle_and_box_invariant_clamping_only"},
+    {"steps": 64, "mode": "OpPrecomp=ON,InvTighten=ON", "x_width": 1.52872506320456125e-17, "y_width": 4.26091453786803243e-17, "exact_rat_included": true, "status": "Valid", "attribution": "combined_precomp_plus_circle_invariant"},
+    {"steps": 160, "mode": "OpPrecomp=OFF,InvTighten=OFF", "x_width": 8.82515388131834043e+04, "y_width": 8.82515388131834043e+04, "exact_rat_included": true, "status": "Valid", "attribution": "baseline_naive_wrapping"},
+    {"steps": 160, "mode": "OpPrecomp=ON,InvTighten=OFF", "x_width": 1.52221985016964823e-16, "y_width": 1.52276195125589098e-16, "exact_rat_included": true, "status": "Valid", "attribution": "precomp_matrix_binary_squaring_only"},
+    {"steps": 160, "mode": "OpPrecomp=OFF,InvTighten=ON", "x_width": 2.47740196412937763e-17, "y_width": 2.86229373536173171e-17, "exact_rat_included": true, "status": "Valid", "attribution": "circle_and_box_invariant_clamping_only"},
+    {"steps": 160, "mode": "OpPrecomp=ON,InvTighten=ON", "x_width": 1.31567933631115963e-16, "y_width": 1.52276195125589098e-16, "exact_rat_included": true, "status": "Valid", "attribution": "combined_precomp_plus_circle_invariant"}
+  ],
+  "overall_pass": true
+}

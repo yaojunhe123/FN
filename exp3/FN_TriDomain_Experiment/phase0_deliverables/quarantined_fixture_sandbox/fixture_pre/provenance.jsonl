@@ -1,2 +1,3 @@
-{"entity_id":0,"origin":"quarantined_fixture"}
-{"entity_id":1,"origin":"quarantined_fixture"}
+{"seq":0,"kind":"organ","id":10000,"origin":"quarantined_fixture_anonymous_bank","sha256":"aa4e0669c99ed511463b4e7211eb9cbe5b181325869349bb57f96e1165d7a46a"}
+{"seq":1,"kind":"organ","id":10001,"origin":"quarantined_fixture_anonymous_bank","sha256":"0b6efa282bd5372acb0a3abc2721a96355ba5840ed6426669df63d18fe35521f"}
+{"seq":2,"kind":"polymorphic_schema","id":10002,"origin":"quarantined_fixture_anti_unifier","sha256":"d47f534c2653b6da2cceb9655f2fad44d9eaa495f66bb5395e2a582677100cd7"}

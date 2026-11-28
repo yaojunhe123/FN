@@ -1,1 +1,55 @@
-{"overall_pass":true,"S00_gates":10,"S00_mem_gates":10,"fixture_pre_gates":10,"fixture_post_gates":10}
+{
+  "schema_version": "FN-PhysX-v2.1-Exp2",
+  "snapshots": [
+    {"label": "S00_initial", "all_implemented_passed": true, "gates": [
+      {"id": 1, "name": "Non-Stub White-Box File & Graph Completeness", "status": "PASS", "detail": "51/51 artifacts"},
+      {"id": 2, "name": "On-Disk .fngenome Payload Extraction & CoW L2 Integrity", "status": "PASS", "detail": "epoch=0 pages=6 payload_sha=cf5fcc54290c..."},
+      {"id": 3, "name": "Multi-Input & Trap-Code Differential Execution (VM vs .so)", "status": "PASS", "detail": "empty S00 TrapInvalid verified"},
+      {"id": 4, "name": "Standalone Disk Replay (S00 .fngenome + event_stream.jsonl)", "status": "PASS", "detail": "independent subprocess disk replay matched abb587f99418..."},
+      {"id": 5, "name": "Bidirectional SHA-256 Integrity Check (All Files)", "status": "PASS", "detail": "verified_files=50"},
+      {"id": 6, "name": "Complete 15-Section Prefix-Free Kraft Roundtrip & Canary", "status": "PASS", "detail": "active_bits=1142 canary=37bit"},
+      {"id": 7, "name": "Decoded-AST SHA-256 & Proof Certificate Binding", "status": "PASS", "detail": "bound_organs=0 certs=0"},
+      {"id": 8, "name": "Knowledge Provenance Traceability", "status": "PASS", "detail": "provenance_records=0"},
+      {"id": 9, "name": "S00 Quarantine & Core11 Tier-Purity Enforcement", "status": "PASS", "detail": "pristine zero-prior baseline verified"},
+      {"id": 10, "name": "7-Layer Write-Once L2 Page Immortality (.fngenome)", "status": "PASS", "detail": "N/A (baseline epoch)"}
+    ]},
+    {"label": "S00_memory_initial", "all_implemented_passed": true, "gates": [
+      {"id": 1, "name": "Non-Stub White-Box File & Graph Completeness", "status": "PASS", "detail": "51/51 artifacts"},
+      {"id": 2, "name": "On-Disk .fngenome Payload Extraction & CoW L2 Integrity", "status": "PASS", "detail": "epoch=0 pages=6 payload_sha=066846a790b3..."},
+      {"id": 3, "name": "Multi-Input & Trap-Code Differential Execution (VM vs .so)", "status": "PASS", "detail": "empty S00 TrapInvalid verified"},
+      {"id": 4, "name": "Standalone Disk Replay (S00 .fngenome + event_stream.jsonl)", "status": "PASS", "detail": "independent subprocess disk replay matched 6978bfbcae64..."},
+      {"id": 5, "name": "Bidirectional SHA-256 Integrity Check (All Files)", "status": "PASS", "detail": "verified_files=50"},
+      {"id": 6, "name": "Complete 15-Section Prefix-Free Kraft Roundtrip & Canary", "status": "PASS", "detail": "active_bits=1200 canary=37bit"},
+      {"id": 7, "name": "Decoded-AST SHA-256 & Proof Certificate Binding", "status": "PASS", "detail": "bound_organs=0 certs=0"},
+      {"id": 8, "name": "Knowledge Provenance Traceability", "status": "PASS", "detail": "provenance_records=0"},
+      {"id": 9, "name": "S00 Quarantine & Core11 Tier-Purity Enforcement", "status": "PASS", "detail": "pristine zero-prior baseline verified"},
+      {"id": 10, "name": "7-Layer Write-Once L2 Page Immortality (.fngenome)", "status": "PASS", "detail": "N/A (baseline epoch)"}
+    ]},
+    {"label": "fixture_pre", "all_implemented_passed": true, "gates": [
+      {"id": 1, "name": "Non-Stub White-Box File & Graph Completeness", "status": "PASS", "detail": "51/51 artifacts"},
+      {"id": 2, "name": "On-Disk .fngenome Payload Extraction & CoW L2 Integrity", "status": "PASS", "detail": "epoch=5 pages=12 payload_sha=3b72838142a1..."},
+      {"id": 3, "name": "Multi-Input & Trap-Code Differential Execution (VM vs .so)", "status": "PASS", "detail": "differential cases=14"},
+      {"id": 4, "name": "Standalone Disk Replay (S00 .fngenome + event_stream.jsonl)", "status": "PASS", "detail": "independent subprocess disk replay matched ddcf48a20fdf..."},
+      {"id": 5, "name": "Bidirectional SHA-256 Integrity Check (All Files)", "status": "PASS", "detail": "verified_files=50"},
+      {"id": 6, "name": "Complete 15-Section Prefix-Free Kraft Roundtrip & Canary", "status": "PASS", "detail": "active_bits=7481 canary=37bit"},
+      {"id": 7, "name": "Decoded-AST SHA-256 & Proof Certificate Binding", "status": "PASS", "detail": "bound_organs=2 certs=2"},
+      {"id": 8, "name": "Knowledge Provenance Traceability", "status": "PASS", "detail": "provenance_records=2"},
+      {"id": 9, "name": "S00 Quarantine & Core11 Tier-Purity Enforcement", "status": "PASS", "detail": "tier-isolated non-S00 snapshot"},
+      {"id": 10, "name": "7-Layer Write-Once L2 Page Immortality (.fngenome)", "status": "PASS", "detail": "immutable L2 pages (0 preserved), pages 6->12"}
+    ]},
+    {"label": "fixture_post", "all_implemented_passed": true, "gates": [
+      {"id": 1, "name": "Non-Stub White-Box File & Graph Completeness", "status": "PASS", "detail": "51/51 artifacts"},
+      {"id": 2, "name": "On-Disk .fngenome Payload Extraction & CoW L2 Integrity", "status": "PASS", "detail": "epoch=10 pages=17 payload_sha=2c707ac51a71..."},
+      {"id": 3, "name": "Multi-Input & Trap-Code Differential Execution (VM vs .so)", "status": "PASS", "detail": "differential cases=21"},
+      {"id": 4, "name": "Standalone Disk Replay (S00 .fngenome + event_stream.jsonl)", "status": "PASS", "detail": "independent subprocess disk replay matched 2f04e62fe674..."},
+      {"id": 5, "name": "Bidirectional SHA-256 Integrity Check (All Files)", "status": "PASS", "detail": "verified_files=50"},
+      {"id": 6, "name": "Complete 15-Section Prefix-Free Kraft Roundtrip & Canary", "status": "PASS", "detail": "active_bits=10290 canary=37bit"},
+      {"id": 7, "name": "Decoded-AST SHA-256 & Proof Certificate Binding", "status": "PASS", "detail": "bound_organs=3 certs=3"},
+      {"id": 8, "name": "Knowledge Provenance Traceability", "status": "PASS", "detail": "provenance_records=3"},
+      {"id": 9, "name": "S00 Quarantine & Core11 Tier-Purity Enforcement", "status": "PASS", "detail": "tier-isolated non-S00 snapshot"},
+      {"id": 10, "name": "7-Layer Write-Once L2 Page Immortality (.fngenome)", "status": "PASS", "detail": "immutable L2 pages (2 preserved), pages 12->17"}
+    ]}
+  ],
+  "negative_sabotage_10_caught": true,
+  "overall_pass": true
+}

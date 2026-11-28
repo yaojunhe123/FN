@@ -1,0 +1,5 @@
+{
+  "quotient_spaces": [
+    {"id": 0, "name": "Ordered2BodyQuotient_S2", "projection": "piSort(x1,x2) = (min(x1,x2), |x1-x2|)", "induced_dynamics": "qTwoBodyStep", "observable": "Obar(q) = 2*lo + diff", "non_trivial": true, "surjective": true, "bound_organ_id": 10004, "lean_theorem": "FNTriDomainConstitutional.twoBodySwapOrderQuotient", "cert_labels": ["R1_ParametricSchema", "R2_NontrivialQuotientWithObsRecovery"]}
+  ]
+}

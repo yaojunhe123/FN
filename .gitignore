@@ -4,3 +4,6 @@ __pycache__/
 *.pyc
 *.olean
 *.o
+shared_kernel/bin/
+replay_state_cli
+_sabotage_tmp/

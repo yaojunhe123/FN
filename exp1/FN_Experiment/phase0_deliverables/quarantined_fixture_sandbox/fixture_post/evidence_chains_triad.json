@@ -1,5 +1,6 @@
 {
-  "structure_chain_organs": 2,
-  "knowledge_chain_laws": 1,
-  "capability_chain_state_hash": "b6625085445685beb7a845cfaac6e70a01280eafad75b7065ba72a646620635e"
+  "triads": [
+    {"law_id": 0, "law_name": "fixture_synthetic_law_0", "guard_sha256": "3cb3ccd2cf4434a9869d0ec693103c37ff252e6c7c228b5d13d80316b0f271ef", "lean_theorem": "FNConstitutional.ediv_emod_identity", "counterexamples_resolved": 1}
+  ],
+  "merges_bound": 0
 }

@@ -1,5 +1,5 @@
 {
-  "structure_chain_organs": 1,
-  "knowledge_chain_laws": 0,
-  "capability_chain_state_hash": "86f503df9e63b7dca8f8c12ce275c0530abec73df06b749b4cbb4fa3b5447174"
+  "triads": [
+  ],
+  "merges_bound": 0
 }

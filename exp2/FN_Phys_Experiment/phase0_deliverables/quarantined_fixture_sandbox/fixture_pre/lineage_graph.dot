@@ -1,1 +1,4 @@
-digraph Lineage { label="FN-PhysX-fixture_pre"; }
+digraph Lineage {
+  organ_0 [label="fixture_slow_sum_0 e1 Ossified"];
+  organ_1 [label="fixture_mod7_add_1 e3 Ossified"];
+}

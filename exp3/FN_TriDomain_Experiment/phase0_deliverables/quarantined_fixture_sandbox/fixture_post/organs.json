@@ -1,7 +1,9 @@
 {
   "organs": [
-    {"id": 0, "name": "organ_10000", "lifecycle": "Superseded", "payload_sha256": "9ba3277132a9105d3e1d826e70098784b5eb4f9fe3d6c58053f6aa55ffd7fbb4", "ast_sha256": "96486a499e1003896f7d804eb1945f2c217b4ad0de3abf27e158ff49be442653"},
-    {"id": 1, "name": "organ_10001", "lifecycle": "Active", "payload_sha256": "6c2b04209434ea9791c9160f9fafed749f4981f9892709e73db6579832854f09", "ast_sha256": "f0d5c8b929aef1eac66f1a4e4c096288c5a45d508c85f5685f84de4620b8e915"},
-    {"id": 2, "name": "organ_10002", "lifecycle": "Active", "payload_sha256": "ca04a6adaa6b98783a54dad13e14045cf5bb3125d6519f268c569e7140e4d815", "ast_sha256": "96486a499e1003896f7d804eb1945f2c217b4ad0de3abf27e158ff49be442653"}
+    {"id": 10000, "name": "organ_10000", "mut_stage": "Ossified", "knowledge": "Verified", "birth_epoch": 1, "l2_start_page": 0, "l2_page_count": 0, "ast_sha256": "aa4e0669c99ed511463b4e7211eb9cbe5b181325869349bb57f96e1165d7a46a", "payload_sha256": "c6b0efbfc2ac29275094a51dac921ff6f24a5519495b25a8833f9841b199a3aa", "parents": []},
+    {"id": 10001, "name": "organ_10001", "mut_stage": "Ossified", "knowledge": "Verified", "birth_epoch": 3, "l2_start_page": 0, "l2_page_count": 0, "ast_sha256": "0b6efa282bd5372acb0a3abc2721a96355ba5840ed6426669df63d18fe35521f", "payload_sha256": "38d6fb1f3a34d31e1cc6cae39d6b92d64ccc52c8d3338ea03183dbeb15da19f4", "parents": []},
+    {"id": 10002, "name": "organ_10002_poly_schema", "mut_stage": "Ossified", "knowledge": "Verified", "birth_epoch": 5, "l2_start_page": 0, "l2_page_count": 0, "ast_sha256": "d47f534c2653b6da2cceb9655f2fad44d9eaa495f66bb5395e2a582677100cd7", "payload_sha256": "01f40761b1200269ce3cc55b9a7d9f786d264fc0d61d9a29c5295c4df40df8ae", "parents": [10000, 10001]},
+    {"id": 10003, "name": "organ_10003_cf_inst", "mut_stage": "Ossified", "knowledge": "Verified", "birth_epoch": 9, "l2_start_page": 0, "l2_page_count": 0, "ast_sha256": "5240acaa002359f2caf718d0989b05f1286387245c17090b5feb15107e032a10", "payload_sha256": "c3da9624d9352544dc7d2ce4f1684ecf94ba04fdf548064e627136c2df0810b4", "parents": [10002]},
+    {"id": 10004, "name": "organ_10004_quot_obs", "mut_stage": "Ossified", "knowledge": "Verified", "birth_epoch": 12, "l2_start_page": 0, "l2_page_count": 0, "ast_sha256": "66df72fe15904c8fd0962b5f04b8b6f49d0f8536faab5743b85949af03020301", "payload_sha256": "70e69412275fe4ce81be9ed28584944b40c2149e1a48b4981eeeb319478452a4", "parents": []}
   ]
 }

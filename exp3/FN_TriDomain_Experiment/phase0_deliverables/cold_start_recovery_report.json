@@ -1,1 +1,67 @@
-{"overall_pass":true}
+{
+  "schema_version": "FN-PhysX-v2.1-Exp3",
+  "snapshots": [
+    {"label": "S00_initial", "all_implemented_passed": true, "gates": [
+      {"id": 1, "name": "Non-Stub White-Box File & Graph Completeness", "status": "PASS", "detail": "51/51 artifacts"},
+      {"id": 2, "name": "On-Disk .fngenome Payload Extraction & CoW L2 Integrity", "status": "PASS", "detail": "epoch=0 pages=6 payload_sha=9fd774675d03..."},
+      {"id": 3, "name": "Multi-Input & Trap-Code Differential Execution (VM vs .so)", "status": "PASS", "detail": "empty S00 TrapInvalid verified"},
+      {"id": 4, "name": "Standalone Disk Replay (S00 .fngenome + event_stream.jsonl)", "status": "PASS", "detail": "independent subprocess disk replay matched 3b4134327f87..."},
+      {"id": 5, "name": "Bidirectional SHA-256 Integrity Check (All Files)", "status": "PASS", "detail": "verified_files=50"},
+      {"id": 6, "name": "Complete 15-Section Prefix-Free Kraft Roundtrip & Canary", "status": "PASS", "detail": "active_bits=1142 canary=37bit"},
+      {"id": 7, "name": "Decoded-AST SHA-256 & Proof Certificate Binding", "status": "PASS", "detail": "bound_organs=0 certs=0"},
+      {"id": 8, "name": "Knowledge Provenance Traceability", "status": "PASS", "detail": "provenance_records=0"},
+      {"id": 9, "name": "S00 Quarantine & Core11 Tier-Purity Enforcement", "status": "PASS", "detail": "pristine zero-prior baseline verified"},
+      {"id": 10, "name": "7-Layer Write-Once L2 Page Immortality (.fngenome)", "status": "PASS", "detail": "N/A (baseline epoch)"}
+    ]},
+    {"label": "snapshot_A_phys", "all_implemented_passed": true, "gates": [
+      {"id": 1, "name": "Non-Stub White-Box File & Graph Completeness", "status": "PASS", "detail": "51/51 artifacts"},
+      {"id": 2, "name": "On-Disk .fngenome Payload Extraction & CoW L2 Integrity", "status": "PASS", "detail": "epoch=2 pages=11 payload_sha=1bd7c6bc19ed..."},
+      {"id": 3, "name": "Multi-Input & Trap-Code Differential Execution (VM vs .so)", "status": "PASS", "detail": "differential cases=7"},
+      {"id": 4, "name": "Standalone Disk Replay (S00 .fngenome + event_stream.jsonl)", "status": "PASS", "detail": "independent subprocess disk replay matched ffa9f8d2e75c..."},
+      {"id": 5, "name": "Bidirectional SHA-256 Integrity Check (All Files)", "status": "PASS", "detail": "verified_files=50"},
+      {"id": 6, "name": "Complete 15-Section Prefix-Free Kraft Roundtrip & Canary", "status": "PASS", "detail": "active_bits=4643 canary=37bit"},
+      {"id": 7, "name": "Decoded-AST SHA-256 & Proof Certificate Binding", "status": "PASS", "detail": "bound_organs=1 certs=1"},
+      {"id": 8, "name": "Knowledge Provenance Traceability", "status": "PASS", "detail": "provenance_records=1"},
+      {"id": 9, "name": "S00 Quarantine & Core11 Tier-Purity Enforcement", "status": "PASS", "detail": "tier-isolated non-S00 snapshot"},
+      {"id": 10, "name": "7-Layer Write-Once L2 Page Immortality (.fngenome)", "status": "PASS", "detail": "immutable L2 pages (0 preserved), pages 6->11"}
+    ]},
+    {"label": "snapshot_B_math", "all_implemented_passed": true, "gates": [
+      {"id": 1, "name": "Non-Stub White-Box File & Graph Completeness", "status": "PASS", "detail": "51/51 artifacts"},
+      {"id": 2, "name": "On-Disk .fngenome Payload Extraction & CoW L2 Integrity", "status": "PASS", "detail": "epoch=4 pages=16 payload_sha=5ad5d8a17564..."},
+      {"id": 3, "name": "Multi-Input & Trap-Code Differential Execution (VM vs .so)", "status": "PASS", "detail": "differential cases=14"},
+      {"id": 4, "name": "Standalone Disk Replay (S00 .fngenome + event_stream.jsonl)", "status": "PASS", "detail": "independent subprocess disk replay matched 730475e5cb12..."},
+      {"id": 5, "name": "Bidirectional SHA-256 Integrity Check (All Files)", "status": "PASS", "detail": "verified_files=50"},
+      {"id": 6, "name": "Complete 15-Section Prefix-Free Kraft Roundtrip & Canary", "status": "PASS", "detail": "active_bits=8258 canary=37bit"},
+      {"id": 7, "name": "Decoded-AST SHA-256 & Proof Certificate Binding", "status": "PASS", "detail": "bound_organs=2 certs=2"},
+      {"id": 8, "name": "Knowledge Provenance Traceability", "status": "PASS", "detail": "provenance_records=2"},
+      {"id": 9, "name": "S00 Quarantine & Core11 Tier-Purity Enforcement", "status": "PASS", "detail": "tier-isolated non-S00 snapshot"},
+      {"id": 10, "name": "7-Layer Write-Once L2 Page Immortality (.fngenome)", "status": "PASS", "detail": "immutable L2 pages (1 preserved), pages 11->16"}
+    ]},
+    {"label": "snapshot_C_cf", "all_implemented_passed": true, "gates": [
+      {"id": 1, "name": "Non-Stub White-Box File & Graph Completeness", "status": "PASS", "detail": "51/51 artifacts"},
+      {"id": 2, "name": "On-Disk .fngenome Payload Extraction & CoW L2 Integrity", "status": "PASS", "detail": "epoch=8 pages=21 payload_sha=e96168d9021a..."},
+      {"id": 3, "name": "Multi-Input & Trap-Code Differential Execution (VM vs .so)", "status": "PASS", "detail": "differential cases=14"},
+      {"id": 4, "name": "Standalone Disk Replay (S00 .fngenome + event_stream.jsonl)", "status": "PASS", "detail": "independent subprocess disk replay matched af232b98ff96..."},
+      {"id": 5, "name": "Bidirectional SHA-256 Integrity Check (All Files)", "status": "PASS", "detail": "verified_files=50"},
+      {"id": 6, "name": "Complete 15-Section Prefix-Free Kraft Roundtrip & Canary", "status": "PASS", "detail": "active_bits=14495 canary=37bit"},
+      {"id": 7, "name": "Decoded-AST SHA-256 & Proof Certificate Binding", "status": "PASS", "detail": "bound_organs=3 certs=3"},
+      {"id": 8, "name": "Knowledge Provenance Traceability", "status": "PASS", "detail": "provenance_records=3"},
+      {"id": 9, "name": "S00 Quarantine & Core11 Tier-Purity Enforcement", "status": "PASS", "detail": "tier-isolated non-S00 snapshot"},
+      {"id": 10, "name": "7-Layer Write-Once L2 Page Immortality (.fngenome)", "status": "PASS", "detail": "immutable L2 pages (2 preserved), pages 16->21"}
+    ]},
+    {"label": "snapshot_D_unified", "all_implemented_passed": true, "gates": [
+      {"id": 1, "name": "Non-Stub White-Box File & Graph Completeness", "status": "PASS", "detail": "51/51 artifacts"},
+      {"id": 2, "name": "On-Disk .fngenome Payload Extraction & CoW L2 Integrity", "status": "PASS", "detail": "epoch=14 pages=27 payload_sha=f7ad88084147..."},
+      {"id": 3, "name": "Multi-Input & Trap-Code Differential Execution (VM vs .so)", "status": "PASS", "detail": "differential cases=28"},
+      {"id": 4, "name": "Standalone Disk Replay (S00 .fngenome + event_stream.jsonl)", "status": "PASS", "detail": "independent subprocess disk replay matched bdb1cdda0753..."},
+      {"id": 5, "name": "Bidirectional SHA-256 Integrity Check (All Files)", "status": "PASS", "detail": "verified_files=50"},
+      {"id": 6, "name": "Complete 15-Section Prefix-Free Kraft Roundtrip & Canary", "status": "PASS", "detail": "active_bits=23704 canary=37bit"},
+      {"id": 7, "name": "Decoded-AST SHA-256 & Proof Certificate Binding", "status": "PASS", "detail": "bound_organs=5 certs=5"},
+      {"id": 8, "name": "Knowledge Provenance Traceability", "status": "PASS", "detail": "provenance_records=5"},
+      {"id": 9, "name": "S00 Quarantine & Core11 Tier-Purity Enforcement", "status": "PASS", "detail": "tier-isolated non-S00 snapshot"},
+      {"id": 10, "name": "7-Layer Write-Once L2 Page Immortality (.fngenome)", "status": "PASS", "detail": "immutable L2 pages (3 preserved), pages 21->27"}
+    ]}
+  ],
+  "negative_sabotage_10_caught": true,
+  "overall_pass": true
+}

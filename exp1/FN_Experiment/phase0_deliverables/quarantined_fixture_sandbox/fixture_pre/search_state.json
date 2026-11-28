@@ -1,5 +1,7 @@
 {
-  "stage": "fixture_pre",
-  "probe_mask": 0,
-  "max_nodes_frozen": 26
+  "frontier_size": 2,
+  "hypotheses_tested": 45,
+  "active_max_nodes": 26,
+  "active_lambda": 32,
+  "frontier_items": ["cand_closed_form", "cand_loop_sum"]
 }

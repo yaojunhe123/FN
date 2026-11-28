@@ -1,5 +1,6 @@
 {
-  "continuous_neural_weights": null,
-  "parameter_count": 0,
-  "symbolic_constants_in_organs": 1
+  "max_nodes_default": 26,
+  "lambda_default": 32,
+  "tick_budget_default": 50000000,
+  "max_buf_elems": 1048576
 }

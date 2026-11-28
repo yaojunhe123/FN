@@ -1,0 +1,5 @@
+{
+  "merges": [
+    {"parent_schema_id": 10002, "parent_a_id": 10000, "parent_b_id": 10001, "unified_ast_sha256": "d47f534c2653b6da2cceb9655f2fad44d9eaa495f66bb5395e2a582677100cd7", "num_holes": 2, "type_var_count": 3, "lean_theorem": "FNTriDomainConstitutional.affineComposeSchema_assoc_int"}
+  ]
+}

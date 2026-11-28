@@ -1,4 +1,4 @@
 {
-  "independent_invariants": [],
-  "six_geometry_certs": {}
+  "registered_algebras": 0,
+  "interval_guard_mode": "exact_rat_inclusion_verified"
 }

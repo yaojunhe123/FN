@@ -1,5 +1,5 @@
 {
   "organs": [
-    {"id": 0, "name": "fixture_emp_loop", "lifecycle": "Active", "superseded_by": -1, "payload_sha256": "70a6ed0c15df5ebc7311cac97b04cee1a6f7a09b915060f72bcd2cdbd85455e7", "ast_sha256": "f4b662d077bf49ceebcee0eb7e4a434e660b8b06fca0151e8d8d812efd4977da", "code_bits": 229, "birth_epoch": 1, "birth_stage": "fixture_pre", "origin": "quarantined_fixture"}
+    {"id": 0, "name": "fixture_slow_loop_0", "mut_stage": "Ossified", "knowledge": "Verified", "birth_epoch": 1, "l2_start_page": 0, "l2_page_count": 0, "ast_sha256": "a08ad28ee34dd5b1c2cece771b1d3b4f46c3b88b221678ff78914f7f2c643dc4", "payload_sha256": "37b3be73e57db4cad1b59505a1eba2fd112d64e750578769d8aaa75939787b3f", "parents": []}
   ]
 }

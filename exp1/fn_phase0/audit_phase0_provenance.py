@@ -10,7 +10,7 @@ REPO_ROOT = ROOT.parent
 GIT_ROOT = REPO_ROOT.parent if (REPO_ROOT.parent / ".git").exists() else REPO_ROOT
 EXP_ROOT = REPO_ROOT / "FN_Experiment"
 
-SCAN_CODE_DIRS = [ROOT / "include", ROOT / "src"]
+SCAN_CODE_DIRS = [GIT_ROOT / "shared_kernel" / "include", GIT_ROOT / "shared_kernel" / "src", ROOT / "include", ROOT / "src"]
 CONSTITUTION_DIR = EXP_ROOT / "constitution"
 
 FORBIDDEN_DOMAIN_OR_ALG_TOKENS = [
@@ -101,8 +101,8 @@ def scan_ip_redaction(repo_root: Path):
         rel = p.relative_to(GIT_ROOT).as_posix()
         if (
             rel.startswith(".git/")
-            or rel.startswith("fn_phase0/bin/")
-            or rel.startswith("exp1/fn_phase0/bin/")
+            or "/bin/" in f"/{rel}"
+            or "_sabotage_tmp/" in rel
             or p.name == "verify_coldstart"
         ):
             continue
@@ -189,7 +189,7 @@ def main() -> int:
         s8_hits.append("cold_start_recovery_report.json missing")
     surfaces["S8_cold_replay_and_writeonce"] = {"files": 1, "violations": s8_hits}
 
-    s9_count, s9_hits = scan_ip_redaction(REPO_ROOT)
+    s9_count, s9_hits = scan_ip_redaction(GIT_ROOT)
     surfaces["S9_proprietary_ip_redaction"] = {"files": s9_count, "violations": s9_hits}
 
     total_violations = sum(len(v["violations"]) for v in surfaces.values())

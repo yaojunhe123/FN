@@ -1,0 +1,4 @@
+digraph Lineage {
+  organ_10000 [label="organ_10000 e1 Ossified"];
+  organ_10001 [label="organ_10001 e3 Ossified"];
+}

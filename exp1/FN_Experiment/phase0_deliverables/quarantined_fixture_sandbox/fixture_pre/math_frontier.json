@@ -1,4 +1,6 @@
 {
-  "explored_modules": [],
-  "unexplored_modules": []
+  "frontier_size": 2,
+  "hypotheses_tested": 45,
+  "algebras_count": 0,
+  "quotients_count": 0
 }

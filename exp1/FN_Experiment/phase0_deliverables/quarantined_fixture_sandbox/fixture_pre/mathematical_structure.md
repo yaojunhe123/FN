@@ -1,7 +1,3 @@
-# Mathematical Structure White-Box View (fixture_pre)
+# Mathematical Structure Summary (fixture_pre)
 
-- **Algebraic Objects Recorded**: 0
-- **Quotient Spaces Recorded**: 0
-- **Pure-Data Rewrite Laws**: 0
-- **Refuted / Counterexample Witnesses**: 0
-
+- Organs: `1`, Laws: `0`, Algebras: `0`, Quotients: `0`

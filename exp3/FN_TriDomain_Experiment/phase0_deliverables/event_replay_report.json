@@ -1,1 +1,18 @@
-{"overall_pass":true,"events_replayed":8}
+{
+  "events_total": 14, "disk_only_replay_ok": true, "steps": [
+    {"seq": 0, "id": "ev00_birth_10000", "type": "OrganBirth", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 1, "id": "ev01_cert_10000", "type": "CertAttached", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 2, "id": "ev02_birth_10001", "type": "OrganBirth", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 3, "id": "ev03_cert_10001", "type": "CertAttached", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 4, "id": "ev04_birth_poly_schema", "type": "OrganBirth", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 5, "id": "ev05_cert_poly", "type": "CertAttached", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 6, "id": "ev06_cross_merge", "type": "CrossDomainMerged", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 7, "id": "ev07_algebra_r1", "type": "AlgebraRegistered", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 8, "id": "ev08_birth_instantiated_10003", "type": "OrganBirth", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 9, "id": "ev09_cert_10003", "type": "CertAttached", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 10, "id": "ev10_transfer_bind", "type": "TransferBound", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 11, "id": "ev11_birth_quot_10004", "type": "OrganBirth", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 12, "id": "ev12_cert_quot", "type": "CertAttached", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 13, "id": "ev13_reg_quotient", "type": "QuotientRegistered", "prev_ok": true, "post_ok": true, "kraft_ok": true}
+  ]
+}

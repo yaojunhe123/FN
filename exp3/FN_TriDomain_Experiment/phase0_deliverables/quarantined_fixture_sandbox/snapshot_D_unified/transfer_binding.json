@@ -1,0 +1,5 @@
+{
+  "bindings": [
+    {"schema_id": 10002, "target_organ_id": 10003, "target_carrier": "ModM", "target_modulus": 998244353, "mode": "AutoMerge_L3", "verified": true}
+  ]
+}

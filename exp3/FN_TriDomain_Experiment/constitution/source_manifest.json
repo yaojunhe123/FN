@@ -1,80 +1,111 @@
 {
   "schema_version": "FN-PhysX-v2.1-Exp3",
+  "phase": "Phase_0_Infrastructure_Gate",
   "files": [
     {
-      "path": "FN_TriDomain_Experiment/constitution/cross_domain_polymorphic_and_quotient.lean",
-      "sha256": "85270c66c4d320ed973333aff935c19db868b6b6ea3847c926eb809ee3beff70",
-      "bytes": 3721
+      "path": "exp3/FN_TriDomain_Experiment/constitution/cross_domain_polymorphic_and_quotient.lean",
+      "sha256": "cf95b5080244a26d6f5fdefe519941e263121aa99a179d70de3df71678e070e0",
+      "bytes": 9087
     },
     {
-      "path": "FN_TriDomain_Experiment/constitution/grammar.json",
+      "path": "exp3/FN_TriDomain_Experiment/constitution/grammar.json",
       "sha256": "c89b18dcfc7a2e34a1727ed2c0cef845864ad58d844f913c473d5634e86bfb47",
       "bytes": 421
     },
     {
-      "path": "FN_TriDomain_Experiment/constitution/kraft_tridomain_prefix_free_proof.lean",
+      "path": "exp3/FN_TriDomain_Experiment/constitution/kraft_tridomain_prefix_free_proof.lean",
       "sha256": "7f8415e5602d96fd2976c59b5a1ae5e8720095fb9858d7a6879e42b07cce8921",
       "bytes": 7723
     },
     {
-      "path": "FN_TriDomain_Experiment/constitution/protocol_physx_v2_1_exp3.json",
+      "path": "exp3/FN_TriDomain_Experiment/constitution/protocol_physx_v2_1_exp3.json",
       "sha256": "e764d1d9318711221a75531723cfaae4e5d4ab2d01ec3992ad664f774d3062f5",
       "bytes": 573
     },
     {
-      "path": "fn_phase0/include/bare_ast_vm.hpp",
-      "sha256": "e87d7741eab96c56bd65eb1a842d0b930c25623b70b9a97589a47b25898a9967",
-      "bytes": 17303
+      "path": "exp3/fn_phase0/forensics_vault/origin_audit_vault.hpp",
+      "sha256": "a341562d1413cfff68f8ff8c4388c8afd678bb422b8337864cbd7902929200ef",
+      "bytes": 885
     },
     {
-      "path": "fn_phase0/include/event_log_and_replay.hpp",
-      "sha256": "9a9399925552d1d1ca0a5ecaaf2c1acb83c6354e718976dc40bb818677dd91d7",
-      "bytes": 10425
+      "path": "exp3/fn_phase0/include/blind_learner_bank.hpp",
+      "sha256": "0758f34848b05970f81a614085c7d65e2faaa3ca74dc393c4f7debce381d0fdc",
+      "bytes": 1847
     },
     {
-      "path": "fn_phase0/include/fn_page_store.hpp",
-      "sha256": "4fd2dc27428f9014f69bfbd725cf27ed8505767857c1ed4c8c4d5264594c6aff",
-      "bytes": 7247
+      "path": "exp3/fn_phase0/include/fn_shared_bridge.hpp",
+      "sha256": "bf590fa28481aafaf7d4640409be16ecb10ce793d2c64431b9a4c237faa6ec07",
+      "bytes": 84
     },
     {
-      "path": "fn_phase0/include/kraft_codec.hpp",
-      "sha256": "8386aa9005570b92018b5998e382ad58f406233bad1393eda2e126d183d1f78e",
-      "bytes": 14553
+      "path": "exp3/fn_phase0/include/structural_anti_unifier.hpp",
+      "sha256": "dd775597efd4761a4cc37ca86bba951fdb524db75e73ff3ec89fbcffbf8bae7b",
+      "bytes": 6941
     },
     {
-      "path": "fn_phase0/include/opaque_cross_domain_bank.hpp",
-      "sha256": "a3bff4e0070d08fb1187030847f2aa189d28c2f5968c7a1a267d14c963dd7b4f",
-      "bytes": 1859
+      "path": "exp3/fn_phase0/src/build_phase0_s00.cpp",
+      "sha256": "79969e22b8b53a3c32cee3f64ff4137014397ecf90cb049126154aafc7b0325e",
+      "bytes": 1153
     },
     {
-      "path": "fn_phase0/include/sha256_util.hpp",
-      "sha256": "1a679454e54dc1d7b3f5d652c7a74d8ac699e819aed00510c16d3aa2a96cdbae",
-      "bytes": 5582
+      "path": "exp3/fn_phase0/src/verify_phase0_coldstart.cpp",
+      "sha256": "8089023e41ac60b509d65032e47c2962ddf3218b542513b348548888746ca2e7",
+      "bytes": 4359
     },
     {
-      "path": "fn_phase0/include/whitebox_snapshot_engine.hpp",
-      "sha256": "08f2489bcba3419b3611a6ff49c5aed445f02536fe8a54625b3c3cd8df7002aa",
-      "bytes": 24010
+      "path": "exp3/fn_phase0/tests_quarantined/run_phase0_fixture_test.cpp",
+      "sha256": "df4ab8b55da4035c5b51dacd7cb5127290987dfec3e53a5f218c083ccd2d451f",
+      "bytes": 25137
     },
     {
-      "path": "fn_phase0/include/wide256_and_carriers.hpp",
-      "sha256": "aea6fe1763e73802efcfe4eb3ece8cdd5e845dc581042158ad17291aa7b339c5",
-      "bytes": 9601
+      "path": "shared_kernel/include/fn_shared/carriers_and_wide256.hpp",
+      "sha256": "3d988a3c765b5acf222fb354d3bb3540e08837969db7fc46ed05f7c164b02224",
+      "bytes": 39365
     },
     {
-      "path": "fn_phase0/src/build_phase0_s00.cpp",
-      "sha256": "c152c86b9660a3b160263c5a0a6e828ed33789445acea8a294ccf73548a24ae7",
-      "bytes": 716
+      "path": "shared_kernel/include/fn_shared/coldstart_10gate_verifier.hpp",
+      "sha256": "a924a48acd822d3cf2dd5fbf6a30d486db0629863592b667be63e3438e39af14",
+      "bytes": 19504
     },
     {
-      "path": "fn_phase0/src/verify_phase0_coldstart.cpp",
-      "sha256": "b49cb3aec3ee16df6eea393b1972e950e97ff5fcd63e1bc8dfbdece3a07b94e8",
-      "bytes": 4285
+      "path": "shared_kernel/include/fn_shared/complete_kraft_codec.hpp",
+      "sha256": "a498f7b67809776d42381fca8211f09cf53004c8e74466636c5bbb4fd30f1a29",
+      "bytes": 23618
     },
     {
-      "path": "fn_phase0/tests_quarantined/run_phase0_fixture_test.cpp",
-      "sha256": "3bfe3e1ba6a4c657c0e9306cf6c2b75304cd8326241ee59a1a92bc65dab3d516",
-      "bytes": 6653
+      "path": "shared_kernel/include/fn_shared/cow_page_store.hpp",
+      "sha256": "26e0e150af6e133ea6168d116ba2bf4ed97b0bf89c106a19cc7d8c266ed743b9",
+      "bytes": 16560
+    },
+    {
+      "path": "shared_kernel/include/fn_shared/native_cpp_codegen.hpp",
+      "sha256": "69dde861f919c50133bc943a585a45ad19421861b436d4964551d2902620a27f",
+      "bytes": 36165
+    },
+    {
+      "path": "shared_kernel/include/fn_shared/persistent_event_log.hpp",
+      "sha256": "423892244a81c61dd3baf7ef3164e44db0fd8d51c6b7a8f860565c66c8e1b710",
+      "bytes": 24199
+    },
+    {
+      "path": "shared_kernel/include/fn_shared/sabotage_suite.hpp",
+      "sha256": "8780d104f2ae2d8298507d490c005c1f2b5b8f9877eed86430d93df9ec8e8b4b",
+      "bytes": 14113
+    },
+    {
+      "path": "shared_kernel/include/fn_shared/sha256_util.hpp",
+      "sha256": "28f7d9ba325af583283b6e9bef0794f00613ec27b63f056c4801deb677256cbc",
+      "bytes": 11611
+    },
+    {
+      "path": "shared_kernel/include/fn_shared/unified_ast_vm.hpp",
+      "sha256": "0e287232fcdd582f1a9e99411139c4824b64b48ba7520fcc9d05329cd77a848b",
+      "bytes": 39899
+    },
+    {
+      "path": "shared_kernel/include/fn_shared/whitebox_exporter.hpp",
+      "sha256": "14203423615ae6c0d87a19d1302ea730a88750f984fb03c44392af7e56d8b76d",
+      "bytes": 44888
     }
   ]
 }

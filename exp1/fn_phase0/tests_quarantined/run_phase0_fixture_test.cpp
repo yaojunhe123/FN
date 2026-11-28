@@ -1,13 +1,12 @@
-// QUARANTINED PHASE 0 FIXTURE SUITE
-// Strictly isolated from S00_initial and production source code (`src/`).
+// QUARANTINED PHASE 0 FIXTURE SUITE (exp1: CF-Math-CF)
+#include "../include/fn_shared_bridge.hpp"
 
-#include "../include/whitebox_snapshot_engine.hpp"
-
+#include <filesystem>
 #include <iostream>
 #include <sstream>
 #include <vector>
 
-using namespace fn_exp;
+using namespace fn_shared;
 
 namespace {
 
@@ -15,13 +14,13 @@ AstProgram make_fixture_slow_loop_ast() {
     AstProgram p;
     p.param_argc = 1;
     p.return_arity = 1;
-    int32_t c0 = p.add({AstOp::Lit, 0, -1, 0, {-1, -1, -1, -1}});
-    int32_t c1 = p.add({AstOp::Lit, 0, -1, 1, {-1, -1, -1, -1}});
-    int32_t vp0 = p.add({AstOp::Var, 0, -1, 0, {-1, -1, -1, -1}});
-    int32_t vi = p.add({AstOp::Var, 2, -1, 0, {-1, -1, -1, -1}});
-    int32_t vs = p.add({AstOp::Var, 3, -1, 0, {-1, -1, -1, -1}});
-    int32_t add_is = p.add({AstOp::Alu2, static_cast<uint8_t>(AluOp::Add), -1, 0, {vs, vi, -1, -1}});
-    p.root = p.add({AstOp::ForRange, 2, -1, 0, {c1, vp0, c0, add_is}});
+    int32_t c0 = p.add({AstOp::Lit, 0, CarrierTag::Int128, DslTier::Core11, 0, -1, 0, 0, {-1,-1,-1,-1}});
+    int32_t c1 = p.add({AstOp::Lit, 0, CarrierTag::Int128, DslTier::Core11, 0, -1, 0, 1, {-1,-1,-1,-1}});
+    int32_t vp0 = p.add({AstOp::Var, 0, CarrierTag::Int128, DslTier::Core11, 0, -1, 0, 0, {-1,-1,-1,-1}});
+    int32_t vi = p.add({AstOp::Var, 2, CarrierTag::Int128, DslTier::Core11, 0, -1, 0, 0, {-1,-1,-1,-1}});
+    int32_t vs = p.add({AstOp::Var, 3, CarrierTag::Int128, DslTier::Core11, 0, -1, 0, 0, {-1,-1,-1,-1}});
+    int32_t add_is = p.add({AstOp::Alu2, static_cast<uint8_t>(AluOp::Add), CarrierTag::Int128, DslTier::Core11, 0, -1, 0, 0, {vs, vi, -1, -1}});
+    p.root = p.add({AstOp::ForRange, 2, CarrierTag::Int128, DslTier::Core11, 0, -1, 0, 0, {c1, vp0, c0, add_is}});
     return p;
 }
 
@@ -29,12 +28,12 @@ AstProgram make_fixture_fast_closed_ast() {
     AstProgram p;
     p.param_argc = 1;
     p.return_arity = 1;
-    int32_t c1 = p.add({AstOp::Lit, 0, -1, 1, {-1, -1, -1, -1}});
-    int32_t c2 = p.add({AstOp::Lit, 0, -1, 2, {-1, -1, -1, -1}});
-    int32_t vp0 = p.add({AstOp::Var, 0, -1, 0, {-1, -1, -1, -1}});
-    int32_t p0p1 = p.add({AstOp::Alu2, static_cast<uint8_t>(AluOp::Add), -1, 0, {vp0, c1, -1, -1}});
-    int32_t prod = p.add({AstOp::Alu2, static_cast<uint8_t>(AluOp::Mul), -1, 0, {vp0, p0p1, -1, -1}});
-    p.root = p.add({AstOp::Alu2, static_cast<uint8_t>(AluOp::Div), -1, 0, {prod, c2, -1, -1}});
+    int32_t c1 = p.add({AstOp::Lit, 0, CarrierTag::Int128, DslTier::Core11, 0, -1, 0, 1, {-1,-1,-1,-1}});
+    int32_t c2 = p.add({AstOp::Lit, 0, CarrierTag::Int128, DslTier::Core11, 0, -1, 0, 2, {-1,-1,-1,-1}});
+    int32_t vp0 = p.add({AstOp::Var, 0, CarrierTag::Int128, DslTier::Core11, 0, -1, 0, 0, {-1,-1,-1,-1}});
+    int32_t p0p1 = p.add({AstOp::Alu2, static_cast<uint8_t>(AluOp::Add), CarrierTag::Int128, DslTier::Core11, 0, -1, 0, 0, {vp0, c1, -1, -1}});
+    int32_t prod = p.add({AstOp::Alu2, static_cast<uint8_t>(AluOp::Mul), CarrierTag::Int128, DslTier::Core11, 0, -1, 0, 0, {vp0, p0p1, -1, -1}});
+    p.root = p.add({AstOp::Alu2, static_cast<uint8_t>(AluOp::Div), CarrierTag::Int128, DslTier::Core11, 0, -1, 0, 0, {prod, c2, -1, -1}});
     return p;
 }
 
@@ -45,15 +44,13 @@ LearnedLaw make_fixture_law(const AstProgram& fast_ast) {
     l.active = true;
     l.num_holes = 1;
     l.origin = "quarantined_fixture";
-    l.lean_theorem = "FNFixture.synthetic_equivalence";
-
+    l.lean_theorem = "FNConstitutional.ediv_emod_identity";
     l.guard_ast.param_argc = 1;
-    int32_t c0 = l.guard_ast.add({AstOp::Lit, 0, -1, 0, {-1, -1, -1, -1}});
-    int32_t v0 = l.guard_ast.add({AstOp::Var, 0, -1, 0, {-1, -1, -1, -1}});
-    l.guard_ast.root = l.guard_ast.add({AstOp::Alu2, static_cast<uint8_t>(AluOp::Le), -1, 0, {c0, v0, -1, -1}});
-
+    int32_t c0 = l.guard_ast.add({AstOp::Lit, 0, CarrierTag::Int128, DslTier::Core11, 0, -1, 0, 0, {-1,-1,-1,-1}});
+    int32_t v0 = l.guard_ast.add({AstOp::Var, 0, CarrierTag::Int128, DslTier::Core11, 0, -1, 0, 0, {-1,-1,-1,-1}});
+    l.guard_ast.root = l.guard_ast.add({AstOp::Alu2, static_cast<uint8_t>(AluOp::Le), CarrierTag::Int128, DslTier::Core11, 0, -1, 0, 0, {c0, v0, -1, -1}});
     l.pattern_ast.param_argc = 1;
-    l.pattern_ast.root = l.pattern_ast.add({AstOp::Var, kPatternHoleBase, -1, 0, {-1, -1, -1, -1}});
+    l.pattern_ast.root = l.pattern_ast.add({AstOp::Var, kPatternHoleBase, CarrierTag::Int128, DslTier::Core11, 0, -1, 0, 0, {-1,-1,-1,-1}});
     l.replacement_ast = fast_ast;
     return l;
 }
@@ -61,22 +58,26 @@ LearnedLaw make_fixture_law(const AstProgram& fast_ast) {
 } // namespace
 
 int main(int argc, char** argv) {
-    fs::path exp_root = (argc > 1)
-        ? fs::path(argv[1])
-        : fs::path("FN_Experiment");
-    fs::path constitution_dir = exp_root / "constitution";
-    fs::path sandbox_dir = exp_root / "phase0_deliverables" / "quarantined_fixture_sandbox";
-    fs::create_directories(sandbox_dir);
+    std::filesystem::path exp_root = (argc > 1) ? std::filesystem::path(argv[1]) : std::filesystem::path("FN_Experiment");
+    std::filesystem::path const_dir = exp_root / "constitution";
+    std::filesystem::path s00_dir = exp_root / "phase0_deliverables" / "S00_initial";
+    std::filesystem::path sandbox_dir = exp_root / "phase0_deliverables" / "quarantined_fixture_sandbox";
+    std::filesystem::create_directories(sandbox_dir);
 
-    OrganomeState s00;
-    s00.constitution_sha256 = compute_constitution_aggregate_sha256(constitution_dir);
-    s00.epoch = 0;
-    s00.stage_name = "S00_initial";
+    ColdImageInspectResult s00_cold = FnCowPageStore::verify_and_extract_cold_image(s00_dir / "genome.fngenome");
+    if (!s00_cold.valid) {
+        std::cerr << "S00 cold extraction failed: " << s00_cold.error_reason << "\n";
+        return 2;
+    }
+    SystemState state;
+    {
+        auto bits = unpack_kraft_bits(s00_cold.extracted_kraft_bytes);
+        BitReader br(bits);
+        state = decode_system_state(br);
+    }
 
-    OrganomeState state = s00;
     std::vector<EvolutionEvent> events;
-
-    auto push_and_apply = [&](EvolutionEvent ev) {
+    auto push_apply = [&](EvolutionEvent ev) {
         ev.seq_no = static_cast<uint32_t>(events.size());
         ev.prev_state_sha256 = compute_state_canonical_sha256(state);
         apply_evolution_event(state, ev);
@@ -84,196 +85,147 @@ int main(int argc, char** argv) {
         events.push_back(std::move(ev));
     };
 
-    const AstProgram slow_ast = make_fixture_slow_loop_ast();
-    const AstProgram fast_ast = make_fixture_fast_closed_ast();
-    const std::string slow_sha = compute_ast_sha256(slow_ast);
-    const std::string fast_sha = compute_ast_sha256(fast_ast);
-
+    AstProgram slow_ast = make_fixture_slow_loop_ast();
+    std::string slow_sha = canonical_ast_sha256(slow_ast);
     {
         EvolutionEvent ev;
-        ev.event_id = "FIX_E00";
-        ev.type = EvolutionEventType::OrganCommitted;
-        ev.epoch = 1;
+        ev.event_id = "ev00_organ_birth_slow";
+        ev.type = EventType::OrganBirth;
+        ev.target_id = 0u;
         ev.stage_name = "fixture_pre";
-        ev.description = "Quarantined fixture commits Organ #0 (empirical loop sum)";
-        ev.payload_organ.id = 0;
-        ev.payload_organ.name = "fixture_emp_loop";
-        ev.payload_organ.ast = slow_ast;
-        ev.payload_organ.origin = "quarantined_fixture";
-        ev.target_organ_id = -1;
-        ev.has_route_update = true;
-        ev.target_task_idx = 0;
-        ev.target_task_name = "FIXTURE_TASK_0";
-        ev.payload_provenance = {"organ", 0, "quarantined_fixture", "FIX_E00", "constitution"};
-        push_and_apply(std::move(ev));
+        ev.organ = {0u, "fixture_slow_loop_0", MutStage::Plastic, KnowledgeStatus::Verified, TopoKind::TensorCompose, 1u, {}, slow_ast, slow_sha, 0u, 0u, 0u};
+        ev.has_provenance = true;
+        ev.provenance = {0u, "organ", 0u, "quarantined_fixture", slow_sha};
+        push_apply(ev);
     }
     {
-        EvolutionEvent ev;
-        ev.event_id = "FIX_E01";
-        ev.type = EvolutionEventType::ProofAccepted;
-        ev.epoch = 2;
-        ev.stage_name = "fixture_pre";
-        ev.description = "Safety+Termination proof cert for Organ #0";
-        ev.payload_cert = {"CERT_FIX_0", "organ", 0, slow_sha, true, true, true, false, 0, "p0<=1e4", "FNFixture.loop_safe", true, true, 2, ""};
-        push_and_apply(std::move(ev));
+        EvolutionEvent ev; ev.event_id = "ev01_ossify_0"; ev.type = EventType::OrganOssified; ev.target_id = 0u; ev.stage_name = "fixture_pre";
+        push_apply(ev);
+    }
+    {
+        EvolutionEvent ev; ev.event_id = "ev02_cert_0"; ev.type = EventType::CertAttached; ev.target_id = 0u; ev.stage_name = "fixture_pre";
+        ev.cert = {0u, slow_sha, CertGrade::LeanProved, CertGrade::LeanProved, CertGrade::LeanProved, CertGrade::ScopedCheck, "FNConstitutional.ediv_emod_identity", 26u, 5000u, {"checked_int128"}};
+        push_apply(ev);
+    }
+    {
+        EvolutionEvent ev; ev.event_id = "ev03_route_0"; ev.type = EventType::RouteUpdated; ev.target_id = 0u; ev.stage_name = "fixture_pre";
+        ev.route = {0u, 0, 4u};
+        push_apply(ev);
+    }
+    {
+        EvolutionEvent ev; ev.event_id = "ev04_rng_search_pre"; ev.type = EventType::RngSearchAdvanced; ev.target_id = 0u; ev.stage_name = "fixture_pre";
+        ev.rng_state = {0x9E3779B97F4A7C15ULL, 0x1111222233334444ULL, 0x5555666677778888ULL, 12u};
+        ev.search_state = {2u, 45u, 26u, 32u, {"cand_closed_form", "cand_loop_sum"}};
+        push_apply(ev);
     }
 
-    const OrganomeState pre_state = state;
-    const std::vector<EvolutionEvent> pre_events = events;
-    auto pre_mdl = write_full_snapshot(sandbox_dir / "fixture_pre", pre_state, pre_events, constitution_dir, true);
+    SystemState pre_state = state;
+    std::filesystem::path pre_dir = sandbox_dir / "fixture_pre";
+    SnapshotExportConfig pre_cfg;
+    pre_cfg.schema_version = "FN-v2.3-Final";
+    pre_cfg.include_physx_files = false;
+    pre_cfg.prev_cow_genome_path = s00_dir / "genome.fngenome";
+    pre_cfg.events = events;
+    export_full_snapshot(pre_dir, const_dir, pre_state, pre_cfg);
 
+    // Post-cutover events (all 11 event kinds cleanly represented)
+    AstProgram fast_ast = make_fixture_fast_closed_ast();
+    std::string fast_sha = canonical_ast_sha256(fast_ast);
     {
         EvolutionEvent ev;
-        ev.event_id = "FIX_E02";
-        ev.type = EvolutionEventType::HypothesisCreated;
-        ev.epoch = 3;
-        ev.stage_name = "fixture_mid";
-        ev.description = "Propose naive linear scaling conjecture H_bad";
-        ev.payload_algebra = {"ALG_FIX_H0", "LinearScaleConjecture", 1, 1, "accepted", "all", "FIX_E02", "Fixture hypothesis"};
-        push_and_apply(std::move(ev));
-    }
-    {
-        EvolutionEvent ev;
-        ev.event_id = "FIX_E03";
-        ev.type = EvolutionEventType::CounterexampleFound;
-        ev.epoch = 4;
-        ev.stage_name = "fixture_mid";
-        ev.description = "Counterexample found at p0=3 falsifies naive H_bad";
-        ev.payload_counterexample = {"FIX_E03", "ALG_FIX_H0", "f(x)=x", "p0=3 -> 6 != 3", "Refuted H_bad"};
-        push_and_apply(std::move(ev));
-    }
-    {
-        EvolutionEvent ev;
-        ev.event_id = "FIX_E04";
-        ev.type = EvolutionEventType::StructureRejected;
-        ev.epoch = 5;
-        ev.stage_name = "fixture_mid";
-        ev.description = "Reject refuted candidate H_bad";
-        ev.payload_algebra = {"ALG_FIX_H0_REJ", "LinearScaleConjecture", 1, 1, "refuted_counterexample", "p0=3", "FIX_E04", "Rejected"};
-        push_and_apply(std::move(ev));
-    }
-    {
-        EvolutionEvent ev;
-        ev.event_id = "FIX_E05";
-        ev.type = EvolutionEventType::QuotientCreated;
-        ev.epoch = 6;
-        ev.stage_name = "fixture_mid";
-        ev.description = "Pairwise symmetry quotient on fixture index reflection";
-        ev.payload_quotient = {"QUOT_FIX_0", "i <-> (N+1-i)", "SymQuotient_Z2", 2, "FIX_E05"};
-        ev.payload_provenance = {"quotient", 0, "quarantined_fixture", "FIX_E05", "FIX_E00"};
-        push_and_apply(std::move(ev));
-    }
-    {
-        EvolutionEvent ev;
-        ev.event_id = "FIX_E06";
-        ev.type = EvolutionEventType::ClosureDiscovered;
-        ev.epoch = 7;
-        ev.stage_name = "fixture_mid";
-        ev.description = "Synthetic bilinear closure law added";
-        ev.payload_algebra = {"ALG_FIX_SYM", "SymmetricBilinear", 1, 1, "accepted", "0<=p0<=1e9", "FIX_E06", "Valid closure"};
-        ev.payload_law = make_fixture_law(fast_ast);
-        push_and_apply(std::move(ev));
-    }
-    {
-        EvolutionEvent ev;
-        ev.event_id = "FIX_E07";
-        ev.type = EvolutionEventType::OperatorSynthesized;
-        ev.epoch = 8;
-        ev.stage_name = "fixture_mid";
-        ev.description = "Synthesize closed-form Organ #1 (without mutating Organ #0)";
-        ev.payload_organ.id = 1;
-        ev.payload_organ.name = "fixture_fast_closed";
-        ev.payload_organ.ast = fast_ast;
-        ev.payload_organ.origin = "quarantined_fixture";
-        ev.target_organ_id = 0;
-        ev.has_route_update = false;
-        ev.payload_provenance = {"organ", 1, "quarantined_fixture", "FIX_E07", "Organ#0+FIX_E06"};
-        push_and_apply(std::move(ev));
-    }
-    {
-        EvolutionEvent ev;
-        ev.event_id = "FIX_E08";
-        ev.type = EvolutionEventType::ProofAccepted;
-        ev.epoch = 9;
+        ev.event_id = "ev05_organ_birth_fast";
+        ev.type = EventType::OrganBirth;
+        ev.target_id = 1u;
         ev.stage_name = "fixture_post";
-        ev.description = "All 4 orthogonal certs issued for Organ #1";
-        ev.payload_cert = {"CERT_FIX_1", "organ", 1, fast_sha, true, true, true, true, 16, "0<=p0<=1e9", "FNFixture.closed_refinement", true, true, 9, ""};
-        push_and_apply(std::move(ev));
+        ev.organ = {1u, "fixture_closed_sum_1", MutStage::Ossified, KnowledgeStatus::Verified, TopoKind::QuotientNode, 6u, {0u}, fast_ast, fast_sha, 0u, 0u, 0u};
+        ev.has_provenance = true;
+        ev.provenance = {1u, "organ", 1u, "quarantined_fixture", fast_sha};
+        push_apply(ev);
     }
     {
-        EvolutionEvent ev;
-        ev.event_id = "FIX_E09";
-        ev.type = EvolutionEventType::StructureSuperseded;
-        ev.epoch = 10;
-        ev.stage_name = "fixture_post";
-        ev.description = "Atomically switch task route #0 -> Organ #1; mark #0 Superseded in L5 index (L2 untouched!)";
-        ev.target_organ_id = 0;
-        ev.replacement_organ_id = 1;
-        ev.target_task_idx = 0;
-        push_and_apply(std::move(ev));
+        EvolutionEvent ev; ev.event_id = "ev06_cert_1"; ev.type = EventType::CertAttached; ev.target_id = 1u; ev.stage_name = "fixture_post";
+        ev.cert = {1u, fast_sha, CertGrade::LeanProved, CertGrade::LeanProved, CertGrade::LeanProved, CertGrade::LeanProved, "FNConstitutional.quartic_convex_safe_domain_bound", 26u, 16u, {"closed_form"}};
+        push_apply(ev);
     }
     {
-        EvolutionEvent ev;
-        ev.event_id = "FIX_E10";
-        ev.type = EvolutionEventType::LearningPolicyChanged;
-        ev.epoch = 11;
-        ev.stage_name = "fixture_post";
-        ev.description = "Promote acquired probe_finite_diff_monotone in L7 learner mechanism";
-        ev.payload_learner = state.learner;
-        ev.payload_learner.stage_id = 3;
-        ev.payload_learner.probe_finite_diff_monotone = true;
-        ev.payload_learner.bottleneck_guidance_enabled = true;
-        ev.payload_provenance = {"probe", 1, "quarantined_fixture", "FIX_E10", "FIX_E09"};
-        push_and_apply(std::move(ev));
+        EvolutionEvent ev; ev.event_id = "ev07_algebra_0"; ev.type = EventType::AlgebraRegistered; ev.target_id = 0u; ev.stage_name = "fixture_post";
+        ev.algebra = {0u, "TriangularPrefixSumMonoid", "Int128", 0u, {"associativity", "bounded_n2_fit"}, true, "FNConstitutional.emod_in_half_open_range", {0u, 1u}};
+        push_apply(ev);
     }
-
-    auto post_mdl = write_full_snapshot(sandbox_dir / "fixture_post", state, events, constitution_dir, true);
-    auto diff = compute_five_layer_diff(pre_state, state, sandbox_dir / "fixture_diff", compute_constitution_bits(constitution_dir));
-
-    auto replay_checks = verify_event_chain_replay(s00, events);
-    bool all_replay_ok = (replay_checks.size() == 11);
-    for (const auto& rc : replay_checks) {
-        if (!rc.prev_hash_match || !rc.post_hash_match || !rc.kraft_ok) all_replay_ok = false;
-    }
-
     {
-        std::ostringstream erj, ermd;
-        erj << "{\n  \"all_events_replayed\": " << (all_replay_ok ? "true" : "false")
-            << ",\n  \"event_count\": " << replay_checks.size()
-            << ",\n  \"steps\": [\n";
-        ermd << "# Phase 0 Event-Chain Incremental Replay Report\n\n"
-             << "- Replayed from clean `S00_initial`: **" << replay_checks.size() << " / 11 events**\n"
-             << "- All pre/post SHA-256 chain links & Kraft prefix-free roundtrips verified: **"
-             << (all_replay_ok ? "PASS" : "FAIL") << "**\n\n"
-             << "| Seq | Event ID | Type | Prev Hash Match | Post Hash Match | Kraft Prefix-Free | Post State SHA-256 |\n"
-             << "| :---: | :--- | :--- | :---: | :---: | :---: | :--- |\n";
-        for (size_t i = 0; i < replay_checks.size(); ++i) {
-            const auto& rc = replay_checks[i];
-            erj << "    {\"seq\": " << rc.seq_no << ", \"id\": \"" << rc.event_id
-                << "\", \"type\": \"" << rc.type_name << "\", \"prev_ok\": " << (rc.prev_hash_match ? "true" : "false")
-                << ", \"post_ok\": " << (rc.post_hash_match ? "true" : "false")
-                << ", \"kraft_ok\": " << (rc.kraft_ok ? "true" : "false")
-                << ", \"post_sha256\": \"" << rc.actual_post_sha256 << "\"}"
-                << (i + 1 < replay_checks.size() ? "," : "") << "\n";
-            ermd << "| " << rc.seq_no << " | `" << rc.event_id << "` | `" << rc.type_name << "` | "
-                 << (rc.prev_hash_match ? "PASS" : "FAIL") << " | "
-                 << (rc.post_hash_match ? "PASS" : "FAIL") << " | "
-                 << (rc.kraft_ok ? "PASS" : "FAIL") << " | `" << rc.actual_post_sha256.substr(0, 16) << "...` |\n";
-        }
-        erj << "  ]\n}\n";
-        write_text_file(exp_root / "phase0_deliverables" / "event_replay_report.json", erj.str());
-        write_text_file(exp_root / "phase0_deliverables" / "EVENT_REPLAY_REPORT.md", ermd.str());
+        EvolutionEvent ev; ev.event_id = "ev08_law_learned"; ev.type = EventType::LawLearned; ev.target_id = 0u; ev.stage_name = "fixture_post";
+        ev.law = make_fixture_law(fast_ast);
+        push_apply(ev);
+    }
+    {
+        EvolutionEvent ev; ev.event_id = "ev09_counterexample_resolved"; ev.type = EventType::CounterexampleAdded; ev.target_id = 0u; ev.stage_name = "fixture_post";
+        ev.counterexample = {0u, 0u, "Negative input guard test (n = -3)", {-3}, "0", "trapped_or_guarded", true};
+        push_apply(ev);
+    }
+    {
+        EvolutionEvent ev; ev.event_id = "ev10_supersede_0_and_reroute"; ev.type = EventType::OrganSuperseded; ev.target_id = 0u; ev.stage_name = "fixture_post";
+        push_apply(ev);
+    }
+    {
+        EvolutionEvent ev; ev.event_id = "ev11_route_to_1"; ev.type = EventType::RouteUpdated; ev.target_id = 1u; ev.stage_name = "fixture_post";
+        ev.route = {0u, 1, 12u};
+        push_apply(ev);
+    }
+    {
+        EvolutionEvent ev; ev.event_id = "ev12_learner_evolved"; ev.type = EventType::LearnerEvolved; ev.target_id = 0u; ev.stage_name = "fixture_post";
+        ev.learner_state = {2u, 0x07u, 13u, 8192u, "phase0_fixture_policy"};
+        push_apply(ev);
     }
 
-    if (!pre_mdl.kraft_roundtrip_ok || !post_mdl.kraft_roundtrip_ok ||
-        !diff.write_once_immutability_ok || !all_replay_ok) {
-        std::cerr << "[FAIL] Quarantined fixture or event replay check failed!\n";
+    SystemState post_state = state;
+    std::filesystem::path post_dir = sandbox_dir / "fixture_post";
+    SnapshotExportConfig post_cfg;
+    post_cfg.schema_version = "FN-v2.3-Final";
+    post_cfg.include_physx_files = false;
+    post_cfg.prev_cow_genome_path = pre_dir / "genome.fngenome";
+    post_cfg.events = events;
+    export_full_snapshot(post_dir, const_dir, post_state, post_cfg);
+
+    uint64_t cbits = compute_constitution_bits(const_dir);
+    auto diff = export_snapshot_diff(pre_dir, pre_state, post_dir, post_state, sandbox_dir / "fixture_diff", cbits);
+
+    // Pure disk-only replay check starting ONLY from S00_initial/genome.fngenome + post_dir/events/event_stream.jsonl
+    DiskReplayResult dr = replay_from_disk_only(s00_dir, post_dir / "events" / "event_stream.jsonl", cbits);
+    bool exact_state_match = (compute_state_canonical_sha256(dr.final_state) == compute_state_canonical_sha256(post_state));
+    // Also verify mid-history reconstruction (stop_after_n = 5 == pre_state!)
+    DiskReplayResult dr_mid = replay_from_disk_only(s00_dir, post_dir / "events" / "event_stream.jsonl", cbits, 5);
+    bool mid_match = (compute_state_canonical_sha256(dr_mid.final_state) == compute_state_canonical_sha256(pre_state));
+
+    std::ostringstream erj, ermd;
+    erj << "{\n  \"schema_version\": \"FN-v2.3-Final-Phase0\",\n"
+        << "  \"events_total\": " << dr.steps.size() << ",\n"
+        << "  \"disk_only_replay_ok\": " << ((dr.all_ok && exact_state_match && mid_match) ? "true" : "false") << ",\n"
+        << "  \"mid_history_stop5_matches_pre\": " << (mid_match ? "true" : "false") << ",\n"
+        << "  \"steps\": [\n";
+    ermd << "# Event-Level Disk-Only Hash-Chain Replay Report (exp1)\n\n"
+         << "- Events Replayed from `S00_initial/genome.fngenome` + `event_stream.jsonl`: `" << dr.steps.size() << "`\n"
+         << "- Final State Match: `" << (exact_state_match ? "PASS" : "FAIL") << "` | Mid-History (seq 5 == fixture_pre): `" << (mid_match ? "PASS" : "FAIL") << "`\n\n"
+         << "| Seq | Event ID | Type | Prev OK | Post OK | Kraft OK | Post SHA-256 |\n| :---: | :--- | :--- | :---: | :---: | :---: | :--- |\n";
+    for (size_t i = 0; i < dr.steps.size(); ++i) {
+        const auto& s = dr.steps[i];
+        erj << "    {\"seq\": " << s.seq_no << ", \"id\": \"" << s.event_id << "\", \"type\": \"" << s.type_name
+            << "\", \"prev_ok\": " << (s.prev_hash_match ? "true" : "false")
+            << ", \"post_ok\": " << (s.post_hash_match ? "true" : "false")
+            << ", \"kraft_ok\": " << (s.kraft_ok ? "true" : "false")
+            << ", \"post_sha256\": \"" << s.actual_post_sha256 << "\"}" << (i + 1 < dr.steps.size() ? "," : "") << "\n";
+        ermd << "| " << s.seq_no << " | `" << s.event_id << "` | `" << s.type_name << "` | "
+             << (s.prev_hash_match ? "PASS" : "FAIL") << " | " << (s.post_hash_match ? "PASS" : "FAIL")
+             << " | " << (s.kraft_ok ? "PASS" : "FAIL") << " | `" << s.actual_post_sha256.substr(0, 16) << "...` |\n";
+    }
+    erj << "  ]\n}\n";
+    write_text_file(exp_root / "phase0_deliverables" / "event_replay_report.json", erj.str());
+    write_text_file(exp_root / "phase0_deliverables" / "EVENT_REPLAY_REPORT.md", ermd.str());
+
+    if (!dr.all_ok || !exact_state_match || !mid_match || !diff.write_once_l2_ok) {
+        std::cerr << "[FAIL] exp1 fixture disk replay or L2 immutability failed\n";
         return 1;
     }
-
-    std::cout << "QUARANTINED_FIXTURE_TEST: events=11/11 replay=PASS write_once_L2=PASS"
-              << " delta_active_bits=" << diff.delta_active_bits
-              << " delta_archive_bits=" << diff.delta_archive_bits
-              << " capability_passed=" << diff.capability_passed_before << "->" << diff.capability_passed_after << "\n";
+    std::cout << "EXP1_FIXTURE_OK events=" << dr.steps.size() << " mid_match=" << mid_match
+              << " write_once_l2=" << diff.write_once_l2_ok << "\n";
     return 0;
 }

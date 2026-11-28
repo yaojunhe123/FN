@@ -1,5 +1,6 @@
 {
   "organs": [
-    {"id": 0, "name": "fix_slow", "lifecycle": "Active", "payload_sha256": "2eb465fed82e302369e8008e4ac1c91da1762d7ed38afee7a60b9f495c3c3ca0", "ast_sha256": "f8e88c694f89b2daebfb484198639c0a21b02b2da1b7fe6d915f4e881f9ef7a6"}
+    {"id": 0, "name": "fixture_slow_sum_0", "mut_stage": "Ossified", "knowledge": "Verified", "birth_epoch": 1, "l2_start_page": 0, "l2_page_count": 0, "ast_sha256": "a08ad28ee34dd5b1c2cece771b1d3b4f46c3b88b221678ff78914f7f2c643dc4", "payload_sha256": "37b3be73e57db4cad1b59505a1eba2fd112d64e750578769d8aaa75939787b3f", "parents": []},
+    {"id": 1, "name": "fixture_mod7_add_1", "mut_stage": "Ossified", "knowledge": "Verified", "birth_epoch": 3, "l2_start_page": 0, "l2_page_count": 0, "ast_sha256": "8060e0685da97526f980f0d7022b24531fbf1198e28e01a5d07ecad82120589c", "payload_sha256": "cbfd6d6d6bba55854ec205e7ae6b4fe6df2eb5bfd8e20481dad50450f096370d", "parents": []}
   ]
 }

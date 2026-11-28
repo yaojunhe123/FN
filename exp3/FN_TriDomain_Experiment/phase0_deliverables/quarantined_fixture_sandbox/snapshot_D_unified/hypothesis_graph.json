@@ -1,0 +1,7 @@
+{
+  "hypotheses": [
+    {"kind": "algebra", "id": 0, "name": "CarrierPolymorphicAffineSchema", "status": "Verified"},
+    {"kind": "quotient", "id": 0, "name": "Ordered2BodyQuotient_S2", "status": "Verified"}
+  ],
+  "frontier_items": []
+}

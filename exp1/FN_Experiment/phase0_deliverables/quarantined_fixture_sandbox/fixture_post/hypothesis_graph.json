@@ -1,3 +1,7 @@
 {
-  "hypotheses_count": 3
+  "hypotheses": [
+    {"kind": "law", "id": 0, "name": "fixture_synthetic_law_0", "status": "Verified"},
+    {"kind": "algebra", "id": 0, "name": "TriangularPrefixSumMonoid", "status": "Verified"}
+  ],
+  "frontier_items": ["cand_closed_form", "cand_loop_sum"]
 }

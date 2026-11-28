@@ -1,4 +1,5 @@
 {
-  "organs": [{"id": 0, "nodes": 7}],
-  "routes": 1
+  "organ_count": 2,
+  "total_ast_nodes": 10,
+  "routing_count": 1
 }

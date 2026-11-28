@@ -1,0 +1,16 @@
+{
+  "schema_version": "FN-PhysX-v2.1-Exp3",
+  "stage_name": "snapshot_A_phys",
+  "epoch": 2,
+  "dsl_tier": "Core11",
+  "constitution_sha256": "48ce3e444e3df383ee156f9219d6a61a931e5a8eca858d49fc61d116a6229a38",
+  "state_canonical_sha256": "ffa9f8d2e75c159978c483c846c49d027331f93240582c4b741d7feccb1f4dbc",
+  "num_organs": 1,
+  "num_laws": 0,
+  "num_algebras": 0,
+  "num_quotients": 0,
+  "num_certs": 1,
+  "num_cross_domain_merges": 0,
+  "num_transfer_bindings": 0,
+  "whitebox_files_expected": 51
+}

@@ -1,6 +1,5 @@
 {
-  "nodes_summary": [
-  ],
-  "task_routing_table": [
-  ]
+  "organ_count": 0,
+  "total_ast_nodes": 0,
+  "routing_count": 0
 }

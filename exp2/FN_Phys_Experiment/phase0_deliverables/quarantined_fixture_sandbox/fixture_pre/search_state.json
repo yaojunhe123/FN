@@ -1,4 +1,7 @@
 {
-  "budget_exhausted": false,
-  "candidates_in_pool": 0
+  "frontier_size": 0,
+  "hypotheses_tested": 0,
+  "active_max_nodes": 26,
+  "active_lambda": 32,
+  "frontier_items": []
 }

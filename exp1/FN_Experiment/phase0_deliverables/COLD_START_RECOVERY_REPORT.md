@@ -1,49 +1,49 @@
-# Phase 0 Independent Cold-Start Recovery & 10-Gate Verification Report
+# Phase 0 Independent Cold-Start Verification Report (exp1)
 
-Executed in an **independent cold OS process** reading only persisted snapshot directories from disk.
+- Negative Sabotage Suite (10 attacks): **10/10_CAUGHT**
 
-## Snapshot: `S00_initial` — **10/10 PASS**
+## `S00_initial`
 
-| Gate | Verification Item | Status | Evidence |
+| Gate | Verification Check | Status | Detail |
 | :---: | :--- | :---: | :--- |
-| 1 | Completeness (All White-Box Files) | PASS | `files=41` |
-| 2 | Cold-Start Binary Restoration (.fngenome CoW + Kraft) | PASS | `cow_superblock=OK organs=0` |
-| 3 | Cold Functional Replay (dlopen vs CheckedInt128 VM) | PASS | `differential_checks=0 mismatches=0` |
-| 4 | Deterministic RNG & Event Stream Consistency | PASS | `events=0 (pristine)` |
-| 5 | SHA-256 Integrity Check (All Files) | PASS | `verified_files=40` |
-| 6 | Structural & Prefix-Free Kraft Proof Check | PASS | `active_bits=124 canary_tail=PASS` |
-| 7 | Proof Certificate ast_sha256 Content Binding | PASS | `bound_organs=0` |
-| 8 | Knowledge Provenance Traceability | PASS | `0 learned artifacts` |
-| 9 | Quarantine & Future-Isolation Gate | PASS | `S00 verified zero priors & zero fixture contamination` |
-| 10 | 7-Layer Write-Once Immutability (across Superseded) | PASS | `N/A (baseline)` |
+| 1 | Non-Stub White-Box File & Graph Completeness | `PASS` | `41/41 artifacts` |
+| 2 | On-Disk .fngenome Payload Extraction & CoW L2 Integrity | `PASS` | `epoch=0 pages=6 payload_sha=4153f48f2145...` |
+| 3 | Multi-Input & Trap-Code Differential Execution (VM vs .so) | `PASS` | `empty S00 TrapInvalid verified` |
+| 4 | Standalone Disk Replay (S00 .fngenome + event_stream.jsonl) | `PASS` | `independent subprocess disk replay matched b5a983f52da7...` |
+| 5 | Bidirectional SHA-256 Integrity Check (All Files) | `PASS` | `verified_files=40` |
+| 6 | Complete 15-Section Prefix-Free Kraft Roundtrip & Canary | `PASS` | `active_bits=1126 canary=37bit` |
+| 7 | Decoded-AST SHA-256 & Proof Certificate Binding | `PASS` | `bound_organs=0 certs=0` |
+| 8 | Knowledge Provenance Traceability | `PASS` | `provenance_records=0` |
+| 9 | S00 Quarantine & Core11 Tier-Purity Enforcement | `PASS` | `pristine zero-prior baseline verified` |
+| 10 | 7-Layer Write-Once L2 Page Immortality (.fngenome) | `PASS` | `N/A (baseline epoch)` |
 
-## Snapshot: `fixture_pre` — **10/10 PASS**
+## `fixture_pre`
 
-| Gate | Verification Item | Status | Evidence |
+| Gate | Verification Check | Status | Detail |
 | :---: | :--- | :---: | :--- |
-| 1 | Completeness (All White-Box Files) | PASS | `files=41` |
-| 2 | Cold-Start Binary Restoration (.fngenome CoW + Kraft) | PASS | `cow_superblock=OK organs=1` |
-| 3 | Cold Functional Replay (dlopen vs CheckedInt128 VM) | PASS | `differential_checks=8 mismatches=0` |
-| 4 | Deterministic RNG & Event Stream Consistency | PASS | `events logged` |
-| 5 | SHA-256 Integrity Check (All Files) | PASS | `verified_files=40` |
-| 6 | Structural & Prefix-Free Kraft Proof Check | PASS | `active_bits=368 canary_tail=PASS` |
-| 7 | Proof Certificate ast_sha256 Content Binding | PASS | `bound_organs=1` |
-| 8 | Knowledge Provenance Traceability | PASS | `provenance present` |
-| 9 | Quarantine & Future-Isolation Gate | PASS | `stage isolated` |
-| 10 | 7-Layer Write-Once Immutability (across Superseded) | PASS | `N/A (baseline)` |
+| 1 | Non-Stub White-Box File & Graph Completeness | `PASS` | `41/41 artifacts` |
+| 2 | On-Disk .fngenome Payload Extraction & CoW L2 Integrity | `PASS` | `epoch=5 pages=11 payload_sha=c187c3f4a53c...` |
+| 3 | Multi-Input & Trap-Code Differential Execution (VM vs .so) | `PASS` | `differential cases=7` |
+| 4 | Standalone Disk Replay (S00 .fngenome + event_stream.jsonl) | `PASS` | `independent subprocess disk replay matched f78e3b9e12f8...` |
+| 5 | Bidirectional SHA-256 Integrity Check (All Files) | `PASS` | `verified_files=40` |
+| 6 | Complete 15-Section Prefix-Free Kraft Roundtrip & Canary | `PASS` | `active_bits=4764 canary=37bit` |
+| 7 | Decoded-AST SHA-256 & Proof Certificate Binding | `PASS` | `bound_organs=1 certs=1` |
+| 8 | Knowledge Provenance Traceability | `PASS` | `provenance_records=1` |
+| 9 | S00 Quarantine & Core11 Tier-Purity Enforcement | `PASS` | `tier-isolated non-S00 snapshot` |
+| 10 | 7-Layer Write-Once L2 Page Immortality (.fngenome) | `PASS` | `immutable L2 pages (0 preserved), pages 6->11` |
 
-## Snapshot: `fixture_post` — **10/10 PASS**
+## `fixture_post`
 
-| Gate | Verification Item | Status | Evidence |
+| Gate | Verification Check | Status | Detail |
 | :---: | :--- | :---: | :--- |
-| 1 | Completeness (All White-Box Files) | PASS | `files=41` |
-| 2 | Cold-Start Binary Restoration (.fngenome CoW + Kraft) | PASS | `cow_superblock=OK organs=2` |
-| 3 | Cold Functional Replay (dlopen vs CheckedInt128 VM) | PASS | `differential_checks=15 mismatches=0` |
-| 4 | Deterministic RNG & Event Stream Consistency | PASS | `events logged` |
-| 5 | SHA-256 Integrity Check (All Files) | PASS | `verified_files=40` |
-| 6 | Structural & Prefix-Free Kraft Proof Check | PASS | `active_bits=699 canary_tail=PASS` |
-| 7 | Proof Certificate ast_sha256 Content Binding | PASS | `bound_organs=2` |
-| 8 | Knowledge Provenance Traceability | PASS | `provenance present` |
-| 9 | Quarantine & Future-Isolation Gate | PASS | `stage isolated` |
-| 10 | 7-Layer Write-Once Immutability (across Superseded) | PASS | `Organ#0 L2 SHA immutable (70a6ed0c15df...) despite Superseded in L5` |
+| 1 | Non-Stub White-Box File & Graph Completeness | `PASS` | `41/41 artifacts` |
+| 2 | On-Disk .fngenome Payload Extraction & CoW L2 Integrity | `PASS` | `epoch=13 pages=16 payload_sha=e307b69ecb3c...` |
+| 3 | Multi-Input & Trap-Code Differential Execution (VM vs .so) | `PASS` | `differential cases=14` |
+| 4 | Standalone Disk Replay (S00 .fngenome + event_stream.jsonl) | `PASS` | `independent subprocess disk replay matched 9dd4a0527d43...` |
+| 5 | Bidirectional SHA-256 Integrity Check (All Files) | `PASS` | `verified_files=40` |
+| 6 | Complete 15-Section Prefix-Free Kraft Roundtrip & Canary | `PASS` | `active_bits=9788 canary=37bit` |
+| 7 | Decoded-AST SHA-256 & Proof Certificate Binding | `PASS` | `bound_organs=2 certs=2` |
+| 8 | Knowledge Provenance Traceability | `PASS` | `provenance_records=2` |
+| 9 | S00 Quarantine & Core11 Tier-Purity Enforcement | `PASS` | `tier-isolated non-S00 snapshot` |
+| 10 | 7-Layer Write-Once L2 Page Immortality (.fngenome) | `PASS` | `immutable L2 pages (1 preserved), pages 11->16` |
 

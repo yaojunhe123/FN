@@ -1,10 +1,10 @@
 {
   "primitive_semantics.lean": {
-    "elapsed_ms": 8524.52,
+    "elapsed_ms": 5361.37,
     "axioms_output": "'FNConstitutional.emod_in_half_open_range' depends on axioms: [propext, Quot.sound]\n'FNConstitutional.ediv_emod_identity' depends on axioms: [propext]\n'FNConstitutional.termination_not_implies_resource_bound' depends on axioms: [propext, Quot.sound]\n'FNConstitutional.quartic_convex_safe_domain_bound' depends on axioms: [propext, Quot.sound]\n'FNConstitutional.s04_singularity_identity_exhaustive_p11' does not depend on any axioms"
   },
   "kraft_prefix_free_proof.lean": {
-    "elapsed_ms": 3093.52,
+    "elapsed_ms": 2489.04,
     "axioms_output": "'FNKraftCodec.decodeGenome_encodeGenome_append' depends on axioms: [propext, Classical.choice, Quot.sound]\n'FNKraftCodec.genome_code_prefix_free' depends on axioms: [propext, Classical.choice, Quot.sound]\n'FNKraftCodec.s00InitialExample_valid' depends on axioms: [propext, Quot.sound]"
   }
 }

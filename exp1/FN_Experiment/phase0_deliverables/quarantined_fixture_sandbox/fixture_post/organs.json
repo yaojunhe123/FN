@@ -1,6 +1,6 @@
 {
   "organs": [
-    {"id": 0, "name": "fixture_emp_loop", "lifecycle": "Superseded", "superseded_by": 1, "payload_sha256": "70a6ed0c15df5ebc7311cac97b04cee1a6f7a09b915060f72bcd2cdbd85455e7", "ast_sha256": "f4b662d077bf49ceebcee0eb7e4a434e660b8b06fca0151e8d8d812efd4977da", "code_bits": 229, "birth_epoch": 1, "birth_stage": "fixture_pre", "origin": "quarantined_fixture"},
-    {"id": 1, "name": "fixture_fast_closed", "lifecycle": "Active", "superseded_by": -1, "payload_sha256": "e1788e8afa078bdc3ee4d1435690b126a1db52afdf42b399694b86291b074278", "ast_sha256": "45d7fa84472dc2222ddab486150dfa51d1ce2cd8e6f0547fcaa784b0bfa182c1", "code_bits": 201, "birth_epoch": 8, "birth_stage": "fixture_mid", "origin": "quarantined_fixture"}
+    {"id": 0, "name": "fixture_slow_loop_0", "mut_stage": "Superseded", "knowledge": "SupersededKeepHistory", "birth_epoch": 1, "l2_start_page": 0, "l2_page_count": 0, "ast_sha256": "a08ad28ee34dd5b1c2cece771b1d3b4f46c3b88b221678ff78914f7f2c643dc4", "payload_sha256": "37b3be73e57db4cad1b59505a1eba2fd112d64e750578769d8aaa75939787b3f", "parents": []},
+    {"id": 1, "name": "fixture_closed_sum_1", "mut_stage": "Ossified", "knowledge": "Verified", "birth_epoch": 6, "l2_start_page": 0, "l2_page_count": 0, "ast_sha256": "09a80ef5c0a7d6561d32536fba8975d63a2c3358e1a25d4ef6470c46f13b8842", "payload_sha256": "b3b0ece87c6dc23a2ad09082cfb7b44dc3b063cd888b3c5402bc84a49a8d4887", "parents": [0]}
   ]
 }

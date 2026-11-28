@@ -1,3 +1,6 @@
 {
-  "open_frontiers": []
+  "frontier_size": 0,
+  "hypotheses_tested": 0,
+  "algebras_count": 1,
+  "quotients_count": 0
 }

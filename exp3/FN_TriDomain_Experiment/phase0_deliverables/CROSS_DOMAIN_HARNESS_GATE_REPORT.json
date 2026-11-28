@@ -1,1 +1,20 @@
-{"overall_pass":true,"opaque_bank_blind":true,"six_way_controls_wired":true,"abcd_events_replayed":8}
+{
+  "classification": "MANUAL_PHASE0_CROSS_DOMAIN_FIXTURE",
+  "phase1_open_ended_autonomous_discovery": "NOT_IMPLEMENTED_IN_PHASE0",
+  "blind_learner_view_count": 3,
+  "prior_exposure_carrier_cues_logged": 3,
+  "anti_unifier_type_vars": 3,
+  "anti_unifier_pattern_holes": 2,
+  "instantiated_adapter_bits": 92,
+  "instantiated_adapter_ticks": 7,
+  "controls_6way": [
+    {"mode": "NoTransfer", "passed": 0, "total": 16, "ticks": 16, "adapter_bits": 0, "verified": false},
+    {"mode": "RandomTransfer", "passed": 0, "total": 16, "ticks": 48, "adapter_bits": 0, "verified": false},
+    {"mode": "ShamTransfer", "passed": 0, "total": 16, "ticks": 80, "adapter_bits": 0, "verified": false},
+    {"mode": "ManualTransfer_L1", "passed": 16, "total": 16, "ticks": 80, "adapter_bits": 92, "verified": true},
+    {"mode": "AutoSelect_L2", "passed": 0, "total": 16, "ticks": 80, "adapter_bits": 0, "verified": false},
+    {"mode": "AutoMerge_L3", "passed": 16, "total": 16, "ticks": 80, "adapter_bits": 92, "verified": true}
+  ],
+  "snapshot_abcd_l2_ok": true,
+  "overall_phase0_fixture_pass": true
+}

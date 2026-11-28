@@ -1,9 +1,5 @@
 {
-  "nodes_summary": [
-    {"organ_id": 0, "name": "fixture_emp_loop", "ast_nodes": 7, "lifecycle": "Superseded"},
-    {"organ_id": 1, "name": "fixture_fast_closed", "ast_nodes": 6, "lifecycle": "Active"}
-  ],
-  "task_routing_table": [
-    {"task_idx": 0, "task_name": "FIXTURE_TASK_0", "active_organ_id": 1, "fallback_organ_id": 0, "updated_epoch": 10}
-  ]
+  "organ_count": 2,
+  "total_ast_nodes": 13,
+  "routing_count": 1
 }

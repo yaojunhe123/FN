@@ -1,0 +1,16 @@
+{
+  "suite": "Phase0_Mandatory_10_Attack_Negative_Suite",
+  "cases": [
+    {"id": 1, "attack": "Delete algebra.json in snapshot", "target_gate": 1, "expected": "REJECT_FAIL", "observed": "FAIL", "caught": true, "detail": "40/41 artifacts"},
+    {"id": 2, "attack": "1B payload flip in .fngenome (genome.kraft.bin intact + manifest rehashed)", "target_gate": 2, "expected": "REJECT_FAIL", "observed": "FAIL", "caught": true, "detail": "On-disk .fngenome payload page SHA-256 mismatch against superblock"},
+    {"id": 3, "attack": "Torn Superblock fallback recovery vs dual-slot corruption", "target_gate": 2, "expected": "FALLBACK_PASS_DUAL_REJECT", "observed": "FALLBACK_PASS_DUAL_REJECT", "caught": true, "detail": "fallback_epoch=5 dual=Both Superblock slots failed CRC/magic verification"},
+    {"id": 4, "attack": "Poisoned executable.so (-999999999) + corrupt AST codegen refusal", "target_gate": 3, "expected": "REJECT_FAIL", "observed": "FAIL", "caught": true, "detail": "mismatch after 0"},
+    {"id": 5, "attack": "1-nibble tamper in events/event_stream.jsonl payload_kraft_hex", "target_gate": 4, "expected": "REJECT_FAIL", "observed": "FAIL", "caught": true, "detail": "independent replay_state_cli exited non-zero"},
+    {"id": 6, "attack": "Unhashed whitespace/content edit to algebra.json", "target_gate": 5, "expected": "REJECT_FAIL", "observed": "FAIL", "caught": true, "detail": "verified_files=0"},
+    {"id": 7, "attack": "Truncate genome.kraft.bin by 4 bytes", "target_gate": 6, "expected": "REJECT_FAIL", "observed": "FAIL", "caught": true, "detail": "active_bits=512 canary=37bit"},
+    {"id": 8, "attack": "Break certs.json AST SHA-256 binding + TODO theorem", "target_gate": 7, "expected": "REJECT_FAIL", "observed": "FAIL", "caught": true, "detail": "bound_organs=2 certs=2"},
+    {"id": 9, "attack": "S00 organ injection + Core11 AllocBuf TrapTierViolation + WhileLoop TrapVariant", "target_gate": 9, "expected": "REJECT_FAIL", "observed": "FAIL", "caught": true, "detail": "TrapTierViolation / TrapVariant"},
+    {"id": 10, "attack": "Mutate Organ#0 immutable L2 page inside post .fngenome (manifest rehashed)", "target_gate": 10, "expected": "REJECT_FAIL", "observed": "FAIL", "caught": true, "detail": "N/A (baseline epoch)"}
+  ],
+  "all_sabotage_caught": true
+}

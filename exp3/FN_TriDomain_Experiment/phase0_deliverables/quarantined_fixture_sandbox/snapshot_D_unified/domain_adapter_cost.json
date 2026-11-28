@@ -1,0 +1,7 @@
+{
+  "adapters": [
+    {"schema_id": 10002, "target_organ_id": 10003, "adapter_bits": 92, "adapter_ticks": 7}
+  ],
+  "total_adapter_bits": 92,
+  "total_adapter_ticks": 7
+}

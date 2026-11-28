@@ -1,4 +1,7 @@
 {
   "certificates": [
+    {"organ_id": 10000, "target_ast_sha256": "aa4e0669c99ed511463b4e7211eb9cbe5b181325869349bb57f96e1165d7a46a", "semantic": "LeanProved", "safety": "LeanProved", "termination": "LeanProved", "resource": "LeanProved", "lean_theorem": "FNTriDomainConstitutional.affineComposeSchema_assoc_int", "max_nodes_checked": 26, "max_ticks_bound": 16},
+    {"organ_id": 10001, "target_ast_sha256": "0b6efa282bd5372acb0a3abc2721a96355ba5840ed6426669df63d18fe35521f", "semantic": "LeanProved", "safety": "LeanProved", "termination": "LeanProved", "resource": "ScopedCheck", "lean_theorem": "FNTriDomainConstitutional.polymorphic_fastPowPos_sound", "max_nodes_checked": 26, "max_ticks_bound": 32},
+    {"organ_id": 10002, "target_ast_sha256": "d47f534c2653b6da2cceb9655f2fad44d9eaa495f66bb5395e2a582677100cd7", "semantic": "LeanProved", "safety": "LeanProved", "termination": "LeanProved", "resource": "ScopedCheck", "lean_theorem": "FNTriDomainConstitutional.affineComposeSchema_assoc_int", "max_nodes_checked": 26, "max_ticks_bound": 16}
   ]
 }

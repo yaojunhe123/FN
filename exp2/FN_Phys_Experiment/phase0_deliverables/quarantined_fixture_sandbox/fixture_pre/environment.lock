@@ -1,1 +1,4 @@
-{"os":"Linux","arch":"x86_64","toolchain":"g++ C++20 + Bare Lean 4.36.0"}
+compiler=g++ C++20
+lean=4.36.0
+dsl_tier=Core11
+cow_store=append_only_v2

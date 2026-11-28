@@ -1,3 +1,6 @@
 {
-  "nodes": 0
+  "hypotheses": [
+    {"kind": "algebra", "id": 0, "name": "CarrierPolymorphicAffineSchema", "status": "Verified"}
+  ],
+  "frontier_items": []
 }

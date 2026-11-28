@@ -1,3 +1,5 @@
 {
-  "algebra_count": 1
+  "algebras": [
+    {"id": 0, "name": "CarrierPolymorphicAffineSchema", "carrier": "TypeVar(ModM|ExactRat)", "modulus": 0, "verified_in_lean": true, "lean_theorem": "FNTriDomainConstitutional.affineComposeSchema_assoc_int", "axioms": ["associativity", "carrier_instantiation_sound"], "source_organs": [10000, 10001, 10002]}
+  ]
 }

@@ -1,9 +1,9 @@
-# FN-PhysX v2.1 Experiment 3 (`Phys x Math x CF`) Tri-Domain Engineering & Code Architecture
+# Experiment 3 (`Phys–Math–CF` · `FN-PhysX v2.1`) — Phase 0 Cross-Domain Architecture & Boundaries
 
-## 1. Domain-Blind Unification Architecture
+## 1. Unified Trusted Kernel (`../shared_kernel/`) & Origin Isolation
+- Uses `../shared_kernel/` for AST VM, `.so` codegen, append-only `.fngenome` CoW pages, 15-section Kraft codec, `replay_state_cli` disk replay, 51-file white-box snapshots (`snapshot_A_phys -> snapshot_B_math -> snapshot_C_cf -> snapshot_D_unified`), dynamic 10-gate verification, and 10-attack negative sabotage testing.
+- `include/blind_learner_bank.hpp` exposes ONLY `AnonymousOrganHandle` (zero `origin`, zero `birth_stage`), while `forensics_vault/origin_audit_vault.hpp` lives in an audit-checked separate directory. `CarrierTag` exposure is explicitly logged in the prior exposure ledger.
 
-- **`OpaqueOrganBank`**: Exposes ONLY anonymous IDs `organ_00001..organ_NNNNN`, AST subgraphs, `CarrierTag`, and verified algebraic properties to the anti-unifier (`zone_u`). True domain labels (`Phys`, `CF`, `ThirdDomain`) live strictly inside write-only forensics ledgers (`zone_e`) to prevent hardcoded cross-domain bridging.
-- **`AbstractionTier (T0..T3)` & `Sufficient vs Minimal Axioms`**: An axiom bitmask becomes `is_proven_minimal` ONLY when finite countermodel witnesses falsify dropping each remaining axiom bit (`assoc_required_countermodel_exists`). Positive exponent halving (`T >= 1`) requires only associativity; `T = 0` explicitly requires monoid identity.
-- **Non-Exclusive Multi-Label `RelationCertSet {R1, R2, R3, Unknown}`**: `R1` (parametric schema) and `R2` (non-trivial quotient semi-conjugacy `pi o F = Fbar o pi` AND target observable preservation `O = Obar o pi`) carry zero implicit entailment; `R3` requires an explicit bijection witness.
-- **`Bridge delta` Four-Tier Separation**: Separates Tier-1 invariant identity, Tier-2 necessary unreachability pruning (`I(s1) != I(s2) => Unreachable`), Tier-3 complete reachability criteria, and Tier-4 closed quotient dynamics.
-- **Third-Domain Anti-Reskin Arena**: Tests `Near`, `Compositional`, and `Structural` tiers under `Zero-Shot` vs `Few-Shot` across `SingleSource_P`, `SingleSource_C`, `UnmergedUnion(P, C)`, and `UnifiedParentSchema` over the symmetric 11-arm curriculum (`H1..H11` + `Math-Bridge On/Off` + 4-dimensional budget ledger).
+## 2. Structural Anti-Unification & 6-Way Control Fixture
+- `include/structural_anti_unifier.hpp` runs recursive `anti_unify_pair(a, b)` + `instantiate_schema(...)` on distinct blind parent organs `organ_10000` (`ModM(1000000007)`) and `organ_10001` (`ExactRat`), producing polymorphic parent schema `organ_10002` (`TypeVar` + `PatternHole`s) with measured `adapter_bits > 0` and `adapter_ticks > 0`.
+- `CROSS_DOMAIN_HARNESS_GATE_REPORT.{md,json}` executes all 6 control modes (`NoTransfer`, `RandomTransfer`, `ShamTransfer`, `ManualTransfer_L1`, `AutoSelect_L2`, `AutoMerge_L3`) on 16 test vectors while explicitly marking `phase1_open_ended_autonomous_discovery = NOT_IMPLEMENTED_IN_PHASE0`.

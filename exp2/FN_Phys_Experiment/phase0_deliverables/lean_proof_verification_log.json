@@ -1,8 +1,10 @@
 {
   "phys_carrier_and_interval_semantics.lean": {
-    "axioms_output": "'FNPhysConstitutional.checkedAdd_not_unconditionally_associative' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'FNPhysConstitutional.q64_unit_product_overflows_i128_fits_i256' depends on axioms: [propext]\n'FNPhysConstitutional.addOutward_sound' depends on axioms: [propext]\n'FNPhysConstitutional.subOutward_sound' depends on axioms: [propext, Quot.sound]\n'FNPhysConstitutional.select_hull_join_inclusion_sound' depends on axioms: [propext, Classical.choice, Quot.sound]\n'FNPhysConstitutional.discrete_invariant_intersection_sound' does not depend on any axioms\n'FNPhysConstitutional.semigroup_fast_pow_pos_sound' does not depend on any axioms"
+    "elapsed_ms": 2026.14,
+    "axioms_output": "'FNPhysConstitutional.checkedAdd_not_unconditionally_associative' does not depend on any axioms\n'FNPhysConstitutional.val4_mulLimbs4_eq_mul' depends on axioms: [propext, Quot.sound]\n'FNPhysConstitutional.mulLimbs4_limbs_bounded' depends on axioms: [propext, Quot.sound]\n'FNPhysConstitutional.shr64_floor_ceil_sound' depends on axioms: [propext, Quot.sound]\n'FNPhysConstitutional.mulOutward_sound' depends on axioms: [propext, Quot.sound]\n'FNPhysConstitutional.evalIntervalAst_sound' depends on axioms: [propext, Quot.sound]\n'FNPhysConstitutional.rot345_preserves_radius_sq' depends on axioms: [propext, Quot.sound]\n'FNPhysConstitutional.discrete_invariant_intersection_sound' does not depend on any axioms\n'FNPhysConstitutional.fastPowSucc_eq_powSucc' depends on axioms: [propext, Quot.sound]\n'FNPhysConstitutional.fastPow_diverges_without_assoc_bool' does not depend on any axioms\n'FNPhysConstitutional.fastPow_diverges_without_assoc_int_sub' does not depend on any axioms"
   },
   "kraft_phys_prefix_free_proof.lean": {
+    "elapsed_ms": 1328.79,
     "axioms_output": "'FNPhysKraftCodec.decodePhysNode_append' depends on axioms: [propext, Classical.choice, Quot.sound]\n'FNPhysKraftCodec.decodePhysList_append' depends on axioms: [propext, Classical.choice, Quot.sound]\n'FNPhysKraftCodec.phys_list_prefix_free' depends on axioms: [propext, Classical.choice, Quot.sound]"
   }
 }

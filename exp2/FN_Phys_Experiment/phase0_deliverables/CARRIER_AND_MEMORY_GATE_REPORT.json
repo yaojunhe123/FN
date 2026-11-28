@@ -1,0 +1,9 @@
+{
+  "classification": "MANUAL_PHASE0_MECHANISM_FIXTURE",
+  "mod7_6_plus_3_eq_2": true,
+  "exact_rat_vm_and_pow": true,
+  "interval_overflow_and_hulljoin": true,
+  "dsl_memory_N100000_prefix_sum": true,
+  "traps_tier_oob_variant": true,
+  "overall_pass": true
+}

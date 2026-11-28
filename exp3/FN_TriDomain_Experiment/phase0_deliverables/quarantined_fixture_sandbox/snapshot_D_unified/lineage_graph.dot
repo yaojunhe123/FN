@@ -1,0 +1,13 @@
+digraph Lineage {
+  organ_10000 [label="organ_10000 e1 Ossified"];
+  organ_10001 [label="organ_10001 e3 Ossified"];
+  organ_10002 [label="organ_10002_poly_schema e5 Ossified"];
+  organ_10000 -> organ_10002 [label="parent"];
+  organ_10001 -> organ_10002 [label="parent"];
+  organ_10003 [label="organ_10003_cf_inst e9 Ossified"];
+  organ_10002 -> organ_10003 [label="parent"];
+  organ_10004 [label="organ_10004_quot_obs e12 Ossified"];
+  organ_10000 -> organ_10002 [label="anti_unify"];
+  organ_10001 -> organ_10002 [label="anti_unify"];
+  organ_10002 -> organ_10003 [label="instantiate"];
+}

@@ -1,5 +1,4 @@
 {
-  "mode_A_algorithmic": null,
-  "mode_B_horizon_Tmax": null,
-  "mode_C_interval_envelope": null
+  "q64_64_outward_rounding": true,
+  "wide256_shift64": true
 }

@@ -1,1 +1,1 @@
-{"event_id": "FIX_E03", "target": "ALG_FIX_H0", "predicate": "f(x)=x", "witness": "p0=3 -> 6 != 3", "reason": "Refuted H_bad"}
+{"id":0,"target_id":0,"desc":"Negative input guard test (n = -3)","expected":"0","observed":"trapped_or_guarded","resolved":true}

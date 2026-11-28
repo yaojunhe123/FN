@@ -1,3 +1,5 @@
 {
-  "hypotheses_count": 0
+  "hypotheses": [
+  ],
+  "frontier_items": ["cand_closed_form", "cand_loop_sum"]
 }

@@ -1,7 +1,22 @@
 {
-  "sandbox_isolated": true,
-  "probes": [
-    {"probe_id": "CAP_T0_N10", "expected": 55, "actual": 0, "ticks": 0, "pass": false},
-    {"probe_id": "CAP_T0_N1000", "expected": 500500, "actual": 0, "ticks": 0, "pass": false}
-  ]
+  "schema_version": "10axis_v2_honest",
+  "phase_scope": "Phase_0_Infrastructure_Only",
+  "axes": [
+    {"axis": 0, "name": "VM_4Carrier_Core_Smoke", "kind": "phase0_kernel_probe", "status": "PASS", "score": 1.0},
+    {"axis": 1, "name": "ExactRat_Arithmetic_Probe", "kind": "phase0_kernel_probe", "status": "PASS", "score": 1.0},
+    {"axis": 2, "name": "IntervalQ64_Overflow_Boundary_Probe", "kind": "phase0_kernel_probe", "status": "PASS", "score": 1.0},
+    {"axis": 3, "name": "Certificate_AST_Binding_Probe", "kind": "phase0_kernel_probe", "status": "PASS", "score": 1.0},
+    {"axis": 4, "name": "Autonomous_Law_Induction", "kind": "phase1_learning_probe", "status": "NOT_IMPLEMENTED_IN_PHASE0", "score": null},
+    {"axis": 5, "name": "Autonomous_Quotient_Discovery", "kind": "phase1_learning_probe", "status": "NOT_IMPLEMENTED_IN_PHASE0", "score": null},
+    {"axis": 6, "name": "Autonomous_Invariant_Discovery", "kind": "phase1_learning_probe", "status": "NOT_IMPLEMENTED_IN_PHASE0", "score": null},
+    {"axis": 7, "name": "Autonomous_CrossDomain_MetaMerge", "kind": "phase1_learning_probe", "status": "NOT_IMPLEMENTED_IN_PHASE0", "score": null},
+    {"axis": 8, "name": "LongHorizon_SelfBootstrapping", "kind": "phase1_learning_probe", "status": "NOT_IMPLEMENTED_IN_PHASE0", "score": null},
+    {"axis": 9, "name": "Learning_Mechanism_Self_Evolution", "kind": "phase1_learning_probe", "status": "NOT_IMPLEMENTED_IN_PHASE0", "score": null}
+  ],
+  "phase0_probes_passed": 4,
+  "phase0_probes_total": 4,
+  "phase1_axes_not_implemented": 6,
+  "recorded_state_laws_count": 0,
+  "recorded_state_algebras_count": 0,
+  "recorded_state_quotients_count": 0
 }
