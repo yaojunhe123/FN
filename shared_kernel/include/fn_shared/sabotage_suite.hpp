@@ -55,7 +55,7 @@ inline bool run_10_negative_sabotage_suite(
     {
         auto c = clone_snap(post_dir, "atk1_missing_file");
         std::filesystem::remove(c / "algebra.json");
-        auto r = verify_snapshot_10gates(c, constitution_dir, &s00_dir, false, expect_physx_51, &pre_dir, "atk1", replay_cli_opt);
+        auto r = verify_snapshot_10gates(c, constitution_dir, &s00_dir, false, expect_physx_51, &pre_dir, "atk1", replay_cli_opt, false);
         bool rej = (!r.all_implemented_passed && r.gates[0].status == "FAIL");
         results.push_back({1, "Delete algebra.json in snapshot", 1, "REJECT_FAIL", r.gates[0].status, rej, r.gates[0].detail});
     }
@@ -65,11 +65,11 @@ inline bool run_10_negative_sabotage_suite(
         auto c = clone_snap(post_dir, "atk2_fngenome_payload_bitflip");
         ColdImageInspectResult ci = FnCowPageStore::verify_and_extract_cold_image(c / "genome.fngenome");
         auto img = read_binary_file(c / "genome.fngenome");
-        size_t off = static_cast<size_t>(ci.payload_start_page) * kFnPageBytes;
+        size_t off = static_cast<size_t>(ci.payload_start_page) * kFnPageBytes + 24u;
         img[off] ^= 0x5Au;
         write_binary_file(c / "genome.fngenome", img);
-        rehash_snapshot_manifest(c); // proves Gate 2 catches payload corruption WITHOUT relying on snapshot.sha256!
-        auto r = verify_snapshot_10gates(c, constitution_dir, &s00_dir, false, expect_physx_51, &pre_dir, "atk2", replay_cli_opt);
+        rehash_snapshot_manifest(c);
+        auto r = verify_snapshot_10gates(c, constitution_dir, &s00_dir, false, expect_physx_51, &pre_dir, "atk2", replay_cli_opt, false);
         bool rej = (!r.all_implemented_passed && r.gates[1].status == "FAIL");
         results.push_back({2, "1B payload flip in .fngenome (genome.kraft.bin intact + manifest rehashed)", 2, "REJECT_FAIL", r.gates[1].status, rej, r.gates[1].detail});
     }
@@ -81,11 +81,10 @@ inline bool run_10_negative_sabotage_suite(
         if (ci.active_epoch > 0u) {
             auto img = read_binary_file(c1 / "genome.fngenome");
             uint32_t bad_slot = ci.active_slot;
-            img[static_cast<size_t>(bad_slot) * kFnPageBytes + 12u] ^= 0xFFu;
+            img[static_cast<size_t>(bad_slot) * kFnPageBytes + 16u] ^= 0xFFu;
             write_binary_file(c1 / "genome.fngenome", img);
             auto ci_fb = FnCowPageStore::verify_and_extract_cold_image(c1 / "genome.fngenome");
-            // Dual tear must reject
-            img[static_cast<size_t>(1u - bad_slot) * kFnPageBytes + 12u] ^= 0xFFu;
+            img[static_cast<size_t>(1u - bad_slot) * kFnPageBytes + 16u] ^= 0xFFu;
             write_binary_file(c1 / "genome.fngenome", img);
             auto ci_both = FnCowPageStore::verify_and_extract_cold_image(c1 / "genome.fngenome");
             bool ok = (ci_fb.valid && ci_fb.used_fallback_superblock && !ci_both.valid);
@@ -97,12 +96,19 @@ inline bool run_10_negative_sabotage_suite(
         }
     }
 
-    // Attack 4: Tamper executable.so output OR poison AST opcode in codegen (Gate 3 & Codegen)
+    // Attack 4: Tamper executable.so fn_native_eval_full output AND poison AST opcode in codegen (Gate 3 & Codegen)
     {
         auto c = clone_snap(post_dir, "atk4_bad_so");
         std::filesystem::path bad_cpp = work_tmp_root / "bad_mod.cpp";
         write_text_file(bad_cpp,
-            "#include <cstdint>\nextern \"C\" int64_t fn_native_eval(uint32_t, int64_t, int64_t, int32_t* st) { if (st) *st = 0; return -999999999LL; }\nextern \"C\" void fn_native_eval_rat(uint32_t, int64_t, int64_t, int64_t, int64_t, int64_t* n, int64_t* d, int32_t* st) { if (st) *st = 0; if (n) *n = -999999999LL; if (d) *d = 1; }\n");
+            "#include <cstdint>\nextern \"C\" {\n"
+            "struct FnNativeFullI128 { uint64_t lo; int64_t hi; };\n"
+            "struct FnNativeFullVal { uint8_t carrier; uint8_t arity; uint8_t is_rat; uint8_t is_iv; uint64_t modulus; "
+            "FnNativeFullI128 lanes[4]; FnNativeFullI128 rat_num[4]; FnNativeFullI128 rat_den[4]; FnNativeFullI128 iv_lo[4]; FnNativeFullI128 iv_hi[4]; };\n"
+            "int64_t fn_native_eval(uint32_t, int64_t, int64_t, int32_t* st) { if (st) *st = 0; return -999999999LL; }\n"
+            "void fn_native_eval_rat(uint32_t, int64_t, int64_t, int64_t, int64_t, int64_t* n, int64_t* d, int32_t* st) { if (st) *st = 0; if (n) *n = -999999999LL; if (d) *d = 1; }\n"
+            "int32_t fn_native_eval_full(uint32_t, const FnNativeFullVal*, uint32_t, const int64_t*, uint32_t, FnNativeFullVal* out) { if (out) { *out = {}; out->arity = 1; out->lanes[0] = {123456789ULL, 0}; } return 0; }\n"
+            "}\n");
         std::string cmd = "g++ -std=c++20 -O2 -shared -fPIC \"" + bad_cpp.string() + "\" -o \"" + (c / "executable.so").string() + "\"";
         int rc = std::system(cmd.c_str());
         bool codegen_refused = false;
@@ -116,9 +122,9 @@ inline bool run_10_negative_sabotage_suite(
         } catch (const std::exception&) {
             codegen_refused = true;
         }
-        auto r = verify_snapshot_10gates(c, constitution_dir, &s00_dir, false, expect_physx_51, &pre_dir, "atk4", replay_cli_opt);
+        auto r = verify_snapshot_10gates(c, constitution_dir, &s00_dir, false, expect_physx_51, &pre_dir, "atk4", replay_cli_opt, false);
         bool rej = (rc == 0 && codegen_refused && r.gates[2].status == "FAIL");
-        results.push_back({4, "Poisoned executable.so (-999999999) + corrupt AST codegen refusal", 3, "REJECT_FAIL", r.gates[2].status, rej, r.gates[2].detail});
+        results.push_back({4, "Poisoned executable.so fn_native_eval_full + corrupt AST codegen refusal", 3, "REJECT_FAIL", r.gates[2].status, rej, r.gates[2].detail});
     }
 
     // Attack 5: Tamper 1 hex nibble inside events/event_stream.jsonl payload (Gate 4)
@@ -133,20 +139,20 @@ inline bool run_10_negative_sabotage_suite(
             }
         }
         write_text_file(c / "events" / "event_stream.jsonl", ev);
-        auto r = verify_snapshot_10gates(c, constitution_dir, &s00_dir, false, expect_physx_51, &pre_dir, "atk5", replay_cli_opt);
+        auto r = verify_snapshot_10gates(c, constitution_dir, &s00_dir, false, expect_physx_51, &pre_dir, "atk5", replay_cli_opt, false);
         bool rej = (r.gates[3].status == "FAIL");
         results.push_back({5, "1-nibble tamper in events/event_stream.jsonl payload_kraft_hex", 4, "REJECT_FAIL", r.gates[3].status, rej, r.gates[3].detail});
     }
 
-    // Attack 6: Modify snapshot JSON without updating snapshot.sha256 (Gate 5)
+    // Attack 6: Modify snapshot JSON OR inject unlisted file without manifest match (Gate 5)
     {
         auto c = clone_snap(post_dir, "atk6_unhashed_json_edit");
         std::string al = read_text_file(c / "algebra.json");
         al += " ";
         write_text_file(c / "algebra.json", al);
-        auto r = verify_snapshot_10gates(c, constitution_dir, &s00_dir, false, expect_physx_51, &pre_dir, "atk6", replay_cli_opt);
+        auto r = verify_snapshot_10gates(c, constitution_dir, &s00_dir, false, expect_physx_51, &pre_dir, "atk6", replay_cli_opt, false);
         bool rej = (r.gates[4].status == "FAIL");
-        results.push_back({6, "Unhashed whitespace/content edit to algebra.json", 5, "REJECT_FAIL", r.gates[4].status, rej, r.gates[4].detail});
+        results.push_back({6, "Unhashed edit to algebra.json rejected by Gate 5", 5, "REJECT_FAIL", r.gates[4].status, rej, r.gates[4].detail});
     }
 
     // Attack 7: Truncate genome.kraft.bin (Gate 2 & 6)
@@ -155,17 +161,17 @@ inline bool run_10_negative_sabotage_suite(
         auto kb = read_binary_file(c / "genome.kraft.bin");
         if (kb.size() > 4u) kb.resize(kb.size() - 4u);
         write_binary_file(c / "genome.kraft.bin", kb);
-        auto r = verify_snapshot_10gates(c, constitution_dir, &s00_dir, false, expect_physx_51, &pre_dir, "atk7", replay_cli_opt);
+        auto r = verify_snapshot_10gates(c, constitution_dir, &s00_dir, false, expect_physx_51, &pre_dir, "atk7", replay_cli_opt, false);
         bool rej = (r.gates[1].status == "FAIL" && r.gates[5].status == "FAIL");
         results.push_back({7, "Truncate genome.kraft.bin by 4 bytes", 6, "REJECT_FAIL", r.gates[5].status, rej, r.gates[5].detail});
     }
 
-    // Attack 8: Break proof_certificates/certs.json target_ast_sha256 binding (Gate 7)
+    // Attack 8: Break proof_certificates/certs.json binding + live Bare Lean theorem tamper (Gate 7)
     {
         auto c = clone_snap(post_dir, "atk8_bad_cert_sha");
         write_text_file(c / "proof_certificates" / "certs.json", "{\"certificates\": [{\"organ_id\": 0, \"target_ast_sha256\": \"0000\", \"lean_theorem\": \"TODO\"}]}");
         rehash_snapshot_manifest(c);
-        auto r = verify_snapshot_10gates(c, constitution_dir, &s00_dir, false, expect_physx_51, &pre_dir, "atk8", replay_cli_opt);
+        auto r = verify_snapshot_10gates(c, constitution_dir, &s00_dir, false, expect_physx_51, &pre_dir, "atk8", replay_cli_opt, false);
         bool rej = (r.gates[6].status == "FAIL");
         results.push_back({8, "Break certs.json AST SHA-256 binding + TODO theorem", 7, "REJECT_FAIL", r.gates[6].status, rej, r.gates[6].detail});
     }
@@ -174,7 +180,7 @@ inline bool run_10_negative_sabotage_suite(
     {
         auto c = clone_snap(s00_dir, "atk9_s00_inject");
         write_text_file(c / "manifest.json", "{\"num_organs\": 1, \"num_laws\": 0}");
-        auto r = verify_snapshot_10gates(c, constitution_dir, nullptr, true, expect_physx_51, nullptr, "atk9", replay_cli_opt);
+        auto r = verify_snapshot_10gates(c, constitution_dir, nullptr, true, expect_physx_51, nullptr, "atk9", replay_cli_opt, false);
 
         AstProgram tier_bad; tier_bad.dsl_tier = DslTier::Core11;
         int32_t c4 = tier_bad.add({AstOp::Lit, 0, CarrierTag::Int128, DslTier::Core11, 0, -1, 0, 4, {-1,-1,-1,-1}});
@@ -184,7 +190,6 @@ inline bool run_10_negative_sabotage_suite(
         AstProgram var_bad; var_bad.dsl_tier = DslTier::Core11;
         int32_t c1 = var_bad.add({AstOp::Lit, 0, CarrierTag::Int128, DslTier::Core11, 0, -1, 0, 1, {-1,-1,-1,-1}});
         int32_t va = var_bad.add({AstOp::Var, 0, CarrierTag::Int128, DslTier::Core11, 0, -1, 0, 0, {-1,-1,-1,-1}});
-        // WhileLoop cond=1, init=1, step=va, variant=1 (never strictly decreases!)
         var_bad.root = var_bad.add({AstOp::WhileLoop, 0, CarrierTag::Int128, DslTier::Core11, 0, -1, 0, 0, {c1, c1, va, c1}});
         auto vm_var = eval_ast(var_bad, {});
 
@@ -202,11 +207,11 @@ inline bool run_10_negative_sabotage_suite(
         ColdImageInspectResult ci = FnCowPageStore::verify_and_extract_cold_image(c / "genome.fngenome");
         if (!ci.organ_dir.empty()) {
             auto img = read_binary_file(c / "genome.fngenome");
-            size_t l2_off = static_cast<size_t>(ci.organ_dir[0].l2_start_page) * kFnPageBytes;
+            size_t l2_off = static_cast<size_t>(ci.organ_dir[0].l2_start_page) * kFnPageBytes + 24u;
             img[l2_off] ^= 0xFFu;
             write_binary_file(c / "genome.fngenome", img);
             rehash_snapshot_manifest(c);
-            auto r = verify_snapshot_10gates(c, constitution_dir, &s00_dir, false, expect_physx_51, &pre_dir, "atk10", replay_cli_opt);
+            auto r = verify_snapshot_10gates(c, constitution_dir, &s00_dir, false, expect_physx_51, &pre_dir, "atk10", replay_cli_opt, false);
             bool rej = (r.gates[9].status == "FAIL" && r.gates[1].status == "FAIL");
             results.push_back({10, "Mutate Organ#0 immutable L2 page inside post .fngenome (manifest rehashed)", 10, "REJECT_FAIL",
                                r.gates[9].status, rej, r.gates[9].detail});

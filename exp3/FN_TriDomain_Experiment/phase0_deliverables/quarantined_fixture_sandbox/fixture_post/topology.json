@@ -1,5 +1,6 @@
 {
-  "organ_count": 5,
-  "total_ast_nodes": 25,
-  "routing_count": 0
+  "organ_count": 9,
+  "learner_organ_count": 1,
+  "total_ast_nodes": 87,
+  "routing_count": 1
 }

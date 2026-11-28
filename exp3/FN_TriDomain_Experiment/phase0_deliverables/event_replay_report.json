@@ -1,18 +1,28 @@
 {
-  "events_total": 14, "disk_only_replay_ok": true, "steps": [
+  "events_total": 24, "disk_only_replay_ok": true, "steps": [
     {"seq": 0, "id": "ev00_birth_10000", "type": "OrganBirth", "prev_ok": true, "post_ok": true, "kraft_ok": true},
     {"seq": 1, "id": "ev01_cert_10000", "type": "CertAttached", "prev_ok": true, "post_ok": true, "kraft_ok": true},
     {"seq": 2, "id": "ev02_birth_10001", "type": "OrganBirth", "prev_ok": true, "post_ok": true, "kraft_ok": true},
     {"seq": 3, "id": "ev03_cert_10001", "type": "CertAttached", "prev_ok": true, "post_ok": true, "kraft_ok": true},
     {"seq": 4, "id": "ev04_birth_poly_schema", "type": "OrganBirth", "prev_ok": true, "post_ok": true, "kraft_ok": true},
     {"seq": 5, "id": "ev05_cert_poly", "type": "CertAttached", "prev_ok": true, "post_ok": true, "kraft_ok": true},
-    {"seq": 6, "id": "ev06_cross_merge", "type": "CrossDomainMerged", "prev_ok": true, "post_ok": true, "kraft_ok": true},
-    {"seq": 7, "id": "ev07_algebra_r1", "type": "AlgebraRegistered", "prev_ok": true, "post_ok": true, "kraft_ok": true},
-    {"seq": 8, "id": "ev08_birth_instantiated_10003", "type": "OrganBirth", "prev_ok": true, "post_ok": true, "kraft_ok": true},
-    {"seq": 9, "id": "ev09_cert_10003", "type": "CertAttached", "prev_ok": true, "post_ok": true, "kraft_ok": true},
-    {"seq": 10, "id": "ev10_transfer_bind", "type": "TransferBound", "prev_ok": true, "post_ok": true, "kraft_ok": true},
-    {"seq": 11, "id": "ev11_birth_quot_10004", "type": "OrganBirth", "prev_ok": true, "post_ok": true, "kraft_ok": true},
-    {"seq": 12, "id": "ev12_cert_quot", "type": "CertAttached", "prev_ok": true, "post_ok": true, "kraft_ok": true},
-    {"seq": 13, "id": "ev13_reg_quotient", "type": "QuotientRegistered", "prev_ok": true, "post_ok": true, "kraft_ok": true}
+    {"seq": 6, "id": "ev06_birth_compose_10005", "type": "OrganBirth", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 7, "id": "ev07_cert_compose_10005", "type": "CertAttached", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 8, "id": "ev08_cross_merge", "type": "CrossDomainMerged", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 9, "id": "ev09_algebra_r1", "type": "AlgebraRegistered", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 10, "id": "ev10_birth_instantiated_10003", "type": "OrganBirth", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 11, "id": "ev11_cert_10003", "type": "CertAttached", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 12, "id": "ev12_route_10003", "type": "RouteUpdated", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 13, "id": "ev13_transfer_bind", "type": "TransferBound", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 14, "id": "ev14_birth_full", "type": "OrganBirth", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 15, "id": "ev15_cert_full", "type": "CertAttached", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 16, "id": "ev16_birth_pisort", "type": "OrganBirth", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 17, "id": "ev17_cert_pisort", "type": "CertAttached", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 18, "id": "ev18_birth_qstep", "type": "OrganBirth", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 19, "id": "ev19_cert_qstep", "type": "CertAttached", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 20, "id": "ev20_birth_obs", "type": "OrganBirth", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 21, "id": "ev21_cert_obs", "type": "CertAttached", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 22, "id": "ev22_reg_quotient", "type": "QuotientRegistered", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 23, "id": "ev23_learner_evolved", "type": "LearnerEvolved", "prev_ok": true, "post_ok": true, "kraft_ok": true}
   ]
 }

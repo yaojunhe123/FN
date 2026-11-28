@@ -45,10 +45,7 @@ public:
         for (unsigned char c : s) push_uint(c, 8u);
     }
 
-    void push_u64_exact(uint64_t v) {
-        // Store arbitrary u64 in Elias-prefix of top bit length? Or fixed 64 bits: fixed 64 bits is exact and prefix-free
-        push_uint(v, 64u);
-    }
+    void push_u64_exact(uint64_t v) { push_uint(v, 64u); }
 };
 
 class BitReader {
@@ -155,11 +152,17 @@ inline AstProgram decode_ast(BitReader& br) {
     return p;
 }
 
+inline uint64_t ast_bit_length(const AstProgram& p) {
+    BitWriter bw;
+    encode_ast(bw, p);
+    return static_cast<uint64_t>(bw.bits.size());
+}
+
 inline void encode_organ_payload(BitWriter& bw, const OrganPayload& o) {
     bw.push_nat0(o.id);
     bw.push_string(o.name);
     bw.push_uint(static_cast<uint64_t>(o.mut_stage), 2u);
-    bw.push_uint(static_cast<uint64_t>(o.knowledge), 2u);
+    bw.push_uint(static_cast<uint64_t>(o.knowledge), 3u);
     bw.push_uint(static_cast<uint64_t>(o.topo), 4u);
     bw.push_nat0(o.birth_epoch);
     bw.push_nat0(o.parents.size());
@@ -176,7 +179,7 @@ inline OrganPayload decode_organ_payload(BitReader& br) {
     o.id = static_cast<uint32_t>(br.read_nat0());
     o.name = br.read_string();
     o.mut_stage = static_cast<MutStage>(br.read_uint(2u));
-    o.knowledge = static_cast<KnowledgeStatus>(br.read_uint(2u));
+    o.knowledge = static_cast<KnowledgeStatus>(br.read_uint(3u));
     o.topo = static_cast<TopoKind>(br.read_uint(4u));
     o.birth_epoch = static_cast<uint32_t>(br.read_nat0());
     uint64_t np = br.read_nat0();
@@ -216,6 +219,98 @@ inline LearnedLaw decode_law(BitReader& br) {
     return l;
 }
 
+inline void encode_learner_state(BitWriter& bw, const LearnerMechanismState& lr) {
+    bw.push_bool(lr.innate_free_enumerator);
+    bw.push_bool(lr.innate_four_carrier_vm);
+    bw.push_bool(lr.innate_lean_verifier_gate);
+    bw.push_bool(lr.innate_anti_unifier);
+
+    bw.push_nat0(lr.learner_organs.size());
+    for (const auto& lo : lr.learner_organs) {
+        bw.push_nat0(lo.id);
+        bw.push_string(lo.label);
+        bw.push_uint(static_cast<uint64_t>(lo.role), 2u);
+        encode_ast(bw, lo.ast);
+        bw.push_uint(static_cast<uint64_t>(lo.knowledge), 3u);
+        bw.push_nat0(lo.birth_epoch);
+        bw.push_string(lo.birth_event_id);
+        bw.push_string(lo.ast_sha256);
+    }
+
+    bw.push_nat0(lr.topology_edges.size());
+    for (const auto& te : lr.topology_edges) {
+        bw.push_nat0(te.from_organ_id);
+        bw.push_nat0(te.to_organ_id);
+        bw.push_string(te.channel);
+    }
+
+    bw.push_u64_exact(lr.splitmix64_seed);
+    bw.push_u64_exact(lr.splitmix64_state);
+    bw.push_nat0(lr.enumerator_cursor);
+    bw.push_nat0(lr.evaluated_candidates);
+    bw.push_nat0(lr.explored_hashes.size());
+    for (const auto& eh : lr.explored_hashes) bw.push_string(eh);
+    bw.push_nat0(lr.pending_hashes.size());
+    for (const auto& ph : lr.pending_hashes) bw.push_string(ph);
+
+    bw.push_uint(lr.stage_id, 6u);
+    bw.push_bool(lr.bottleneck_guidance_enabled);
+    for (uint16_t wt : lr.op_prior_weights) bw.push_uint(wt & 0x3FFu, 10u);
+    bw.push_nat0(lr.mdl_bits_budget);
+    bw.push_string(lr.active_policy);
+}
+
+inline LearnerMechanismState decode_learner_state(BitReader& br) {
+    LearnerMechanismState lr;
+    lr.innate_free_enumerator = br.read_bool();
+    lr.innate_four_carrier_vm = br.read_bool();
+    lr.innate_lean_verifier_gate = br.read_bool();
+    lr.innate_anti_unifier = br.read_bool();
+
+    uint64_t nlo = br.read_nat0();
+    lr.learner_organs.resize(static_cast<size_t>(nlo));
+    for (uint64_t i = 0u; i < nlo; ++i) {
+        LearnerOrgan lo;
+        lo.id = static_cast<uint32_t>(br.read_nat0());
+        lo.label = br.read_string();
+        lo.role = static_cast<LearnerOrganRole>(br.read_uint(2u));
+        lo.ast = decode_ast(br);
+        lo.knowledge = static_cast<KnowledgeStatus>(br.read_uint(3u));
+        lo.birth_epoch = static_cast<uint32_t>(br.read_nat0());
+        lo.birth_event_id = br.read_string();
+        lo.ast_sha256 = br.read_string();
+        lr.learner_organs[static_cast<size_t>(i)] = std::move(lo);
+    }
+
+    uint64_t nte = br.read_nat0();
+    lr.topology_edges.resize(static_cast<size_t>(nte));
+    for (uint64_t i = 0u; i < nte; ++i) {
+        LearnerTopologyEdge te;
+        te.from_organ_id = static_cast<uint32_t>(br.read_nat0());
+        te.to_organ_id = static_cast<uint32_t>(br.read_nat0());
+        te.channel = br.read_string();
+        lr.topology_edges[static_cast<size_t>(i)] = std::move(te);
+    }
+
+    lr.splitmix64_seed = br.read_u64_exact();
+    lr.splitmix64_state = br.read_u64_exact();
+    lr.enumerator_cursor = static_cast<uint32_t>(br.read_nat0());
+    lr.evaluated_candidates = br.read_nat0();
+    uint64_t neh = br.read_nat0();
+    lr.explored_hashes.resize(static_cast<size_t>(neh));
+    for (uint64_t i = 0u; i < neh; ++i) lr.explored_hashes[static_cast<size_t>(i)] = br.read_string();
+    uint64_t nph = br.read_nat0();
+    lr.pending_hashes.resize(static_cast<size_t>(nph));
+    for (uint64_t i = 0u; i < nph; ++i) lr.pending_hashes[static_cast<size_t>(i)] = br.read_string();
+
+    lr.stage_id = static_cast<uint8_t>(br.read_uint(6u));
+    lr.bottleneck_guidance_enabled = br.read_bool();
+    for (uint16_t& wt : lr.op_prior_weights) wt = static_cast<uint16_t>(br.read_uint(10u));
+    lr.mdl_bits_budget = br.read_nat0();
+    lr.active_policy = br.read_string();
+    return lr;
+}
+
 inline void encode_system_state(BitWriter& bw, const SystemState& s) {
     bw.push_nat0(s.schema_version);
     bw.push_uint(static_cast<uint64_t>(s.dsl_tier), 2u);
@@ -230,7 +325,7 @@ inline void encode_system_state(BitWriter& bw, const SystemState& s) {
     for (const auto& se : s.status_index) {
         bw.push_nat0(se.organ_id);
         bw.push_uint(static_cast<uint64_t>(se.mut_stage), 2u);
-        bw.push_uint(static_cast<uint64_t>(se.knowledge), 2u);
+        bw.push_uint(static_cast<uint64_t>(se.knowledge), 3u);
         bw.push_uint(se.active_flag, 2u);
         bw.push_nat0(se.updated_epoch);
     }
@@ -240,6 +335,16 @@ inline void encode_system_state(BitWriter& bw, const SystemState& s) {
         bw.push_nat0(re.task_id);
         bw.push_int64(re.organ_id);
         bw.push_nat0(re.updated_epoch);
+    }
+
+    bw.push_nat0(s.lineage.size());
+    for (const auto& le : s.lineage) {
+        bw.push_nat0(le.seq_no);
+        bw.push_string(le.event_id);
+        bw.push_int64(le.parent_organ_id);
+        bw.push_int64(le.child_organ_id);
+        bw.push_string(le.relation);
+        bw.push_nat0(le.epoch);
     }
 
     bw.push_nat0(s.laws.size());
@@ -271,6 +376,9 @@ inline void encode_system_state(BitWriter& bw, const SystemState& s) {
         bw.push_nat0(q.cert_labels.size());
         for (const auto& lbl : q.cert_labels) bw.push_string(lbl);
         bw.push_nat0(q.bound_organ_id);
+        bw.push_nat0(q.full_dynamics_organ_id);
+        bw.push_nat0(q.projection_organ_id);
+        bw.push_nat0(q.quotient_dynamics_organ_id);
         bw.push_string(q.lean_theorem);
     }
 
@@ -287,6 +395,9 @@ inline void encode_system_state(BitWriter& bw, const SystemState& s) {
         bw.push_nat0(c.max_ticks_bound);
         bw.push_nat0(c.multiset_tags.size());
         for (const auto& t : c.multiset_tags) bw.push_string(t);
+        bw.push_uint(static_cast<uint64_t>(c.spec_kind), 5u);
+        bw.push_string(c.domain_guard);
+        bw.push_string(c.referee_receipt_sha256);
     }
 
     bw.push_nat0(s.counterexamples.size());
@@ -308,6 +419,9 @@ inline void encode_system_state(BitWriter& bw, const SystemState& s) {
         bw.push_nat0(pr.artifact_id);
         bw.push_string(pr.origin);
         bw.push_string(pr.evidence_sha256);
+        bw.push_string(pr.source_event_id);
+        bw.push_nat0(pr.parent_artifact_ids.size());
+        for (uint32_t pa : pr.parent_artifact_ids) bw.push_nat0(pa);
     }
 
     bw.push_u64_exact(s.rng_state.seed);
@@ -322,11 +436,33 @@ inline void encode_system_state(BitWriter& bw, const SystemState& s) {
     bw.push_nat0(s.search_state.frontier_items.size());
     for (const auto& fi : s.search_state.frontier_items) bw.push_string(fi);
 
-    bw.push_uint(s.learner_state.learner_stage, 6u);
-    bw.push_u64_exact(s.learner_state.probe_mask);
-    bw.push_nat0(s.learner_state.total_steps);
-    bw.push_nat0(s.learner_state.mdl_bits_budget);
-    bw.push_string(s.learner_state.active_policy);
+    encode_learner_state(bw, s.learner_state);
+
+    bw.push_nat0(s.budget_ledger.size());
+    for (const auto& bl : s.budget_ledger) {
+        bw.push_nat0(bl.seq_no);
+        bw.push_string(bl.event_id);
+        bw.push_nat0(bl.epoch);
+        bw.push_string(bl.stage_name);
+        bw.push_nat0(bl.candidates_evaluated);
+        bw.push_nat0(bl.vm_ticks_spent);
+        bw.push_nat0(bl.lean_checks_run);
+        bw.push_nat0(bl.mdl_active_before);
+        bw.push_nat0(bl.mdl_active_after);
+    }
+
+    bw.push_nat0(s.negative_transfers.size());
+    for (const auto& nt : s.negative_transfers) {
+        bw.push_string(nt.event_id);
+        bw.push_nat0(nt.epoch);
+        bw.push_string(nt.candidate_id);
+        bw.push_string(nt.probe_id);
+        bw.push_int64(nt.expected_value);
+        bw.push_int64(nt.observed_value);
+        bw.push_nat0(nt.ticks_before);
+        bw.push_nat0(nt.ticks_after);
+        bw.push_string(nt.action_taken);
+    }
 
     bw.push_nat0(s.cross_domain_merges.size());
     for (const auto& m : s.cross_domain_merges) {
@@ -370,7 +506,7 @@ inline SystemState decode_system_state(BitReader& br) {
         StatusEntry se;
         se.organ_id = static_cast<uint32_t>(br.read_nat0());
         se.mut_stage = static_cast<MutStage>(br.read_uint(2u));
-        se.knowledge = static_cast<KnowledgeStatus>(br.read_uint(2u));
+        se.knowledge = static_cast<KnowledgeStatus>(br.read_uint(3u));
         se.active_flag = static_cast<uint8_t>(br.read_uint(2u));
         se.updated_epoch = static_cast<uint32_t>(br.read_nat0());
         s.status_index[static_cast<size_t>(i)] = se;
@@ -384,6 +520,19 @@ inline SystemState decode_system_state(BitReader& br) {
         re.organ_id = static_cast<int32_t>(br.read_int64());
         re.updated_epoch = static_cast<uint32_t>(br.read_nat0());
         s.routing_table[static_cast<size_t>(i)] = re;
+    }
+
+    uint64_t nle = br.read_nat0();
+    s.lineage.resize(static_cast<size_t>(nle));
+    for (uint64_t i = 0u; i < nle; ++i) {
+        LineageEdge le;
+        le.seq_no = static_cast<uint32_t>(br.read_nat0());
+        le.event_id = br.read_string();
+        le.parent_organ_id = static_cast<int32_t>(br.read_int64());
+        le.child_organ_id = static_cast<int32_t>(br.read_int64());
+        le.relation = br.read_string();
+        le.epoch = static_cast<uint32_t>(br.read_nat0());
+        s.lineage[static_cast<size_t>(i)] = le;
     }
 
     uint64_t nl = br.read_nat0();
@@ -424,6 +573,9 @@ inline SystemState decode_system_state(BitReader& br) {
         q.cert_labels.resize(static_cast<size_t>(ncl));
         for (uint64_t j = 0u; j < ncl; ++j) q.cert_labels[static_cast<size_t>(j)] = br.read_string();
         q.bound_organ_id = static_cast<uint32_t>(br.read_nat0());
+        q.full_dynamics_organ_id = static_cast<uint32_t>(br.read_nat0());
+        q.projection_organ_id = static_cast<uint32_t>(br.read_nat0());
+        q.quotient_dynamics_organ_id = static_cast<uint32_t>(br.read_nat0());
         q.lean_theorem = br.read_string();
         s.quotients[static_cast<size_t>(i)] = q;
     }
@@ -444,6 +596,9 @@ inline SystemState decode_system_state(BitReader& br) {
         uint64_t nmt = br.read_nat0();
         c.multiset_tags.resize(static_cast<size_t>(nmt));
         for (uint64_t j = 0u; j < nmt; ++j) c.multiset_tags[static_cast<size_t>(j)] = br.read_string();
+        c.spec_kind = static_cast<CertSpecKind>(br.read_uint(5u));
+        c.domain_guard = br.read_string();
+        c.referee_receipt_sha256 = br.read_string();
         s.certs[static_cast<size_t>(i)] = c;
     }
 
@@ -472,6 +627,10 @@ inline SystemState decode_system_state(BitReader& br) {
         pr.artifact_id = static_cast<uint32_t>(br.read_nat0());
         pr.origin = br.read_string();
         pr.evidence_sha256 = br.read_string();
+        pr.source_event_id = br.read_string();
+        uint64_t npa = br.read_nat0();
+        pr.parent_artifact_ids.resize(static_cast<size_t>(npa));
+        for (uint64_t j = 0u; j < npa; ++j) pr.parent_artifact_ids[static_cast<size_t>(j)] = static_cast<uint32_t>(br.read_nat0());
         s.provenance[static_cast<size_t>(i)] = pr;
     }
 
@@ -488,11 +647,39 @@ inline SystemState decode_system_state(BitReader& br) {
     s.search_state.frontier_items.resize(static_cast<size_t>(nfi));
     for (uint64_t i = 0u; i < nfi; ++i) s.search_state.frontier_items[static_cast<size_t>(i)] = br.read_string();
 
-    s.learner_state.learner_stage = static_cast<uint8_t>(br.read_uint(6u));
-    s.learner_state.probe_mask = static_cast<uint32_t>(br.read_u64_exact());
-    s.learner_state.total_steps = br.read_nat0();
-    s.learner_state.mdl_bits_budget = br.read_nat0();
-    s.learner_state.active_policy = br.read_string();
+    s.learner_state = decode_learner_state(br);
+
+    uint64_t nbl = br.read_nat0();
+    s.budget_ledger.resize(static_cast<size_t>(nbl));
+    for (uint64_t i = 0u; i < nbl; ++i) {
+        BudgetLedgerEntry bl;
+        bl.seq_no = static_cast<uint32_t>(br.read_nat0());
+        bl.event_id = br.read_string();
+        bl.epoch = static_cast<uint32_t>(br.read_nat0());
+        bl.stage_name = br.read_string();
+        bl.candidates_evaluated = br.read_nat0();
+        bl.vm_ticks_spent = br.read_nat0();
+        bl.lean_checks_run = static_cast<uint32_t>(br.read_nat0());
+        bl.mdl_active_before = br.read_nat0();
+        bl.mdl_active_after = br.read_nat0();
+        s.budget_ledger[static_cast<size_t>(i)] = bl;
+    }
+
+    uint64_t nnt = br.read_nat0();
+    s.negative_transfers.resize(static_cast<size_t>(nnt));
+    for (uint64_t i = 0u; i < nnt; ++i) {
+        NegativeTransferEntry nt;
+        nt.event_id = br.read_string();
+        nt.epoch = static_cast<uint32_t>(br.read_nat0());
+        nt.candidate_id = br.read_string();
+        nt.probe_id = br.read_string();
+        nt.expected_value = br.read_int64();
+        nt.observed_value = br.read_int64();
+        nt.ticks_before = br.read_nat0();
+        nt.ticks_after = br.read_nat0();
+        nt.action_taken = br.read_string();
+        s.negative_transfers[static_cast<size_t>(i)] = nt;
+    }
 
     uint64_t ncm = br.read_nat0();
     s.cross_domain_merges.resize(static_cast<size_t>(ncm));
@@ -556,6 +743,7 @@ struct MdlBreakdown {
     uint64_t l_active_bits{0};
     uint64_t l_archive_bits{0};
     uint64_t l_total_bits{0};
+    uint64_t l_learner_bits{0};
     bool kraft_roundtrip_ok{false};
     bool prefix_free_canary_ok{false};
 };
@@ -578,10 +766,12 @@ inline MdlBreakdown compute_mdl_and_verify_kraft(const SystemState& s, uint64_t 
     MdlBreakdown res;
     res.l_constitution_bits = constitution_bits;
 
-    BitWriter bw;
+    BitWriter bw, lrbw;
     encode_system_state(bw, s);
+    encode_learner_state(lrbw, s.learner_state);
     uint64_t state_bits = bw.bits.size();
     res.l_total_bits = state_bits;
+    res.l_learner_bits = lrbw.bits.size();
 
     uint64_t archive_bits = 0u;
     for (const auto& o : s.organs) {
@@ -596,13 +786,11 @@ inline MdlBreakdown compute_mdl_and_verify_kraft(const SystemState& s, uint64_t 
     res.l_archive_bits = archive_bits;
     res.l_active_bits = (state_bits >= archive_bits) ? (state_bits - archive_bits) : state_bits;
 
-    // 1. Exact state roundtrip check
     try {
         BitReader br1(bw.bits);
         SystemState dec = decode_system_state(br1);
         res.kraft_roundtrip_ok = (dec == s && br1.pos == bw.bits.size());
 
-        // 2. Prefix-free 37-bit canary tail check
         BitWriter bw_can = bw;
         constexpr uint64_t kCanary = 0x1A5A5A5A5ULL;
         bw_can.push_uint(kCanary, 37u);

@@ -1,5 +1,5 @@
 {
-  "mdl_bits_budget": 0,
-  "active_bits": 23704,
+  "mdl_bits_budget": 8192,
+  "active_bits": 57224,
   "archive_bits": 0
 }

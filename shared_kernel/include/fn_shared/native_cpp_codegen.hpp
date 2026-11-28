@@ -10,6 +10,35 @@
 
 namespace fn_shared {
 
+struct FnNativeFullI128 {
+    uint64_t lo{0u};
+    int64_t  hi{0};
+};
+
+struct FnNativeFullVal {
+    uint8_t carrier{0u};
+    uint8_t arity{1u};
+    uint8_t is_rat{0u};
+    uint8_t is_iv{0u};
+    uint64_t modulus{0u};
+    FnNativeFullI128 lanes[4]{};
+    FnNativeFullI128 rat_num[4]{};
+    FnNativeFullI128 rat_den[4]{};
+    FnNativeFullI128 iv_lo[4]{};
+    FnNativeFullI128 iv_hi[4]{};
+};
+
+inline FnNativeFullI128 pack_i128_abi(__int128 x) noexcept {
+    unsigned __int128 u = static_cast<unsigned __int128>(x);
+    return {static_cast<uint64_t>(u), static_cast<int64_t>(u >> 64)};
+}
+
+inline __int128 unpack_i128_abi(FnNativeFullI128 p) noexcept {
+    unsigned __int128 u = (static_cast<unsigned __int128>(static_cast<uint64_t>(p.hi)) << 64) |
+                          static_cast<unsigned __int128>(p.lo);
+    return static_cast<__int128>(u);
+}
+
 inline void validate_ast_for_codegen(
     const AstProgram& prog, int32_t nid,
     const std::vector<OrganPayload>* organs_opt = nullptr, int depth = 0) {
@@ -98,49 +127,64 @@ inline std::string fmt_i64_literal(int64_t v) {
 }
 
 inline std::string emit_native_cpp_module(const SystemState& state) {
-    std::vector<const OrganPayload*> active_organs;
+    struct EmitTarget {
+        uint32_t dispatch_id{0u};
+        const AstProgram* ast{nullptr};
+    };
+    std::vector<EmitTarget> targets;
     for (const auto& o : state.organs) {
-        if (o.topo == TopoKind::PolySchema) continue; // Abstract TypeVar schema; instantiated children emit C++
-        if (o.ast.root >= 0 && !o.ast.nodes.empty()) {
-            validate_ast_for_codegen(o.ast, o.ast.root, &state.organs);
-            active_organs.push_back(&o);
-        }
+        if (o.topo == TopoKind::PolySchema) continue;
+        bool has_tv = (o.ast.default_carrier == CarrierTag::TypeVar);
+        for (const auto& nd : o.ast.nodes) if (nd.carrier == CarrierTag::TypeVar) has_tv = true;
+        if (has_tv) continue;
+        validate_ast_for_codegen(o.ast, o.ast.root, &state.organs);
+        targets.push_back({o.id, &o.ast});
+    }
+    for (const auto& lo : state.learner_state.learner_organs) {
+        validate_ast_for_codegen(lo.ast, lo.ast.root, &state.organs);
+        targets.push_back({100000u + lo.id, &lo.ast});
     }
 
     std::ostringstream os;
-    os << "// Auto-generated FN Unified Shared-Kernel Native C++20 Module\n"
-       << "// Supports Int128, ModM, ExactRat, IntervalQ64_64, & DSL-Memory with exact trap parity.\n"
-       << "#include <array>\n"
-       << "#include <cstdint>\n"
-       << "#include <vector>\n\n"
-       << "extern \"C\" {\n\n"
-       << "namespace {\n\n"
-       << "static constexpr __int128 kI128Min = static_cast<__int128>(static_cast<unsigned __int128>(1) << 127);\n"
-       << "static constexpr __int128 kI128Max = static_cast<__int128>((static_cast<unsigned __int128>(1) << 127) - 1u);\n\n"
+    os << "#include <algorithm>\n#include <array>\n#include <cstdint>\n#include <vector>\n\n"
+       << "extern \"C\" {\n"
+       << "struct FnNativeFullI128 { uint64_t lo; int64_t hi; };\n"
+       << "struct FnNativeFullVal {\n"
+       << "    uint8_t carrier; uint8_t arity; uint8_t is_rat; uint8_t is_iv; uint64_t modulus;\n"
+       << "    FnNativeFullI128 lanes[4]; FnNativeFullI128 rat_num[4]; FnNativeFullI128 rat_den[4];\n"
+       << "    FnNativeFullI128 iv_lo[4]; FnNativeFullI128 iv_hi[4];\n"
+       << "};\n"
+       << "int64_t fn_native_eval(uint32_t organ_id, int64_t x0, int64_t x1, int32_t* st_out);\n"
+       << "void fn_native_eval_rat(uint32_t organ_id, int64_t n0, int64_t d0, int64_t n1, int64_t d1,\n"
+       << "                        int64_t* num_out, int64_t* den_out, int32_t* st_out);\n"
+       << "int32_t fn_native_eval_full(uint32_t organ_id, const FnNativeFullVal* args, uint32_t argc,\n"
+       << "                            const int64_t* arr, uint32_t arr_len, FnNativeFullVal* out);\n"
+       << "}\n\nnamespace {\n\n"
+       << "constexpr __int128 kI128Min = static_cast<__int128>(static_cast<unsigned __int128>(1) << 127);\n"
+       << "constexpr __int128 kI128Max = static_cast<__int128>((static_cast<unsigned __int128>(1) << 127) - 1u);\n\n"
+       << "inline FnNativeFullI128 pack_i128(__int128 x) noexcept {\n"
+       << "    unsigned __int128 u = static_cast<unsigned __int128>(x);\n"
+       << "    return {static_cast<uint64_t>(u), static_cast<int64_t>(u >> 64)};\n"
+       << "}\n"
+       << "inline __int128 unpack_i128(FnNativeFullI128 p) noexcept {\n"
+       << "    unsigned __int128 u = (static_cast<unsigned __int128>(static_cast<uint64_t>(p.hi)) << 64) | static_cast<unsigned __int128>(p.lo);\n"
+       << "    return static_cast<__int128>(u);\n"
+       << "}\n\n"
        << "struct NativeVal {\n"
-       << "    uint8_t arity{1};\n"
-       << "    std::array<__int128, 4> lanes{};\n"
-       << "    __int128 iv_lo{0}, iv_hi{0};\n"
-       << "    bool is_iv{false};\n"
-       << "    __int128 rat_num{0}, rat_den{1};\n"
-       << "    bool is_rat{false};\n"
+       << "    uint8_t carrier{0u}; uint8_t arity{1u}; bool is_rat{false}; bool is_iv{false}; uint64_t modulus{0u};\n"
+       << "    __int128 lanes[4]{}; __int128 rat_num[4]{}; __int128 rat_den[4]{1,1,1,1};\n"
+       << "    __int128 iv_lo[4]{}; __int128 iv_hi[4]{};\n"
        << "};\n\n"
        << "struct NativeCtx {\n"
-       << "    uint64_t ticks{0};\n"
-       << "    uint64_t fuel{50000000ULL};\n"
-       << "    uint32_t depth{0};\n"
+       << "    int32_t status{0}; uint64_t ticks{0}; uint64_t fuel{50000000ULL}; uint32_t depth{0};\n"
        << "    std::array<NativeVal, 16> slots{};\n"
        << "    std::vector<std::vector<__int128>> bufs{};\n"
-       << "    int status{0};\n"
        << "};\n\n"
-       << "inline bool tick_ok(NativeCtx& c) noexcept {\n"
-       << "    if (++c.ticks > c.fuel) { c.status = 2; return false; }\n"
-       << "    return true;\n"
-       << "}\n\n"
+       << "inline bool tick_ok(NativeCtx& c) noexcept { if (++c.ticks > c.fuel) { c.status = 2; return false; } return true; }\n\n"
        << "inline __int128 ediv_i128(__int128 a, __int128 b, NativeCtx& c) noexcept {\n"
        << "    if (b == 0) return 0;\n"
        << "    if (a == kI128Min && b == -1) { c.status = 1; return 0; }\n"
-       << "    __int128 q = a / b, r = a % b;\n"
+       << "    __int128 q = a / b; __int128 r = a % b;\n"
        << "    if (r < 0) q += (b > 0) ? -1 : 1;\n"
        << "    return q;\n"
        << "}\n\n"
@@ -185,7 +229,7 @@ inline std::string emit_native_cpp_module(const SystemState& state) {
        << "}\n\n"
        << "inline NativeVal make_rat_norm(__int128 num, __int128 den, NativeCtx& c) noexcept {\n"
        << "    if (den == 0) { c.status = 7; return {}; }\n"
-       << "    if (num == 0) { NativeVal v{}; v.is_rat = true; v.rat_num = 0; v.rat_den = 1; return v; }\n"
+       << "    if (num == 0) { NativeVal v{}; v.carrier = 2u; v.is_rat = true; v.rat_num[0] = 0; v.rat_den[0] = 1; return v; }\n"
        << "    if (den < 0) {\n"
        << "        if (num == kI128Min || den == kI128Min) { c.status = 1; return {}; }\n"
        << "        num = -num; den = -den;\n"
@@ -194,12 +238,12 @@ inline std::string emit_native_cpp_module(const SystemState& state) {
        << "    unsigned __int128 ud = static_cast<unsigned __int128>(den);\n"
        << "    unsigned __int128 g = gcd_u128(un, ud);\n"
        << "    if (g > 1u) { num /= static_cast<__int128>(g); den /= static_cast<__int128>(g); }\n"
-       << "    NativeVal v{}; v.is_rat = true; v.rat_num = num; v.rat_den = den; v.lanes[0] = (num / den);\n"
+       << "    NativeVal v{}; v.carrier = 2u; v.is_rat = true; v.rat_num[0] = num; v.rat_den[0] = den; v.lanes[0] = (num / den);\n"
        << "    return v;\n"
        << "}\n\n"
        << "inline NativeVal rat_alu(int subop, const NativeVal& a, const NativeVal& b, NativeCtx& c) noexcept {\n"
-       << "    __int128 an = a.is_rat ? a.rat_num : a.lanes[0], ad = a.is_rat ? a.rat_den : 1;\n"
-       << "    __int128 bn = b.is_rat ? b.rat_num : b.lanes[0], bd = b.is_rat ? b.rat_den : 1;\n"
+       << "    __int128 an = a.is_rat ? a.rat_num[0] : a.lanes[0], ad = a.is_rat ? a.rat_den[0] : 1;\n"
+       << "    __int128 bn = b.is_rat ? b.rat_num[0] : b.lanes[0], bd = b.is_rat ? b.rat_den[0] : 1;\n"
        << "    if (ad == 0 || bd == 0) { c.status = 7; return {}; }\n"
        << "    if (subop == 0 || subop == 1) {\n"
        << "        __int128 p1 = 0, p2 = 0, den = 0, num = 0;\n"
@@ -270,14 +314,14 @@ inline std::string emit_native_cpp_module(const SystemState& state) {
        << "        if (fl < olo) olo = fl;\n"
        << "        if (cl > ohi) ohi = cl;\n"
        << "    }\n"
-       << "    NativeVal out{}; out.is_iv = true; out.iv_lo = olo; out.iv_hi = ohi;\n"
+       << "    NativeVal out{}; out.carrier = 3u; out.is_iv = true; out.iv_lo[0] = olo; out.iv_hi[0] = ohi;\n"
        << "    return out;\n"
        << "}\n\n"
        << "static NativeVal eval_organ_dispatch(NativeCtx& ctx, uint32_t oid, const NativeVal* args, size_t argc, const __int128* arr, size_t arr_len);\n\n";
 
-    for (const OrganPayload* op : active_organs) {
-        const auto& p = op->ast;
-        os << "static NativeVal eval_organ_" << op->id
+    for (const auto& tgt : targets) {
+        const auto& p = *tgt.ast;
+        os << "static NativeVal eval_organ_" << tgt.dispatch_id
            << "(NativeCtx& ctx, const NativeVal* args, size_t argc, const __int128* arr, size_t arr_len) {\n"
            << "    (void)args; (void)argc; (void)arr; (void)arr_len;\n"
            << "    auto fn = [&](auto& self, int32_t nid) -> NativeVal {\n"
@@ -292,11 +336,11 @@ inline std::string emit_native_cpp_module(const SystemState& state) {
             switch (n.op) {
                 case AstOp::Lit:
                     if (n.carrier == CarrierTag::ModM) {
-                        os << "            NativeVal v{}; v.lanes[0] = norm_mod(static_cast<__int128>(" << imm_s << "), " << eff_m << "ULL); return v;\n";
+                        os << "            NativeVal v{}; v.carrier = 1u; v.modulus = " << eff_m << "ULL; v.lanes[0] = norm_mod(static_cast<__int128>(" << imm_s << "), " << eff_m << "ULL); return v;\n";
                     } else if (n.carrier == CarrierTag::IntervalQ64_64) {
-                        os << "            NativeVal v{}; v.is_iv = true; v.iv_lo = static_cast<__int128>(" << imm_s << ") << 64; v.iv_hi = v.iv_lo; return v;\n";
+                        os << "            NativeVal v{}; v.carrier = 3u; v.is_iv = true; v.iv_lo[0] = static_cast<__int128>(" << imm_s << ") << 64; v.iv_hi[0] = v.iv_lo[0]; return v;\n";
                     } else if (n.carrier == CarrierTag::ExactRat) {
-                        os << "            NativeVal v{}; v.is_rat = true; v.rat_num = static_cast<__int128>(" << imm_s << "); v.rat_den = 1; v.lanes[0] = v.rat_num; return v;\n";
+                        os << "            NativeVal v{}; v.carrier = 2u; v.is_rat = true; v.rat_num[0] = static_cast<__int128>(" << imm_s << "); v.rat_den[0] = 1; v.lanes[0] = v.rat_num[0]; return v;\n";
                     } else {
                         os << "            NativeVal v{}; v.lanes[0] = static_cast<__int128>(" << imm_s << "); return v;\n";
                     }
@@ -319,10 +363,10 @@ inline std::string emit_native_cpp_module(const SystemState& state) {
                         os << "            NativeVal r{};\n"
                            << "            __int128 na = norm_mod(a.lanes[0], " << eff_m << "ULL);\n"
                            << "            __int128 nb = norm_mod(b.lanes[0], " << eff_m << "ULL);\n";
-                        if (aop == AluOp::Add) os << "            r.lanes[0] = (na + nb) % " << eff_m << "ULL;\n";
-                        else if (aop == AluOp::Sub) os << "            r.lanes[0] = (na >= nb) ? (na - nb) : (" << eff_m << "ULL - (nb - na));\n";
-                        else if (aop == AluOp::Mul) os << "            r.lanes[0] = static_cast<__int128>((static_cast<unsigned __int128>(na) * static_cast<unsigned __int128>(nb)) % " << eff_m << "ULL);\n";
-                        else if (aop == AluOp::Div) os << "            { uint64_t inv = 0; if (!mod_inv(nb, " << eff_m << "ULL, inv)) { ctx.status = 7; return {}; } r.lanes[0] = static_cast<__int128>((static_cast<unsigned __int128>(na) * inv) % " << eff_m << "ULL); }\n";
+                        if (aop == AluOp::Add) os << "            r.carrier = 1u; r.modulus = " << eff_m << "ULL; r.lanes[0] = (na + nb) % " << eff_m << "ULL;\n";
+                        else if (aop == AluOp::Sub) os << "            r.carrier = 1u; r.modulus = " << eff_m << "ULL; r.lanes[0] = (na >= nb) ? (na - nb) : (" << eff_m << "ULL - (nb - na));\n";
+                        else if (aop == AluOp::Mul) os << "            r.carrier = 1u; r.modulus = " << eff_m << "ULL; r.lanes[0] = static_cast<__int128>((static_cast<unsigned __int128>(na) * static_cast<unsigned __int128>(nb)) % " << eff_m << "ULL);\n";
+                        else if (aop == AluOp::Div) os << "            { uint64_t inv = 0; if (!mod_inv(nb, " << eff_m << "ULL, inv)) { ctx.status = 7; return {}; } r.carrier = 1u; r.modulus = " << eff_m << "ULL; r.lanes[0] = static_cast<__int128>((static_cast<unsigned __int128>(na) * inv) % " << eff_m << "ULL); }\n";
                         else if (aop == AluOp::Lt) os << "            r.lanes[0] = (na < nb) ? 1 : 0;\n";
                         else if (aop == AluOp::Le) os << "            r.lanes[0] = (na <= nb) ? 1 : 0;\n";
                         else if (aop == AluOp::Eq) os << "            r.lanes[0] = (na == nb) ? 1 : 0;\n";
@@ -332,12 +376,12 @@ inline std::string emit_native_cpp_module(const SystemState& state) {
                         os << "            return rat_alu(" << static_cast<int>(n.subop) << ", a, b, ctx);\n";
                     } else if (n.carrier == CarrierTag::IntervalQ64_64) {
                         if (aop != AluOp::Mul) os << "            NativeVal r{};\n";
-                        os << "            __int128 al = a.is_iv ? a.iv_lo : (a.lanes[0] << 64);\n"
-                           << "            __int128 ah = a.is_iv ? a.iv_hi : (a.lanes[0] << 64);\n"
-                           << "            __int128 bl = b.is_iv ? b.iv_lo : (b.lanes[0] << 64);\n"
-                           << "            __int128 bh = b.is_iv ? b.iv_hi : (b.lanes[0] << 64);\n";
-                        if (aop == AluOp::Add) os << "            r.is_iv = true; if (__builtin_add_overflow(al, bl, &r.iv_lo) || __builtin_add_overflow(ah, bh, &r.iv_hi)) { ctx.status = 9; return {}; }\n";
-                        else if (aop == AluOp::Sub) os << "            r.is_iv = true; if (__builtin_sub_overflow(al, bh, &r.iv_lo) || __builtin_sub_overflow(ah, bl, &r.iv_hi)) { ctx.status = 9; return {}; }\n";
+                        os << "            __int128 al = a.is_iv ? a.iv_lo[0] : (a.lanes[0] << 64);\n"
+                           << "            __int128 ah = a.is_iv ? a.iv_hi[0] : (a.lanes[0] << 64);\n"
+                           << "            __int128 bl = b.is_iv ? b.iv_lo[0] : (b.lanes[0] << 64);\n"
+                           << "            __int128 bh = b.is_iv ? b.iv_hi[0] : (b.lanes[0] << 64);\n";
+                        if (aop == AluOp::Add) os << "            r.carrier = 3u; r.is_iv = true; if (__builtin_add_overflow(al, bl, &r.iv_lo[0]) || __builtin_add_overflow(ah, bh, &r.iv_hi[0])) { ctx.status = 9; return {}; }\n";
+                        else if (aop == AluOp::Sub) os << "            r.carrier = 3u; r.is_iv = true; if (__builtin_sub_overflow(al, bh, &r.iv_lo[0]) || __builtin_sub_overflow(ah, bl, &r.iv_hi[0])) { ctx.status = 9; return {}; }\n";
                         else if (aop == AluOp::Mul) os << "            return iv_mul(al, ah, bl, bh, ctx);\n";
                         else if (aop == AluOp::Lt) os << "            r.lanes[0] = (ah < bl) ? 1 : ((al >= bh) ? 0 : 2);\n";
                         else if (aop == AluOp::Le) os << "            r.lanes[0] = (ah <= bl) ? 1 : ((al > bh) ? 0 : 2);\n";
@@ -351,8 +395,8 @@ inline std::string emit_native_cpp_module(const SystemState& state) {
                         else if (aop == AluOp::Mul) os << "            if (__builtin_mul_overflow(a.lanes[0], b.lanes[0], &r.lanes[0])) { ctx.status = 1; return {}; } return r;\n";
                         else if (aop == AluOp::Div) os << "            r.lanes[0] = ediv_i128(a.lanes[0], b.lanes[0], ctx); return r;\n";
                         else if (aop == AluOp::Mod) os << "            r.lanes[0] = emod_i128(a.lanes[0], b.lanes[0], ctx); return r;\n";
-                        else if (aop == AluOp::BitAnd) os << "            r.lanes[0] = static_cast<int64_t>(a.lanes[0]) & static_cast<int64_t>(b.lanes[0]); return r;\n";
-                        else if (aop == AluOp::BitXor) os << "            r.lanes[0] = static_cast<int64_t>(a.lanes[0]) ^ static_cast<int64_t>(b.lanes[0]); return r;\n";
+                        else if (aop == AluOp::BitAnd) os << "            r.lanes[0] = static_cast<__int128>(static_cast<unsigned __int128>(a.lanes[0]) & static_cast<unsigned __int128>(b.lanes[0])); return r;\n";
+                        else if (aop == AluOp::BitXor) os << "            r.lanes[0] = static_cast<__int128>(static_cast<unsigned __int128>(a.lanes[0]) ^ static_cast<unsigned __int128>(b.lanes[0])); return r;\n";
                         else if (aop == AluOp::Shr) os << "            r.lanes[0] = fshr_i128(a.lanes[0], b.lanes[0]); return r;\n";
                         else if (aop == AluOp::Lt) os << "            r.lanes[0] = (a.lanes[0] < b.lanes[0]) ? 1 : 0; return r;\n";
                         else if (aop == AluOp::Le) os << "            r.lanes[0] = (a.lanes[0] <= b.lanes[0]) ? 1 : 0; return r;\n";
@@ -362,19 +406,31 @@ inline std::string emit_native_cpp_module(const SystemState& state) {
                     break;
                 }
                 case AstOp::Tuple: {
-                    os << "            NativeVal t{}; t.arity = " << static_cast<unsigned>(n.subop) << "u;\n";
+                    os << "            NativeVal t{}; t.carrier = " << static_cast<unsigned>(n.carrier)
+                       << "u; t.modulus = " << eff_m << "ULL; t.arity = " << static_cast<unsigned>(n.subop)
+                       << "u; t.is_rat = (t.carrier == 2u); t.is_iv = (t.carrier == 3u);\n";
                     for (uint8_t k = 0; k < n.subop; ++k) {
-                        os << "            t.lanes[" << static_cast<unsigned>(k) << "u] = self(self, " << n.ch[k] << ").lanes[0]; if (ctx.status != 0) return {};\n";
+                        std::string ks = std::to_string(static_cast<unsigned>(k));
+                        os << "            { NativeVal ek = self(self, " << n.ch[k] << "); if (ctx.status != 0) return {}; "
+                           << "t.lanes[" << ks << "] = ek.lanes[0]; "
+                           << "t.rat_num[" << ks << "] = ek.is_rat ? ek.rat_num[0] : ek.lanes[0]; "
+                           << "t.rat_den[" << ks << "] = ek.is_rat ? ek.rat_den[0] : 1; "
+                           << "t.iv_lo[" << ks << "] = ek.is_iv ? ek.iv_lo[0] : (ek.lanes[0] << 64); "
+                           << "t.iv_hi[" << ks << "] = ek.is_iv ? ek.iv_hi[0] : (ek.lanes[0] << 64); }\n";
                     }
                     os << "            return t;\n";
                     break;
                 }
-                case AstOp::Proj:
+                case AstOp::Proj: {
+                    std::string cs = std::to_string(static_cast<unsigned>(n.subop));
                     os << "            NativeVal t = self(self, " << n.ch[0] << ");\n"
                        << "            if (ctx.status != 0) return {};\n"
-                       << "            if (" << static_cast<unsigned>(n.subop) << "u >= t.arity) { ctx.status = 4; return {}; }\n"
-                       << "            NativeVal r{}; r.lanes[0] = t.lanes[" << static_cast<unsigned>(n.subop) << "u]; return r;\n";
+                       << "            if (" << cs << "u >= t.arity) { ctx.status = 4; return {}; }\n"
+                       << "            NativeVal r{}; r.carrier = t.carrier; r.modulus = t.modulus; r.is_rat = t.is_rat; r.is_iv = t.is_iv;\n"
+                       << "            r.lanes[0] = t.lanes[" << cs << "u]; r.rat_num[0] = t.rat_num[" << cs << "u]; r.rat_den[0] = t.rat_den[" << cs << "u];\n"
+                       << "            r.iv_lo[0] = t.iv_lo[" << cs << "u]; r.iv_hi[0] = t.iv_hi[" << cs << "u]; return r;\n";
                     break;
+                }
                 case AstOp::Let:
                     os << "            NativeVal b = self(self, " << n.ch[0] << "); if (ctx.status != 0) return {};\n"
                        << "            NativeVal sv = ctx.slots[" << static_cast<unsigned>(n.subop) << "u];\n"
@@ -389,9 +445,9 @@ inline std::string emit_native_cpp_module(const SystemState& state) {
                         os << "            if (c.lanes[0] == 2) {\n"
                            << "                NativeVal t = self(self, " << n.ch[1] << "); if (ctx.status != 0) return {};\n"
                            << "                NativeVal f = self(self, " << n.ch[2] << "); if (ctx.status != 0) return {};\n"
-                           << "                __int128 tl = t.is_iv ? t.iv_lo : (t.lanes[0] << 64), th = t.is_iv ? t.iv_hi : (t.lanes[0] << 64);\n"
-                           << "                __int128 fl = f.is_iv ? f.iv_lo : (f.lanes[0] << 64), fh = f.is_iv ? f.iv_hi : (f.lanes[0] << 64);\n"
-                           << "                NativeVal r{}; r.is_iv = true; r.iv_lo = (tl < fl ? tl : fl); r.iv_hi = (th > fh ? th : fh); return r;\n"
+                           << "                __int128 tl = t.is_iv ? t.iv_lo[0] : (t.lanes[0] << 64), th = t.is_iv ? t.iv_hi[0] : (t.lanes[0] << 64);\n"
+                           << "                __int128 fl = f.is_iv ? f.iv_lo[0] : (f.lanes[0] << 64), fh = f.is_iv ? f.iv_hi[0] : (f.lanes[0] << 64);\n"
+                           << "                NativeVal r{}; r.carrier = 3u; r.is_iv = true; r.iv_lo[0] = (tl < fl ? tl : fl); r.iv_hi[0] = (th > fh ? th : fh); return r;\n"
                            << "            }\n";
                     }
                     os << "            return (c.lanes[0] != 0) ? self(self, " << n.ch[1] << ") : self(self, " << n.ch[2] << ");\n";
@@ -485,21 +541,22 @@ inline std::string emit_native_cpp_module(const SystemState& state) {
     os << "static NativeVal eval_organ_dispatch(NativeCtx& ctx, uint32_t oid, const NativeVal* args, size_t argc, const __int128* arr, size_t arr_len) {\n"
        << "    (void)ctx; (void)args; (void)argc; (void)arr; (void)arr_len;\n"
        << "    switch (oid) {\n";
-    for (const OrganPayload* op : active_organs) {
-        os << "        case " << op->id << "u: return eval_organ_" << op->id << "(ctx, args, argc, arr, arr_len);\n";
+    for (const auto& tgt : targets) {
+        os << "        case " << tgt.dispatch_id << "u: return eval_organ_" << tgt.dispatch_id << "(ctx, args, argc, arr, arr_len);\n";
     }
     os << "        default: ctx.status = 4; return {};\n"
        << "    }\n"
        << "}\n\n"
        << "} // namespace\n\n"
+       << "extern \"C\" {\n\n"
        << "int64_t fn_native_eval(uint32_t organ_id, int64_t x0, int64_t x1, int32_t* st_out) {\n"
        << "    NativeCtx ctx{};\n"
        << "    NativeVal args[2]{};\n"
-       << "    args[0].lanes[0] = static_cast<__int128>(x0); args[0].iv_lo = static_cast<__int128>(x0) << 64; args[0].iv_hi = args[0].iv_lo; args[0].rat_num = x0; args[0].rat_den = 1; args[0].is_rat = true;\n"
-       << "    args[1].lanes[0] = static_cast<__int128>(x1); args[1].iv_lo = static_cast<__int128>(x1) << 64; args[1].iv_hi = args[1].iv_lo; args[1].rat_num = x1; args[1].rat_den = 1; args[1].is_rat = true;\n"
+       << "    args[0].lanes[0] = static_cast<__int128>(x0); args[0].iv_lo[0] = static_cast<__int128>(x0) << 64; args[0].iv_hi[0] = args[0].iv_lo[0]; args[0].rat_num[0] = x0; args[0].rat_den[0] = 1; args[0].is_rat = true;\n"
+       << "    args[1].lanes[0] = static_cast<__int128>(x1); args[1].iv_lo[0] = static_cast<__int128>(x1) << 64; args[1].iv_hi[0] = args[1].iv_lo[0]; args[1].rat_num[0] = x1; args[1].rat_den[0] = 1; args[1].is_rat = true;\n"
        << "    NativeVal r = eval_organ_dispatch(ctx, organ_id, args, 2u, nullptr, 0u);\n"
        << "    if (st_out) *st_out = ctx.status;\n"
-       << "    return r.is_iv ? static_cast<int64_t>(r.iv_lo) : static_cast<int64_t>(r.lanes[0]);\n"
+       << "    return r.is_iv ? static_cast<int64_t>(r.iv_lo[0]) : static_cast<int64_t>(r.lanes[0]);\n"
        << "}\n\n"
        << "void fn_native_eval_rat(uint32_t organ_id, int64_t n0, int64_t d0, int64_t n1, int64_t d1,\n"
        << "                        int64_t* num_out, int64_t* den_out, int32_t* st_out) {\n"
@@ -510,8 +567,41 @@ inline std::string emit_native_cpp_module(const SystemState& state) {
        << "    NativeVal r{};\n"
        << "    if (ctx.status == 0) r = eval_organ_dispatch(ctx, organ_id, args, 2u, nullptr, 0u);\n"
        << "    if (st_out) *st_out = ctx.status;\n"
-       << "    if (num_out) *num_out = static_cast<int64_t>(r.is_rat ? r.rat_num : r.lanes[0]);\n"
-       << "    if (den_out) *den_out = static_cast<int64_t>(r.is_rat ? r.rat_den : 1);\n"
+       << "    if (num_out) *num_out = static_cast<int64_t>(r.is_rat ? r.rat_num[0] : r.lanes[0]);\n"
+       << "    if (den_out) *den_out = static_cast<int64_t>(r.is_rat ? r.rat_den[0] : 1);\n"
+       << "}\n\n"
+       << "int32_t fn_native_eval_full(uint32_t organ_id, const FnNativeFullVal* args, uint32_t argc,\n"
+       << "                            const int64_t* arr, uint32_t arr_len, FnNativeFullVal* out) {\n"
+       << "    NativeCtx ctx{};\n"
+       << "    NativeVal nargs[8]{};\n"
+       << "    uint32_t uc = std::min<uint32_t>(argc, 8u);\n"
+       << "    for (uint32_t i = 0u; i < uc; ++i) {\n"
+       << "        nargs[i].carrier = args[i].carrier; nargs[i].arity = args[i].arity;\n"
+       << "        nargs[i].is_rat = (args[i].is_rat != 0u); nargs[i].is_iv = (args[i].is_iv != 0u);\n"
+       << "        nargs[i].modulus = args[i].modulus;\n"
+       << "        for (int k = 0; k < 4; ++k) {\n"
+       << "            nargs[i].lanes[k] = unpack_i128(args[i].lanes[k]);\n"
+       << "            nargs[i].rat_num[k] = unpack_i128(args[i].rat_num[k]);\n"
+       << "            nargs[i].rat_den[k] = unpack_i128(args[i].rat_den[k]);\n"
+       << "            nargs[i].iv_lo[k] = unpack_i128(args[i].iv_lo[k]);\n"
+       << "            nargs[i].iv_hi[k] = unpack_i128(args[i].iv_hi[k]);\n"
+       << "        }\n"
+       << "    }\n"
+       << "    std::vector<__int128> narr(arr_len);\n"
+       << "    for (uint32_t i = 0u; i < arr_len; ++i) narr[i] = static_cast<__int128>(arr[i]);\n"
+       << "    NativeVal r = eval_organ_dispatch(ctx, organ_id, nargs, uc, narr.empty() ? nullptr : narr.data(), narr.size());\n"
+       << "    if (out) {\n"
+       << "        out->carrier = r.carrier; out->arity = r.arity; out->is_rat = r.is_rat ? 1u : 0u;\n"
+       << "        out->is_iv = r.is_iv ? 1u : 0u; out->modulus = r.modulus;\n"
+       << "        for (int k = 0; k < 4; ++k) {\n"
+       << "            out->lanes[k] = pack_i128(r.lanes[k]);\n"
+       << "            out->rat_num[k] = pack_i128(r.rat_num[k]);\n"
+       << "            out->rat_den[k] = pack_i128(r.rat_den[k]);\n"
+       << "            out->iv_lo[k] = pack_i128(r.iv_lo[k]);\n"
+       << "            out->iv_hi[k] = pack_i128(r.iv_hi[k]);\n"
+       << "        }\n"
+       << "    }\n"
+       << "    return ctx.status;\n"
        << "}\n\n"
        << "} // extern \"C\"\n";
     return os.str();

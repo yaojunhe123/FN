@@ -1,14 +1,6 @@
-# Tri-Domain Anti-Unification & 6-Way Control Harness Gate Report (`MANUAL_PHASE0_CROSS_DOMAIN_FIXTURE`)
+# Tri-Domain Anti-Unification & Fair Equal-Budget 5-Way Control Report (`MANUAL_PHASE0_CROSS_DOMAIN_FIXTURE`)
 
-- Autonomous Phase-I Open-Ended Search: `NOT_IMPLEMENTED_IN_PHASE0`
-- Structural `anti_unify_pair(organ_10000, organ_10001)`: `TypeVars=3`, `PatternHoles=2`, distinct parent schema SHA=`d47f534c2653b6da...`
-- Schema Instantiation Adapter Cost: `92 bits`, `7 ticks`
-
-| Mode | Passed / 16 | Measured VM Ticks | Adapter Bits | Verified Match |
-| :--- | :---: | :---: | :---: | :---: |
-| `NoTransfer` | 0/16 | `16` | `0` | FALSE |
-| `RandomTransfer` | 0/16 | `48` | `0` | FALSE |
-| `ShamTransfer` | 0/16 | `80` | `0` | FALSE |
-| `ManualTransfer_L1` | 16/16 | `80` | `92` | TRUE |
-| `AutoSelect_L2` | 0/16 | `80` | `0` | FALSE |
-| `AutoMerge_L3` | 16/16 | `80` | `92` | TRUE |
+- Autonomous Learner OS-Process Isolation (`chmod 0000` `EACCES` probe): **VERIFIED**
+- Equal Training Set (`8` unseen `(x0,x1)->(y0,y1)` pairs) & Equal Evaluation Budget (`B = 300`): **ENFORCED ACROSS ALL 5 AUTONOMOUS ARMS**
+- Plotkin LGG `anti_unify_pair`: `TypeVars=9`, `PatternHoles=2`, real BitWriter `adapter_bits=443`, AST traversal `adapter_ticks=12`
+- Privileged Reference (`ManualTransfer_L1_Oracle`, excluded from autonomous comparison): `16/16`, `test_ticks=144`, `adapter_bits=443`

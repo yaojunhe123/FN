@@ -4,9 +4,16 @@ digraph Lineage {
   organ_10002 [label="organ_10002_poly_schema e5 Ossified"];
   organ_10000 -> organ_10002 [label="parent"];
   organ_10001 -> organ_10002 [label="parent"];
+  organ_10005 [label="organ_10005_affine_compose e6 Ossified"];
   organ_10003 [label="organ_10003_cf_inst e9 Ossified"];
   organ_10002 -> organ_10003 [label="parent"];
-  organ_10004 [label="organ_10004_quot_obs e12 Ossified"];
+  organ_10006 [label="organ_10006_twobody_full e12 Ossified"];
+  organ_10007 [label="organ_10007_twobody_pisort e12 Ossified"];
+  organ_10008 [label="organ_10008_twobody_qstep e12 Ossified"];
+  organ_10004 [label="organ_10004_twobody_obs e12 Ossified"];
+  organ_10007 -> organ_10004 [label="parent"];
+  organ_10008 -> organ_10004 [label="parent"];
+  organ_10006 -> organ_10004 [label="parent"];
   organ_10000 -> organ_10002 [label="anti_unify"];
   organ_10001 -> organ_10002 [label="anti_unify"];
   organ_10002 -> organ_10003 [label="instantiate"];

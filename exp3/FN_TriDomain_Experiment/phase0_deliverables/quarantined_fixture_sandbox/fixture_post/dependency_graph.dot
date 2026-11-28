@@ -2,8 +2,14 @@ digraph Dependencies {
   organ_10000 [label="organ_10000 (ModM)", style=solid];
   organ_10001 [label="organ_10001 (ExactRat)", style=solid];
   organ_10002 [label="organ_10002_poly_schema (TypeVar)", style=solid];
+  organ_10005 [label="organ_10005_affine_compose (ModM)", style=solid];
   organ_10003 [label="organ_10003_cf_inst (ModM)", style=solid];
-  organ_10004 [label="organ_10004_quot_obs (Int128)", style=solid];
+  organ_10006 [label="organ_10006_twobody_full (Int128)", style=solid];
+  organ_10007 [label="organ_10007_twobody_pisort (Int128)", style=solid];
+  organ_10008 [label="organ_10008_twobody_qstep (Int128)", style=solid];
+  organ_10004 [label="organ_10004_twobody_obs (Int128)", style=solid];
+  organ_10004 -> organ_10007 [label="CallOrgan"];
+  organ_10004 -> organ_10008 [label="CallOrgan"];
   organ_10002 -> organ_10000 [label="abstracts_from"];
   organ_10002 -> organ_10001 [label="abstracts_from"];
   organ_10002 -> organ_10003 [label="bind_ModM"];

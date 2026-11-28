@@ -8,7 +8,8 @@
   "pre_quotients": 0, "post_quotients": 0, "delta_quotients": 0,
   "pre_merges": 0, "post_merges": 0, "delta_merges": 0,
   "pre_bindings": 0, "post_bindings": 0, "delta_bindings": 0,
-  "pre_active_bits": 4643, "post_active_bits": 8258, "delta_active_bits": 3615,
+  "pre_active_bits": 6584, "post_active_bits": 11653, "delta_active_bits": 5069,
   "pre_archive_bits": 0, "post_archive_bits": 0, "delta_archive_bits": 0,
+  "physical_prefix_pages_immutable": 5,
   "write_once_l2_immutability_ok": true
 }

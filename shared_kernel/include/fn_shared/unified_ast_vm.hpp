@@ -2,8 +2,10 @@
 
 #include "carriers_and_wide256.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
+#include <limits>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -61,12 +63,29 @@ enum class KnowledgeStatus : uint8_t {
     ActiveWithBoundary    = 1,
     SupersededKeepHistory = 2,
     Refuted               = 3,
+    CandidateUnverified   = 4,
 };
 
 enum class CertGrade : uint8_t {
     None        = 0,
     ScopedCheck = 1,
     LeanProved  = 2,
+};
+
+enum class CertSpecKind : uint8_t {
+    None                             = 0,
+    BoundedLoopTriangularSum_Int128  = 1,
+    ClosedTriangularSum_Int128       = 2,
+    ModM_GroupAdd                    = 3,
+    Rot345_Tuple2_RadiusSqInvariant  = 4,
+    AffinePairCompose_Tuple2_R1      = 5,
+    AffinePairParametricStep_Tuple2_R1 = 6,
+    TwoBodyFullStep_Tuple2_R2        = 7,
+    TwoBodyPiSort_Tuple2_R2          = 8,
+    TwoBodyQuotStep_Tuple2_R2        = 9,
+    TwoBodyObsPipeline_R2            = 10,
+    ModM_AffineParametricStep        = 11,
+    ExactRat_AffineParametricStep    = 12,
 };
 
 enum class TopoKind : uint8_t {
@@ -76,6 +95,42 @@ enum class TopoKind : uint8_t {
     Superseded    = 3,
     PolySchema    = 4,
 };
+
+enum class LearnerOrganRole : uint8_t {
+    DiagnosticFeatureExtractor = 0,
+    CandidateScoringPolicy     = 1,
+    SubtermGeneratorMacro      = 2,
+    PruningFilter              = 3,
+};
+
+inline const char* learner_role_name(LearnerOrganRole r) noexcept {
+    switch (r) {
+        case LearnerOrganRole::DiagnosticFeatureExtractor: return "DiagnosticFeatureExtractor";
+        case LearnerOrganRole::CandidateScoringPolicy: return "CandidateScoringPolicy";
+        case LearnerOrganRole::SubtermGeneratorMacro: return "SubtermGeneratorMacro";
+        case LearnerOrganRole::PruningFilter: return "PruningFilter";
+    }
+    return "Unknown";
+}
+
+inline const char* cert_spec_name(CertSpecKind k) noexcept {
+    switch (k) {
+        case CertSpecKind::None: return "None";
+        case CertSpecKind::BoundedLoopTriangularSum_Int128: return "BoundedLoopTriangularSum_Int128";
+        case CertSpecKind::ClosedTriangularSum_Int128: return "ClosedTriangularSum_Int128";
+        case CertSpecKind::ModM_GroupAdd: return "ModM_GroupAdd";
+        case CertSpecKind::Rot345_Tuple2_RadiusSqInvariant: return "Rot345_Tuple2_RadiusSqInvariant";
+        case CertSpecKind::AffinePairCompose_Tuple2_R1: return "AffinePairCompose_Tuple2_R1";
+        case CertSpecKind::AffinePairParametricStep_Tuple2_R1: return "AffinePairParametricStep_Tuple2_R1";
+        case CertSpecKind::TwoBodyFullStep_Tuple2_R2: return "TwoBodyFullStep_Tuple2_R2";
+        case CertSpecKind::TwoBodyPiSort_Tuple2_R2: return "TwoBodyPiSort_Tuple2_R2";
+        case CertSpecKind::TwoBodyQuotStep_Tuple2_R2: return "TwoBodyQuotStep_Tuple2_R2";
+        case CertSpecKind::TwoBodyObsPipeline_R2: return "TwoBodyObsPipeline_R2";
+        case CertSpecKind::ModM_AffineParametricStep: return "ModM_AffineParametricStep";
+        case CertSpecKind::ExactRat_AffineParametricStep: return "ExactRat_AffineParametricStep";
+    }
+    return "Unknown";
+}
 
 inline constexpr uint8_t kPatternHoleBase = 200u;
 
@@ -119,6 +174,11 @@ struct RuntimeVal {
     std::array<__int128, 4> lanes{};
     ExactRat rat{ExactRat::zero()};
     IntervalQ64_64 iv{IntervalQ64_64::from_i64(0)};
+    std::array<ExactRat, 4> rat_lanes{ExactRat::zero(), ExactRat::zero(), ExactRat::zero(), ExactRat::zero()};
+    std::array<IntervalQ64_64, 4> iv_lanes{
+        IntervalQ64_64::from_i64(0), IntervalQ64_64::from_i64(0),
+        IntervalQ64_64::from_i64(0), IntervalQ64_64::from_i64(0)
+    };
     uint32_t buf_id{0};
 
     static RuntimeVal make_i128(__int128 v) {
@@ -141,6 +201,7 @@ struct RuntimeVal {
         RuntimeVal r;
         r.carrier = CarrierTag::ExactRat;
         r.rat = q;
+        r.rat_lanes[0] = q;
         return r;
     }
 
@@ -148,6 +209,7 @@ struct RuntimeVal {
         RuntimeVal r;
         r.carrier = CarrierTag::IntervalQ64_64;
         r.iv = box;
+        r.iv_lanes[0] = box;
         return r;
     }
 
@@ -164,7 +226,7 @@ struct OrganPayload {
     uint32_t id{0};
     std::string name{};
     MutStage mut_stage{MutStage::Plastic};
-    KnowledgeStatus knowledge{KnowledgeStatus::Verified};
+    KnowledgeStatus knowledge{KnowledgeStatus::CandidateUnverified};
     TopoKind topo{TopoKind::TensorCompose};
     uint32_t birth_epoch{0};
     std::vector<uint32_t> parents{};
@@ -180,8 +242,8 @@ struct OrganPayload {
 struct StatusEntry {
     uint32_t organ_id{0};
     MutStage mut_stage{MutStage::Plastic};
-    KnowledgeStatus knowledge{KnowledgeStatus::Verified};
-    uint8_t active_flag{1};
+    KnowledgeStatus knowledge{KnowledgeStatus::CandidateUnverified};
+    uint8_t active_flag{0};
     uint32_t updated_epoch{0};
 
     bool operator==(const StatusEntry& o) const noexcept = default;
@@ -193,6 +255,17 @@ struct RoutingEntry {
     uint32_t updated_epoch{0};
 
     bool operator==(const RoutingEntry& o) const noexcept = default;
+};
+
+struct LineageEdge {
+    uint32_t seq_no{0};
+    std::string event_id{};
+    int32_t parent_organ_id{-1};
+    int32_t child_organ_id{0};
+    std::string relation{"born"};
+    uint32_t epoch{0};
+
+    bool operator==(const LineageEdge& o) const noexcept = default;
 };
 
 struct LearnedLaw {
@@ -214,7 +287,7 @@ struct AlgebraRecord {
     std::string name{};
     std::string carrier_name{};
     uint64_t modulus{0};
-    std::vector<std::string> axioms{}; // e.g., ["associativity", "identity"]
+    std::vector<std::string> axioms{};
     bool verified_in_lean{false};
     std::string lean_theorem{};
     std::vector<uint32_t> source_organs{};
@@ -230,8 +303,11 @@ struct QuotientRecord {
     std::string observable_desc{};
     bool non_trivial{true};
     bool surjective{true};
-    std::vector<std::string> cert_labels{}; // e.g. ["R1_ParametricSchema", "R2_NontrivialQuotientWithObsRecovery"]
+    std::vector<std::string> cert_labels{};
     uint32_t bound_organ_id{0};
+    uint32_t full_dynamics_organ_id{0};
+    uint32_t projection_organ_id{0};
+    uint32_t quotient_dynamics_organ_id{0};
     std::string lean_theorem{};
 
     bool operator==(const QuotientRecord& o) const noexcept = default;
@@ -248,9 +324,30 @@ struct FourCertRecord {
     uint64_t max_nodes_checked{0};
     uint64_t max_ticks_bound{0};
     std::vector<std::string> multiset_tags{};
+    CertSpecKind spec_kind{CertSpecKind::None};
+    std::string domain_guard{"none"};
+    std::string referee_receipt_sha256{};
 
     bool operator==(const FourCertRecord& o) const noexcept = default;
 };
+
+inline std::string compute_trusted_referee_receipt(const OrganPayload& o, const FourCertRecord& c) {
+    Sha256 h;
+    h.update("FN_TRUSTED_REFEREE_RECEIPT_V3");
+    h.update_u32(o.id);
+    h.update(o.ast_sha256);
+    h.update(c.target_ast_sha256);
+    h.update_u8(static_cast<uint8_t>(c.semantic));
+    h.update_u8(static_cast<uint8_t>(c.safety));
+    h.update_u8(static_cast<uint8_t>(c.termination));
+    h.update_u8(static_cast<uint8_t>(c.resource));
+    h.update_u8(static_cast<uint8_t>(c.spec_kind));
+    h.update(c.domain_guard);
+    h.update(c.lean_theorem);
+    h.update_u64(c.max_nodes_checked);
+    h.update_u64(c.max_ticks_bound);
+    return h.digest_hex();
+}
 
 struct ProvenanceRecord {
     uint32_t seq_no{0};
@@ -258,6 +355,8 @@ struct ProvenanceRecord {
     uint32_t artifact_id{0};
     std::string origin{};
     std::string evidence_sha256{};
+    std::string source_event_id{};
+    std::vector<uint32_t> parent_artifact_ids{};
 
     bool operator==(const ProvenanceRecord& o) const noexcept = default;
 };
@@ -293,14 +392,93 @@ struct SearchStateRecord {
     bool operator==(const SearchStateRecord& o) const noexcept = default;
 };
 
-struct LearnerStateRecord {
-    uint8_t learner_stage{0};
-    uint32_t probe_mask{0};
-    uint64_t total_steps{0};
+struct LearnerOrgan {
+    uint32_t id{0};
+    std::string label{};
+    LearnerOrganRole role{LearnerOrganRole::DiagnosticFeatureExtractor};
+    AstProgram ast{};
+    KnowledgeStatus knowledge{KnowledgeStatus::Verified};
+    uint32_t birth_epoch{0};
+    std::string birth_event_id{};
+    std::string ast_sha256{};
+
+    bool operator==(const LearnerOrgan& o) const noexcept = default;
+};
+
+struct LearnerTopologyEdge {
+    uint32_t from_organ_id{0};
+    uint32_t to_organ_id{0};
+    std::string channel{"feature_to_score"};
+
+    bool operator==(const LearnerTopologyEdge& o) const noexcept = default;
+};
+
+struct LearnerMechanismState {
+    bool innate_free_enumerator{true};
+    bool innate_four_carrier_vm{true};
+    bool innate_lean_verifier_gate{true};
+    bool innate_anti_unifier{true};
+
+    std::vector<LearnerOrgan> learner_organs{};
+    std::vector<LearnerTopologyEdge> topology_edges{};
+
+    uint64_t splitmix64_seed{0x9E3779B97F4A7C15ULL};
+    uint64_t splitmix64_state{0x9E3779B97F4A7C15ULL};
+    uint32_t enumerator_cursor{0};
+    uint64_t evaluated_candidates{0};
+    std::vector<std::string> explored_hashes{};
+    std::vector<std::string> pending_hashes{};
+
+    uint8_t stage_id{0};
+    bool bottleneck_guidance_enabled{false};
+    std::array<uint16_t, 15> op_prior_weights{10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 5, 5, 5, 5};
     uint64_t mdl_bits_budget{0};
     std::string active_policy{"phase0_frozen"};
 
-    bool operator==(const LearnerStateRecord& o) const noexcept = default;
+    uint64_t active_organ_count() const noexcept {
+        uint64_t c = 0;
+        for (const auto& lo : learner_organs) {
+            if (lo.knowledge == KnowledgeStatus::Verified) ++c;
+        }
+        return c;
+    }
+
+    uint64_t topology_signature() const noexcept {
+        return static_cast<uint64_t>(stage_id) |
+               (bottleneck_guidance_enabled ? 16ULL : 0ULL) |
+               (learner_organs.size() << 8) |
+               (topology_edges.size() << 20);
+    }
+
+    bool operator==(const LearnerMechanismState& o) const noexcept = default;
+};
+
+struct BudgetLedgerEntry {
+    uint32_t seq_no{0};
+    std::string event_id{};
+    uint32_t epoch{0};
+    std::string stage_name{};
+    uint64_t candidates_evaluated{0};
+    uint64_t vm_ticks_spent{0};
+    uint32_t lean_checks_run{0};
+    uint64_t mdl_active_before{0};
+    uint64_t mdl_active_after{0};
+
+    bool operator==(const BudgetLedgerEntry& o) const noexcept = default;
+};
+
+struct NegativeTransferEntry {
+    std::string event_id{};
+    uint32_t epoch{0};
+    std::string candidate_id{};
+    std::string probe_id{};
+    int64_t expected_value{0};
+    int64_t observed_value{0};
+    uint64_t ticks_before{0};
+    uint64_t ticks_after{0};
+    std::string action_taken{};
+
+    bool operator==(const NegativeTransferEntry& o) const noexcept = default;
 };
 
 struct CrossDomainMergeRecord {
@@ -329,7 +507,7 @@ struct TransferBindingRecord {
 };
 
 struct SystemState {
-    uint32_t schema_version{2};
+    uint32_t schema_version{3};
     DslTier dsl_tier{DslTier::Core11};
     uint32_t epoch{0};
     std::string stage_name{"S00_initial"};
@@ -338,6 +516,7 @@ struct SystemState {
     std::vector<OrganPayload> organs{};
     std::vector<StatusEntry> status_index{};
     std::vector<RoutingEntry> routing_table{};
+    std::vector<LineageEdge> lineage{};
     std::vector<LearnedLaw> laws{};
     std::vector<AlgebraRecord> algebras{};
     std::vector<QuotientRecord> quotients{};
@@ -347,7 +526,9 @@ struct SystemState {
 
     RngStateRecord rng_state{};
     SearchStateRecord search_state{};
-    LearnerStateRecord learner_state{};
+    LearnerMechanismState learner_state{};
+    std::vector<BudgetLedgerEntry> budget_ledger{};
+    std::vector<NegativeTransferEntry> negative_transfers{};
 
     std::vector<CrossDomainMergeRecord> cross_domain_merges{};
     std::vector<TransferBindingRecord> transfer_bindings{};
@@ -378,14 +559,14 @@ inline void hash_ast_program(Sha256& h, const AstProgram& p) noexcept {
 
 inline std::string canonical_ast_sha256(const AstProgram& p) {
     Sha256 h;
-    h.update("FN_AST_CANON_V2");
+    h.update("FN_AST_CANON_V3");
     hash_ast_program(h, p);
     return h.digest_hex();
 }
 
 inline std::string compute_state_canonical_sha256(const SystemState& s) {
     Sha256 h;
-    h.update("FN_STATE_CANON_V2");
+    h.update("FN_STATE_CANON_V3");
     h.update_u32(s.schema_version);
     h.update_u8(static_cast<uint8_t>(s.dsl_tier));
     h.update_u32(s.epoch);
@@ -425,6 +606,16 @@ inline std::string compute_state_canonical_sha256(const SystemState& s) {
         h.update_u32(re.task_id);
         h.update_i64(re.organ_id);
         h.update_u32(re.updated_epoch);
+    }
+
+    h.update_u32(static_cast<uint32_t>(s.lineage.size()));
+    for (const auto& le : s.lineage) {
+        h.update_u32(le.seq_no);
+        h.update(le.event_id);
+        h.update_i64(le.parent_organ_id);
+        h.update_i64(le.child_organ_id);
+        h.update(le.relation);
+        h.update_u32(le.epoch);
     }
 
     h.update_u32(static_cast<uint32_t>(s.laws.size()));
@@ -467,6 +658,9 @@ inline std::string compute_state_canonical_sha256(const SystemState& s) {
         h.update_u32(static_cast<uint32_t>(q.cert_labels.size()));
         for (const auto& lbl : q.cert_labels) { h.update_u32(static_cast<uint32_t>(lbl.size())); h.update(lbl); }
         h.update_u32(q.bound_organ_id);
+        h.update_u32(q.full_dynamics_organ_id);
+        h.update_u32(q.projection_organ_id);
+        h.update_u32(q.quotient_dynamics_organ_id);
         h.update(q.lean_theorem);
     }
 
@@ -483,6 +677,9 @@ inline std::string compute_state_canonical_sha256(const SystemState& s) {
         h.update_u64(c.max_ticks_bound);
         h.update_u32(static_cast<uint32_t>(c.multiset_tags.size()));
         for (const auto& t : c.multiset_tags) { h.update_u32(static_cast<uint32_t>(t.size())); h.update(t); }
+        h.update_u8(static_cast<uint8_t>(c.spec_kind));
+        h.update(c.domain_guard);
+        h.update(c.referee_receipt_sha256);
     }
 
     h.update_u32(static_cast<uint32_t>(s.counterexamples.size()));
@@ -504,6 +701,9 @@ inline std::string compute_state_canonical_sha256(const SystemState& s) {
         h.update_u32(pr.artifact_id);
         h.update(pr.origin);
         h.update(pr.evidence_sha256);
+        h.update(pr.source_event_id);
+        h.update_u32(static_cast<uint32_t>(pr.parent_artifact_ids.size()));
+        for (uint32_t pa : pr.parent_artifact_ids) h.update_u32(pa);
     }
 
     h.update_u64(s.rng_state.seed);
@@ -520,11 +720,69 @@ inline std::string compute_state_canonical_sha256(const SystemState& s) {
         h.update_u32(static_cast<uint32_t>(f.size())); h.update(f);
     }
 
-    h.update_u8(s.learner_state.learner_stage);
-    h.update_u32(s.learner_state.probe_mask);
-    h.update_u64(s.learner_state.total_steps);
-    h.update_u64(s.learner_state.mdl_bits_budget);
-    h.update(s.learner_state.active_policy);
+    {
+        const auto& lr = s.learner_state;
+        h.update_u8(lr.innate_free_enumerator ? 1u : 0u);
+        h.update_u8(lr.innate_four_carrier_vm ? 1u : 0u);
+        h.update_u8(lr.innate_lean_verifier_gate ? 1u : 0u);
+        h.update_u8(lr.innate_anti_unifier ? 1u : 0u);
+        h.update_u32(static_cast<uint32_t>(lr.learner_organs.size()));
+        for (const auto& lo : lr.learner_organs) {
+            h.update_u32(lo.id);
+            h.update(lo.label);
+            h.update_u8(static_cast<uint8_t>(lo.role));
+            hash_ast_program(h, lo.ast);
+            h.update_u8(static_cast<uint8_t>(lo.knowledge));
+            h.update_u32(lo.birth_epoch);
+            h.update(lo.birth_event_id);
+            h.update(lo.ast_sha256);
+        }
+        h.update_u32(static_cast<uint32_t>(lr.topology_edges.size()));
+        for (const auto& te : lr.topology_edges) {
+            h.update_u32(te.from_organ_id);
+            h.update_u32(te.to_organ_id);
+            h.update(te.channel);
+        }
+        h.update_u64(lr.splitmix64_seed);
+        h.update_u64(lr.splitmix64_state);
+        h.update_u32(lr.enumerator_cursor);
+        h.update_u64(lr.evaluated_candidates);
+        h.update_u32(static_cast<uint32_t>(lr.explored_hashes.size()));
+        for (const auto& eh : lr.explored_hashes) h.update(eh);
+        h.update_u32(static_cast<uint32_t>(lr.pending_hashes.size()));
+        for (const auto& ph : lr.pending_hashes) h.update(ph);
+        h.update_u8(lr.stage_id);
+        h.update_u8(lr.bottleneck_guidance_enabled ? 1u : 0u);
+        for (uint16_t wt : lr.op_prior_weights) h.update_u32(wt);
+        h.update_u64(lr.mdl_bits_budget);
+        h.update(lr.active_policy);
+    }
+
+    h.update_u32(static_cast<uint32_t>(s.budget_ledger.size()));
+    for (const auto& bl : s.budget_ledger) {
+        h.update_u32(bl.seq_no);
+        h.update(bl.event_id);
+        h.update_u32(bl.epoch);
+        h.update(bl.stage_name);
+        h.update_u64(bl.candidates_evaluated);
+        h.update_u64(bl.vm_ticks_spent);
+        h.update_u32(bl.lean_checks_run);
+        h.update_u64(bl.mdl_active_before);
+        h.update_u64(bl.mdl_active_after);
+    }
+
+    h.update_u32(static_cast<uint32_t>(s.negative_transfers.size()));
+    for (const auto& nt : s.negative_transfers) {
+        h.update(nt.event_id);
+        h.update_u32(nt.epoch);
+        h.update(nt.candidate_id);
+        h.update(nt.probe_id);
+        h.update_i64(nt.expected_value);
+        h.update_i64(nt.observed_value);
+        h.update_u64(nt.ticks_before);
+        h.update_u64(nt.ticks_after);
+        h.update(nt.action_taken);
+    }
 
     h.update_u32(static_cast<uint32_t>(s.cross_domain_merges.size()));
     for (const auto& m : s.cross_domain_merges) {
@@ -556,7 +814,7 @@ inline std::string compute_state_canonical_sha256(const SystemState& s) {
 // ============================================================================
 struct VmExecOptions {
     uint64_t fuel{50000000u};
-    size_t   max_buf_elems{1048576u}; // Supports N >= 100,000 cleanly!
+    size_t   max_buf_elems{1048576u};
     size_t   max_total_buf_elems{4194304u};
 };
 
@@ -620,10 +878,12 @@ inline ExecStatus eval_alu2(
                 return ExecStatus::Ok;
             }
             case AluOp::BitAnd:
-                out = RuntimeVal::make_i128(static_cast<int64_t>(av) & static_cast<int64_t>(bv));
+                out = RuntimeVal::make_i128(static_cast<__int128>(
+                    static_cast<unsigned __int128>(av) & static_cast<unsigned __int128>(bv)));
                 return ExecStatus::Ok;
             case AluOp::BitXor:
-                out = RuntimeVal::make_i128(static_cast<int64_t>(av) ^ static_cast<int64_t>(bv));
+                out = RuntimeVal::make_i128(static_cast<__int128>(
+                    static_cast<unsigned __int128>(av) ^ static_cast<unsigned __int128>(bv)));
                 return ExecStatus::Ok;
             case AluOp::Shr:
                 out = RuntimeVal::make_i128(floor_shr_i128(av, bv));
@@ -638,10 +898,8 @@ inline ExecStatus eval_alu2(
 
     if (car == CarrierTag::ModM) {
         if (mod_m == 0u) return ExecStatus::TrapInvalidModulus;
-        __int128 av = (a.carrier == CarrierTag::ModM) ? a.lanes[0] : a.lanes[0];
-        __int128 bv = (b.carrier == CarrierTag::ModM) ? b.lanes[0] : b.lanes[0];
-        auto na = ModMOps::norm(av, mod_m);
-        auto nb = ModMOps::norm(bv, mod_m);
+        auto na = ModMOps::norm(a.lanes[0], mod_m);
+        auto nb = ModMOps::norm(b.lanes[0], mod_m);
         if (!na || !nb) return ExecStatus::TrapInvalidModulus;
         switch (op) {
             case AluOp::Add: out = RuntimeVal::make_mod(*ModMOps::add(*na, *nb, mod_m), mod_m); return ExecStatus::Ok;
@@ -757,7 +1015,6 @@ inline ExecStatus eval_node(EvalCtx& ctx, int32_t nid, RuntimeVal& out) {
     if (++ctx.ticks > ctx.opts.fuel) return ExecStatus::TrapFuel;
     const AstNode& n = ctx.prog.nodes[static_cast<size_t>(nid)];
 
-    // Strict DSL tier enforcement (Core11 cannot execute Memory15 operations)
     if (is_memory_op(n.op) && ctx.prog.dsl_tier == DslTier::Core11) {
         return ExecStatus::TrapTierViolation;
     }
@@ -777,8 +1034,7 @@ inline ExecStatus eval_node(EvalCtx& ctx, int32_t nid, RuntimeVal& out) {
                 return ExecStatus::Ok;
             }
             if (eff_car == CarrierTag::IntervalQ64_64) {
-                IntervalQ64_64 box = IntervalQ64_64::from_i64(n.imm);
-                out = RuntimeVal::make_iv(box);
+                out = RuntimeVal::make_iv(IntervalQ64_64::from_i64(n.imm));
                 return ExecStatus::Ok;
             }
             out = RuntimeVal::make_i128(n.imm);
@@ -822,7 +1078,11 @@ inline ExecStatus eval_node(EvalCtx& ctx, int32_t nid, RuntimeVal& out) {
                 ExecStatus st = eval_node(ctx, n.ch[k], sub);
                 if (st != ExecStatus::Ok) return st;
                 tup.lanes[k] = sub.lanes[0];
+                tup.rat_lanes[k] = (sub.carrier == CarrierTag::ExactRat) ? sub.rat : ExactRat::from_i128(sub.lanes[0], 1);
+                tup.iv_lanes[k] = (sub.carrier == CarrierTag::IntervalQ64_64) ? sub.iv : IntervalQ64_64::from_i128_exact(sub.lanes[0]);
             }
+            tup.rat = tup.rat_lanes[0];
+            tup.iv = tup.iv_lanes[0];
             out = tup;
             return ExecStatus::Ok;
         }
@@ -831,9 +1091,15 @@ inline ExecStatus eval_node(EvalCtx& ctx, int32_t nid, RuntimeVal& out) {
             ExecStatus st = eval_node(ctx, n.ch[0], t);
             if (st != ExecStatus::Ok) return st;
             if (n.subop >= t.arity) return ExecStatus::TrapInvalid;
-            out = RuntimeVal::make_i128(t.lanes[n.subop]);
-            out.carrier = t.carrier;
-            out.modulus = t.modulus;
+            if (t.carrier == CarrierTag::ExactRat) {
+                out = RuntimeVal::make_rat(t.rat_lanes[n.subop]);
+            } else if (t.carrier == CarrierTag::IntervalQ64_64) {
+                out = RuntimeVal::make_iv(t.iv_lanes[n.subop]);
+            } else if (t.carrier == CarrierTag::ModM) {
+                out = RuntimeVal::make_mod(t.lanes[n.subop], t.modulus);
+            } else {
+                out = RuntimeVal::make_i128(t.lanes[n.subop]);
+            }
             return ExecStatus::Ok;
         }
         case AstOp::Let: {
@@ -852,7 +1118,6 @@ inline ExecStatus eval_node(EvalCtx& ctx, int32_t nid, RuntimeVal& out) {
             RuntimeVal c{};
             ExecStatus st = eval_node(ctx, n.ch[0], c);
             if (st != ExecStatus::Ok) return st;
-            // IntervalQ64_64 indeterminate branch code (2) -> evaluate both & HullJoin!
             const AstNode& cn = ctx.prog.nodes[static_cast<size_t>(n.ch[0])];
             if (cn.carrier == CarrierTag::IntervalQ64_64 && c.lanes[0] == 2) {
                 RuntimeVal tv{}, fv{};
@@ -905,7 +1170,6 @@ inline ExecStatus eval_node(EvalCtx& ctx, int32_t nid, RuntimeVal& out) {
             return ExecStatus::Ok;
         }
         case AstOp::WhileLoop: {
-            // ch[0]=cond, ch[1]=init, ch[2]=step, ch[3]=decreasing non-negative variant
             uint8_t acc_slot = n.subop;
             if (acc_slot >= 16u || n.ch[3] < 0) return ExecStatus::TrapInvalid;
             RuntimeVal acc{};
@@ -1045,6 +1309,96 @@ inline VmExecResult eval_ast(
     RuntimeVal out{};
     ExecStatus st = vm_detail::eval_node(ctx, prog.root, out);
     return {st, out, ctx.ticks, std::move(ctx.buffers)};
+}
+
+// ============================================================================
+// Deterministic SplitMix64 Search Driven by Executable Learner Organs
+// ============================================================================
+inline uint64_t splitmix64_next(uint64_t& state) noexcept {
+    state += 0x9E3779B97F4A7C15ULL;
+    uint64_t z = state;
+    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
+    z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
+    return z ^ (z >> 31);
+}
+
+struct DeterministicSearchProbeOutcome {
+    uint64_t start_seed{0};
+    uint64_t end_rng_state{0};
+    int64_t extracted_feature{0};
+    uint32_t candidates_ranked{0};
+    int64_t top_candidate_score{0};
+    std::string top_candidate_ast_sha256{};
+    std::vector<std::string> candidate_hashes{};
+    uint64_t total_vm_ticks{0};
+};
+
+inline DeterministicSearchProbeOutcome run_deterministic_learner_search_probe(
+    const LearnerMechanismState& learner,
+    uint64_t seed,
+    const std::vector<__int128>& trace,
+    uint32_t num_candidates = 8) {
+    DeterministicSearchProbeOutcome out;
+    out.start_seed = seed;
+    uint64_t rng = seed;
+
+    int64_t feat_val = 0;
+    for (const auto& lo : learner.learner_organs) {
+        if (lo.knowledge == KnowledgeStatus::Verified &&
+            lo.role == LearnerOrganRole::DiagnosticFeatureExtractor) {
+            std::vector<RuntimeVal> ps{RuntimeVal::make_i128(static_cast<__int128>(trace.size()))};
+            auto r = eval_ast(lo.ast, ps, trace);
+            out.total_vm_ticks += r.ticks;
+            if (r.status == ExecStatus::Ok) feat_val += static_cast<int64_t>(r.val.lanes[0]);
+        }
+    }
+    out.extracted_feature = feat_val;
+
+    const LearnerOrgan* scorer = nullptr;
+    for (const auto& lo : learner.learner_organs) {
+        if (lo.knowledge == KnowledgeStatus::Verified &&
+            lo.role == LearnerOrganRole::CandidateScoringPolicy) {
+            scorer = &lo;
+            break;
+        }
+    }
+
+    int64_t best_score = std::numeric_limits<int64_t>::min();
+    for (uint32_t i = 0; i < num_candidates; ++i) {
+        uint64_t rbits = splitmix64_next(rng);
+        AluOp aop = static_cast<AluOp>(rbits % 4u);
+        int64_t cval = static_cast<int64_t>((rbits >> 8) % 5u) + 1;
+        AstProgram cand;
+        cand.param_argc = 1;
+        int32_t vp = cand.add({AstOp::Var, 0, CarrierTag::Int128, DslTier::Core11, 0, -1, 0, 0, {-1,-1,-1,-1}});
+        int32_t lc = cand.add({AstOp::Lit, 0, CarrierTag::Int128, DslTier::Core11, 0, -1, 0, cval, {-1,-1,-1,-1}});
+        cand.root = cand.add({AstOp::Alu2, static_cast<uint8_t>(aop), CarrierTag::Int128, DslTier::Core11, 0, -1, 0, 0, {vp, lc, -1, -1}});
+        std::string h = canonical_ast_sha256(cand);
+        out.candidate_hashes.push_back(h);
+
+        int64_t score = static_cast<int64_t>(learner.op_prior_weights[static_cast<size_t>(AstOp::Alu2)]);
+        if (scorer) {
+            std::vector<RuntimeVal> sp{
+                RuntimeVal::make_i128(feat_val),
+                RuntimeVal::make_i128(static_cast<int64_t>(aop)),
+                RuntimeVal::make_i128(cval),
+                RuntimeVal::make_i128(static_cast<int64_t>(cand.nodes.size()))
+            };
+            auto sr = eval_ast(scorer->ast, sp);
+            out.total_vm_ticks += sr.ticks;
+            if (sr.status == ExecStatus::Ok) score += static_cast<int64_t>(sr.val.lanes[0]);
+        } else {
+            score -= static_cast<int64_t>(cand.nodes.size()) * 2;
+        }
+        if (score > best_score) {
+            best_score = score;
+            out.top_candidate_ast_sha256 = h;
+        }
+    }
+    out.candidates_ranked = num_candidates;
+    out.top_candidate_score = (num_candidates > 0) ? best_score : 0;
+    out.end_rng_state = rng;
+    return out;
 }
 
 } // namespace fn_shared

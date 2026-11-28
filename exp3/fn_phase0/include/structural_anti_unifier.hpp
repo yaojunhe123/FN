@@ -2,6 +2,7 @@
 
 #include "fn_shared_bridge.hpp"
 
+#include <cstdint>
 #include <map>
 #include <stdexcept>
 #include <string>
@@ -54,48 +55,106 @@ inline fn_shared::AstProgram extract_sub_program(const fn_shared::AstProgram& sr
     return out;
 }
 
+inline void encode_carrier_binding_spec(fn_shared::BitWriter& bw, const CarrierBindingSpec& spec) {
+    bw.push_uint(static_cast<uint64_t>(spec.carrier), 3);
+    bw.push_nat0(spec.modulus);
+    bw.push_nat0(spec.hole_fillers.size());
+    for (const auto& hf : spec.hole_fillers) {
+        fn_shared::encode_ast(bw, hf);
+    }
+}
+
+inline CarrierBindingSpec decode_carrier_binding_spec(fn_shared::BitReader& br) {
+    CarrierBindingSpec spec;
+    spec.carrier = static_cast<fn_shared::CarrierTag>(br.read_uint(3));
+    spec.modulus = br.read_nat0();
+    uint64_t nh = br.read_nat0();
+    spec.hole_fillers.resize(static_cast<size_t>(nh));
+    for (uint64_t i = 0; i < nh; ++i) {
+        spec.hole_fillers[static_cast<size_t>(i)] = fn_shared::decode_ast(br);
+    }
+    return spec;
+}
+
 } // namespace detail_au
 
 inline AntiUnifyResult anti_unify_pair(const fn_shared::AstProgram& a, const fn_shared::AstProgram& b) {
     if (a.root < 0 || b.root < 0) throw std::runtime_error("anti_unify_pair requires valid roots");
     AntiUnifyResult res;
     res.schema.param_argc = std::max(a.param_argc, b.param_argc);
-    res.schema.return_arity = a.return_arity;
+    res.schema.return_arity = std::max(a.return_arity, b.return_arity);
     res.schema.dsl_tier = (a.dsl_tier == fn_shared::DslTier::Memory15 || b.dsl_tier == fn_shared::DslTier::Memory15)
         ? fn_shared::DslTier::Memory15 : fn_shared::DslTier::Core11;
     res.schema.default_carrier = (a.default_carrier == b.default_carrier && a.default_modulus == b.default_modulus)
         ? a.default_carrier : fn_shared::CarrierTag::TypeVar;
     res.schema.default_modulus = (res.schema.default_carrier == fn_shared::CarrierTag::TypeVar) ? 0u : a.default_modulus;
 
+    // Precompute subtree SHA-256 hashes for true Plotkin LGG memoization across repeated disagreement pairs
+    std::vector<std::string> sub_sha_a(a.nodes.size());
+    std::vector<std::string> sub_sha_b(b.nodes.size());
+    for (size_t i = 0; i < a.nodes.size(); ++i) {
+        sub_sha_a[i] = fn_shared::canonical_ast_sha256(detail_au::extract_sub_program(a, static_cast<int32_t>(i)));
+    }
+    for (size_t i = 0; i < b.nodes.size(); ++i) {
+        sub_sha_b[i] = fn_shared::canonical_ast_sha256(detail_au::extract_sub_program(b, static_cast<int32_t>(i)));
+    }
+
+    std::map<std::pair<std::string, std::string>, uint8_t> memo_holes;
+    uint32_t tv_cnt = 0u;
+
     auto unify = [&](auto& self, int32_t na_id, int32_t nb_id) -> int32_t {
         const auto& na = a.nodes[static_cast<size_t>(na_id)];
         const auto& nb = b.nodes[static_cast<size_t>(nb_id)];
-        bool head_compatible = (na.op == nb.op && na.subop == nb.subop && na.bound_slot == nb.bound_slot);
-        bool scalar_compatible = true;
-        if (na.op == fn_shared::AstOp::Lit && na.imm != nb.imm) scalar_compatible = false;
-        if (head_compatible && scalar_compatible) {
+        bool children_shape_match = true;
+        for (int k = 0; k < 4; ++k) {
+            if ((na.ch[static_cast<size_t>(k)] >= 0) != (nb.ch[static_cast<size_t>(k)] >= 0)) {
+                children_shape_match = false;
+                break;
+            }
+        }
+        bool semantic_compatible =
+            (na.op == nb.op) &&
+            (na.subop == nb.subop) &&
+            (na.node_tier == nb.node_tier) &&
+            (na.bound_slot == nb.bound_slot) &&
+            (na.region == nb.region) &&
+            (na.imm == nb.imm) &&
+            children_shape_match;
+
+        if (semantic_compatible) {
             fn_shared::AstNode out = na;
             if (na.carrier != nb.carrier || na.modulus != nb.modulus) {
                 out.carrier = fn_shared::CarrierTag::TypeVar;
                 out.modulus = 0u;
-                ++res.type_var_count;
+                ++tv_cnt;
             }
             for (int k = 0; k < 4; ++k) {
-                if (na.ch[k] >= 0 && nb.ch[k] >= 0) {
-                    out.ch[k] = self(self, na.ch[k], nb.ch[k]);
-                } else if (na.ch[k] < 0 && nb.ch[k] < 0) {
-                    out.ch[k] = -1;
+                if (na.ch[static_cast<size_t>(k)] >= 0) {
+                    out.ch[static_cast<size_t>(k)] = self(self, na.ch[static_cast<size_t>(k)], nb.ch[static_cast<size_t>(k)]);
                 } else {
-                    throw std::runtime_error("Incompatible arity under same opcode");
+                    out.ch[static_cast<size_t>(k)] = -1;
                 }
             }
             return res.schema.add(out);
         }
-        // Structural divergence -> emit PatternHole carrying bound subtrees!
-        uint8_t hole_slot = static_cast<uint8_t>(fn_shared::kPatternHoleBase + res.hole_count);
-        ++res.hole_count;
-        res.hole_fillers_a.push_back(detail_au::extract_sub_program(a, na_id));
-        res.hole_fillers_b.push_back(detail_au::extract_sub_program(b, nb_id));
+
+        // Structural or semantic divergence (including CallOrgan imm, tier, region, Lit) -> Plotkin LGG hole!
+        std::pair<std::string, std::string> key{
+            sub_sha_a[static_cast<size_t>(na_id)],
+            sub_sha_b[static_cast<size_t>(nb_id)]
+        };
+        uint8_t hole_slot = 0u;
+        auto mit = memo_holes.find(key);
+        if (mit != memo_holes.end()) {
+            hole_slot = mit->second;
+        } else {
+            hole_slot = static_cast<uint8_t>(fn_shared::kPatternHoleBase + res.hole_count);
+            memo_holes[key] = hole_slot;
+            ++res.hole_count;
+            res.hole_fillers_a.push_back(detail_au::extract_sub_program(a, na_id));
+            res.hole_fillers_b.push_back(detail_au::extract_sub_program(b, nb_id));
+        }
+        ++tv_cnt;
         return res.schema.add({
             fn_shared::AstOp::Var, hole_slot, fn_shared::CarrierTag::TypeVar, res.schema.dsl_tier,
             0, -1, 0u, 0, {-1,-1,-1,-1}
@@ -103,6 +162,7 @@ inline AntiUnifyResult anti_unify_pair(const fn_shared::AstProgram& a, const fn_
     };
 
     res.schema.root = unify(unify, a.root, b.root);
+    res.type_var_count = tv_cnt;
     return res;
 }
 
@@ -116,11 +176,11 @@ inline InstantiatedSchemaResult instantiate_schema(
     out.concrete_ast.default_carrier = spec.carrier;
     out.concrete_ast.default_modulus = spec.modulus;
 
-    uint64_t holes_filled = 0u;
-    uint64_t vars_bound = 0u;
+    uint64_t traversal_steps = 0u;
 
     auto inst_rec = [&](auto& self, int32_t nid) -> int32_t {
         if (nid < 0) return -1;
+        ++traversal_steps;
         const auto& nd = schema.nodes[static_cast<size_t>(nid)];
         if (nd.op == fn_shared::AstOp::Var && nd.subop >= fn_shared::kPatternHoleBase) {
             size_t hidx = static_cast<size_t>(nd.subop - fn_shared::kPatternHoleBase);
@@ -128,20 +188,18 @@ inline InstantiatedSchemaResult instantiate_schema(
                 throw std::runtime_error("Missing hole filler during schema instantiation");
             }
             const auto& filler = spec.hole_fillers[hidx];
-            ++holes_filled;
-            // Inline filler AST recursively with target carrier
             std::map<int32_t, int32_t> fmap;
             auto copy_filler = [&](auto& cf, int32_t fnid) -> int32_t {
                 if (fnid < 0) return -1;
                 if (fmap.count(fnid)) return fmap[fnid];
+                ++traversal_steps;
                 fn_shared::AstNode fnd = filler.nodes[static_cast<size_t>(fnid)];
-                if (fnd.carrier == fn_shared::CarrierTag::TypeVar) {
+                if (fnd.carrier == fn_shared::CarrierTag::TypeVar ||
+                    fnd.carrier != spec.carrier || fnd.modulus != spec.modulus) {
                     fnd.carrier = spec.carrier;
                     fnd.modulus = spec.modulus;
                 }
-                fnd.carrier = spec.carrier;
-                fnd.modulus = spec.modulus;
-                for (int k = 0; k < 4; ++k) fnd.ch[k] = cf(cf, fnd.ch[k]);
+                for (int k = 0; k < 4; ++k) fnd.ch[static_cast<size_t>(k)] = cf(cf, fnd.ch[static_cast<size_t>(k)]);
                 int32_t new_id = out.concrete_ast.add(fnd);
                 fmap[fnid] = new_id;
                 return new_id;
@@ -152,17 +210,26 @@ inline InstantiatedSchemaResult instantiate_schema(
         if (cnd.carrier == fn_shared::CarrierTag::TypeVar) {
             cnd.carrier = spec.carrier;
             cnd.modulus = spec.modulus;
-            ++vars_bound;
         }
-        for (int k = 0; k < 4; ++k) cnd.ch[k] = self(self, cnd.ch[k]);
+        for (int k = 0; k < 4; ++k) cnd.ch[static_cast<size_t>(k)] = self(self, cnd.ch[static_cast<size_t>(k)]);
         return out.concrete_ast.add(cnd);
     };
 
     out.concrete_ast.root = inst_rec(inst_rec, schema.root);
+
+    // Real Kraft bit cost measured from CarrierBindingSpec BitWriter serialization + verified BitReader roundtrip
     fn_shared::BitWriter bw;
-    fn_shared::encode_ast(bw, out.concrete_ast);
-    out.adapter_bits = 12u * vars_bound + 24u * holes_filled + 8u;
-    out.adapter_ticks = 2u + vars_bound + holes_filled;
+    detail_au::encode_carrier_binding_spec(bw, spec);
+    out.adapter_bits = bw.bits.size();
+    {
+        fn_shared::BitReader br(bw.bits);
+        CarrierBindingSpec rt = detail_au::decode_carrier_binding_spec(br);
+        if (br.pos != bw.bits.size() || rt.carrier != spec.carrier ||
+            rt.modulus != spec.modulus || rt.hole_fillers.size() != spec.hole_fillers.size()) {
+            throw std::runtime_error("CarrierBindingSpec Kraft roundtrip mismatch");
+        }
+    }
+    out.adapter_ticks = traversal_steps;
     return out;
 }
 

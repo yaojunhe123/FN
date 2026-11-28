@@ -1,6 +1,6 @@
 {
   "utilities": [
-    {"organ_id": 0, "mut_stage": "Ossified", "ast_nodes": 7},
-    {"organ_id": 1, "mut_stage": "Ossified", "ast_nodes": 3}
+    {"organ_id": 0, "mut_stage": "Ossified", "knowledge": "Verified", "ast_nodes": 7},
+    {"organ_id": 1, "mut_stage": "Ossified", "knowledge": "Verified", "ast_nodes": 3}
   ]
 }

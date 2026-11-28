@@ -1,4 +1,4 @@
 compiler=g++ C++20
 lean=4.36.0
 dsl_tier=Core11
-cow_store=append_only_v2
+cow_store=posix_append_only_v3

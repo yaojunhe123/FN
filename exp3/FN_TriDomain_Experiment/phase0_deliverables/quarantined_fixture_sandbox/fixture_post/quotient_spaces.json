@@ -1,5 +1,5 @@
 {
   "quotient_spaces": [
-    {"id": 0, "name": "Ordered2BodyQuotient_S2", "projection": "piSort(x1,x2) = (min(x1,x2), |x1-x2|)", "induced_dynamics": "qTwoBodyStep", "observable": "Obar(q) = 2*lo + diff", "non_trivial": true, "surjective": true, "bound_organ_id": 10004, "lean_theorem": "FNTriDomainConstitutional.twoBodySwapOrderQuotient", "cert_labels": ["R1_ParametricSchema", "R2_NontrivialQuotientWithObsRecovery"]}
+    {"id": 0, "name": "Ordered2BodyQuotient_S2", "projection": "piSort(a,b) = (min(a,b), |a-b|)", "induced_dynamics": "qTwoBodyStep", "observable": "Obar(lo,diff) = 2*lo + diff", "non_trivial": true, "surjective": true, "bound_organ_id": 10004, "full_dynamics_organ_id": 10006, "projection_organ_id": 10007, "quotient_dynamics_organ_id": 10008, "lean_theorem": "FNTriDomainConstitutional.twoBodySwapOrderQuotient_commutes", "cert_labels": ["R1_ParametricSchema", "R2_NontrivialQuotientWithObsRecovery"]}
   ]
 }

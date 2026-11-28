@@ -2,4 +2,7 @@ digraph Dependencies {
   organ_0 [label="fixture_slow_sum_0 (Int128)", style=dashed];
   organ_1 [label="fixture_mod7_add_1 (ModM)", style=solid];
   organ_2 [label="fixture_closed_sum_2 (Int128)", style=solid];
+  organ_3 [label="fixture_rot345_step_3 (Int128)", style=solid];
+  organ_4 [label="fixture_mod11_add_4 (ModM)", style=solid];
+  organ_5 [label="fixture_mod13_add_5 (ModM)", style=solid];
 }

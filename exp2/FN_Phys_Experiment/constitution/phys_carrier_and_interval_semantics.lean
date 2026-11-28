@@ -483,4 +483,50 @@ theorem fastPow_diverges_without_assoc_int_sub :
 #print axioms fastPow_diverges_without_assoc_bool
 #print axioms fastPow_diverges_without_assoc_int_sub
 
+def sumUpToNat : Nat → Nat
+  | 0 => 0
+  | k + 1 => sumUpToNat k + (k + 1)
+
+theorem sumUpToNat_twice (k : Nat) : 2 * sumUpToNat k = k * (k + 1) := by
+  induction k with
+  | zero => rfl
+  | succ m ih =>
+    simp only [sumUpToNat, Nat.mul_add]
+    rw [ih]
+    simp only [Nat.mul_add, Nat.add_mul, Nat.mul_one, Nat.one_mul]
+    omega
+
+theorem closedTriangularSum_safe_and_exact (n : Nat) (hn : n ≤ 1000000000) :
+    let ni : Int := (n : Int)
+    inI128 (ni * (ni + 1)) = true ∧ ((2 * sumUpToNat n : Nat) : Int) = ni * (ni + 1) := by
+  have h1 : ((2 * sumUpToNat n : Nat) : Int) = (n : Int) * ((n : Int) + 1) := by
+    rw [sumUpToNat_twice n]
+    simp [Int.natCast_mul, Int.natCast_add]
+  have hnn : (0 : Int) ≤ (n : Int) := Int.natCast_nonneg n
+  have h10 : (n : Int) ≤ 1000000000 := Int.ofNat_le.mpr hn
+  have h11 : (n : Int) + 1 ≤ 1000000001 := by omega
+  have hnn1 : (0 : Int) ≤ (n : Int) + 1 := by omega
+  have hprod_nn : 0 ≤ (n : Int) * ((n : Int) + 1) := Int.mul_nonneg hnn hnn1
+  have hprod_ub : (n : Int) * ((n : Int) + 1) ≤ 1000000000 * 1000000001 :=
+    Int.mul_le_mul h10 h11 hnn1 (by decide)
+  have hlo : i128Min ≤ (n : Int) * ((n : Int) + 1) := by
+    have : i128Min ≤ 0 := by decide
+    exact Int.le_trans this hprod_nn
+  have hhi : (n : Int) * ((n : Int) + 1) ≤ i128Max := by
+    have : (1000000000 * 1000000001 : Int) ≤ i128Max := by decide
+    exact Int.le_trans hprod_ub this
+  refine ⟨by simp [inI128, hlo, hhi], h1⟩
+
+theorem modAdd_comm_assoc_bounded (m a b c : Int) (hm : 0 < m) :
+    0 ≤ (a + b) % m ∧ (a + b) % m < m ∧
+    (a + b) % m = (b + a) % m ∧
+    ((a + b) % m + c) % m = (a + (b + c) % m) % m := by
+  have hne : m ≠ 0 := by omega
+  refine ⟨Int.emod_nonneg _ hne, Int.emod_lt_of_pos _ hm, by rw [Int.add_comm], ?_⟩
+  rw [Int.emod_add_emod, Int.add_emod_emod, Int.add_assoc]
+
+#print axioms sumUpToNat_twice
+#print axioms closedTriangularSum_safe_and_exact
+#print axioms modAdd_comm_assoc_bounded
+
 end FNPhysConstitutional

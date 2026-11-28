@@ -1,7 +1,12 @@
 {
-  "learner_stage": 0,
-  "probe_mask": 0,
-  "total_steps": 0,
+  "representation": "open_ended_executable_learner_organ_network",
+  "stage_id": 0,
+  "active_policy": "phase0_frozen_C0_cleanroom",
+  "bottleneck_guidance_enabled": false,
   "mdl_bits_budget": 0,
-  "active_policy": "phase0_frozen_C0_cleanroom"
+  "topology_signature": 0,
+  "learner_organs": [
+  ],
+  "topology_edges": [
+  ]
 }

@@ -4,6 +4,6 @@
 <text x="16" y="58" font-family="monospace" font-size="13">Epoch: 2 -&gt; 4 | Organs: 1 -&gt; 2 (delta 1)</text>
 <text x="16" y="84" font-family="monospace" font-size="13">Algebras: 0 -&gt; 0 | Quotients: 0 -&gt; 0 | Laws: 0 -&gt; 0</text>
 <text x="16" y="110" font-family="monospace" font-size="13">Merges: 0 -&gt; 0 | Bindings: 0 -&gt; 0</text>
-<text x="16" y="136" font-family="monospace" font-size="13">L_active_bits: 4643 -&gt; 8258 (delta 3615) | L_archive_bits: 0 -&gt; 0</text>
-<text x="16" y="166" font-family="monospace" font-size="13" fill="#1b5e20">L2 Page Immortality (.fngenome offsets+SHA): VERIFIED_IMMUTABLE</text>
+<text x="16" y="136" font-family="monospace" font-size="13">L_active_bits: 6584 -&gt; 11653 (delta 5069) | L_archive_bits: 0 -&gt; 0</text>
+<text x="16" y="166" font-family="monospace" font-size="13" fill="#1b5e20">Physical Prefix + L2 Immortality (5 pages): VERIFIED_IMMUTABLE</text>
 </svg>

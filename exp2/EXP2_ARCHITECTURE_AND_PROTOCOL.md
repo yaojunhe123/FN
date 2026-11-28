@@ -1,13 +1,13 @@
 # Experiment 2 (`Phys–Math–Phys` · `FN-PhysX v2.1`) — Phase 0 Architecture & Verification Boundaries
 
 ## 1. Unified Trusted Kernel (`../shared_kernel/`)
-- Shares the single-source-of-truth C++20 VM, codegen, append-only `.fngenome` CoW page store, 15-section prefix-free Kraft codec, full-payload `event_stream.jsonl` + standalone `replay_state_cli`, non-stub 51-file exporter, 10-gate cold-start verifier, and 10-attack negative sabotage suite (`NEGATIVE_SABOTAGE_REPORT.{md,json}`).
-- Eliminates per-track kernel duplication and silent `"0"` fallback codegen.
+- Shares the single-source-of-truth C++20 VM, `.so` codegen, POSIX `open/pread/pwrite/fsync` append-only CoW `.fngenome` store, 15-section Kraft codec, `replay_state_cli`, `TrustedRefereeReceipt` Commit Gate, Live Bare Lean `4.36.0` Gate 7 AST verifier, 6-test CoW fault injection, and 10-attack negative sabotage suite.
+- Gate 7 binds `rot345_preserves_radius_sq` strictly to 2D rotation `(3x - 4y, 4x + 3y)`, `closedTriangularSum_safe_and_exact` to closed sum, and `modAdd_comm_assoc_bounded` to `ModM` addition.
 
 ## 2. Numerical Carriers & `DSL_Memory_15`
-- Genuine per-node `CarrierTag` dispatch inside both `unified_ast_vm.hpp` and native `executable.so`: `Int128` (checked overflow), `ModM(m)` (`6 + 3 = 2 mod 7`), arbitrary-precision reduced `ExactRat`, and `WideInt256` outward-rounded `IntervalQ64_64` (including `from_ratio(INT64_MIN, -1) -> PrecisionExhausted`, overflow-safe `width_real()`, and `Select` `HullJoin`).
-- `DSL_Memory_15` (`AllocBuf`, `BufLoad`, `Store`, `BufLen`) tested at `N = 100,000` elements with explicit `TrapOutOfBounds`, `TrapTierViolation` (under `Core11`), and `WhileLoop` decreasing-variant `TrapVariant`.
+- Per-node `CarrierTag` dispatch in both VM and `executable.so`: `Int128`, `ModM(m)`, arbitrary-precision reduced `ExactRat`, and `WideInt256` outward-rounded `IntervalQ64_64` (full `FnNativeFullVal` Gate 3 differential check across `[iv_lo, iv_hi]`, `(rat_num, rat_den)`, 4 lanes, and 128-bit `BitAnd`/`BitXor`).
+- `DSL_Memory_15` (`AllocBuf`, `BufLoad`, `Store`, `BufLen`) verified at `N = 100,000` elements with explicit `TrapOutOfBounds`, `TrapTierViolation`, and `WhileLoop` `TrapVariant`.
 
-## 3. Honest Phase-0 Fixture Attribution (`NO Phase I Autonomous Learning`)
-- `INTERVAL_TIGHTENING_GATE_REPORT.{md,json}` is explicitly classified `MANUAL_PHASE0_NUMERICAL_MECHANISM_FIXTURE`: checks step-by-step inclusion against `ExactRat` ground truth at `T=64` and `T=160` with 17-digit scientific floats, and explicitly distinguishes width reduction from computation speedup.
-- `capability_profile.json` marks Phase-I autonomous learning axes as `NOT_IMPLEMENTED_IN_PHASE0`.
+## 3. Honest Phase-0 Fixture Attribution & Scope Separation (`NO Phase I Autonomous Learning`)
+- `INTERVAL_TIGHTENING_GATE_REPORT.{md,json}` (`MANUAL_PHASE0_NUMERICAL_MECHANISM_FIXTURE`) tests rotation `[[3/5,-4/5],[4/5,3/5]]` at `T=64` and `T=160` against `ExactRat` ground truth: iterative arms (`OpPrecomp=OFF`) verify `full_trajectory_steps_1_to_T`, while squaring arms (`OpPrecomp=ON`) explicitly verify `target_horizon_endpoint_T_only` (`full_trajectory_1_to_T_included: null`). Both preserve exact `T=64`/`T=160` interval bounds while distinguishing width reduction from computation speedup.
+- `CAUSAL_SURGERY_FIXTURE_REPORT.{md,json}` (`MANUAL_PHASE0_CAUSAL_SURGERY_FIXTURE`) asserts `ExecStatus::Ok` and exact `16/16` per-input vector equality against Baseline, separating `DeterministicNonTargetAblation` (`4/4` non-targets `{1,3,4,5}`) and SplitMix64 `SeededRandomNonTargetKnockout` (`8/8` draws).

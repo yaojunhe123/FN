@@ -18,7 +18,7 @@ int main(int argc, char** argv) {
         s.constitution_sha256 = csha;
         s.rng_state = {0xA24BAED4963EE407ULL, 0x9E3779B97F4A7C15ULL, 0xBF58476D1CE4E5B9ULL, 0u};
         s.search_state = {0u, 0u, 26u, 32u, {}};
-        s.learner_state = {0u, 0u, 0u, 0u, "phase0_frozen_C0_cleanroom"};
+        s.learner_state.active_policy = "phase0_frozen_C0_cleanroom";
         SnapshotExportConfig cfg;
         cfg.schema_version = "FN-PhysX-v2.1-Exp2";
         cfg.include_physx_files = true;

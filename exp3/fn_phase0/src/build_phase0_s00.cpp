@@ -16,7 +16,7 @@ int main(int argc, char** argv) {
     s00.constitution_sha256 = compute_constitution_aggregate_sha256(const_dir);
     s00.rng_state = {0xD1B54A32D192ED03ULL, 0x94D049BB133111EBULL, 0xBF58476D1CE4E5B9ULL, 0u};
     s00.search_state = {0u, 0u, 26u, 32u, {}};
-    s00.learner_state = {0u, 0u, 0u, 0u, "phase0_frozen_C0_cleanroom"};
+    s00.learner_state.active_policy = "phase0_frozen_C0_cleanroom";
 
     SnapshotExportConfig cfg;
     cfg.schema_version = "FN-PhysX-v2.1-Exp3";

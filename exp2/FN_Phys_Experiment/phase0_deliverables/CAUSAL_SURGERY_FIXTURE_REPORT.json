@@ -1,7 +1,13 @@
 {
   "classification": "MANUAL_PHASE0_CAUSAL_SURGERY_FIXTURE",
+  "inputs_tested_per_arm": 16,
   "baseline_ticks": 112, "knockout_fallback_ticks": 1264,
-  "restoration_ticks": 112, "random_knockout_ticks": 112, "sham_ticks": 112,
-  "functional_checksum_invariant": true,
+  "restoration_ticks": 112,
+  "deterministic_nontarget_ablation_4_of_4_ok": true,
+  "seeded_random_nontarget_knockout_seed": 13907095936298285215,
+  "seeded_random_sampled_organ_ids": [4, 3, 1, 1, 4, 3, 4, 4],
+  "seeded_random_nontarget_8_draws_ok": true,
+  "sham_ticks": 112,
+  "all_arms_per_input_16_exact_match": true,
   "overall_pass": true
 }

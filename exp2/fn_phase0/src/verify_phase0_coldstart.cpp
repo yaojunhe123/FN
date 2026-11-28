@@ -17,23 +17,46 @@ int main(int argc, char** argv) {
     std::filesystem::path replay_cli = std::filesystem::path("../shared_kernel/bin/replay_state_cli");
     const std::filesystem::path* cli_ptr = std::filesystem::exists(replay_cli) ? &replay_cli : nullptr;
 
-    auto r_s00 = verify_snapshot_10gates(s00_dir, const_dir, nullptr, true, true, nullptr, "S00_initial", cli_ptr);
-    auto r_mem = verify_snapshot_10gates(s00_mem_dir, const_dir, nullptr, true, true, nullptr, "S00_memory_initial", cli_ptr);
-    auto r_pre = verify_snapshot_10gates(pre_dir, const_dir, &s00_dir, false, true, &s00_dir, "fixture_pre", cli_ptr);
-    auto r_post = verify_snapshot_10gates(post_dir, const_dir, &s00_dir, false, true, &pre_dir, "fixture_post", cli_ptr);
+    auto fault_results = run_live_cow_fault_injection_suite(deliv);
+    bool all_faults_ok = true;
+    {
+        std::ostringstream fj, fmd;
+        fj << "{\n  \"tests\": [\n";
+        fmd << "# Phase 0 POSIX CoW Fault-Injection Report (exp2)\n\n";
+        for (size_t i = 0; i < fault_results.size(); ++i) {
+            const auto& f = fault_results[i];
+            if (!f.pass) all_faults_ok = false;
+            fj << "    {\"id\": \"" << f.id << "\", \"name\": \"" << escape_json(f.name)
+               << "\", \"pass\": " << (f.pass ? "true" : "false")
+               << ", \"detail\": \"" << escape_json(f.detail) << "\"}"
+               << (i + 1 < fault_results.size() ? "," : "") << "\n";
+            fmd << "- **" << f.id << "** (" << f.name << "): **" << (f.pass ? "PASS" : "FAIL")
+                << "** (`" << f.detail << "`)\n";
+        }
+        fj << "  ],\n  \"overall_pass\": " << (all_faults_ok ? "true" : "false") << "\n}\n";
+        write_text_file(deliv / "cow_fault_injection_report.json", fj.str());
+        write_text_file(deliv / "COW_FAULT_INJECTION_REPORT.md", fmd.str());
+    }
+
+    auto r_s00 = verify_snapshot_10gates(s00_dir, const_dir, nullptr, true, true, nullptr, "S00_initial", cli_ptr, true);
+    auto r_mem = verify_snapshot_10gates(s00_mem_dir, const_dir, nullptr, true, true, nullptr, "S00_memory_initial", cli_ptr, true);
+    auto r_pre = verify_snapshot_10gates(pre_dir, const_dir, &s00_dir, false, true, &s00_dir, "fixture_pre", cli_ptr, true);
+    auto r_post = verify_snapshot_10gates(post_dir, const_dir, &s00_dir, false, true, &pre_dir, "fixture_post", cli_ptr, true);
 
     bool sabotage_ok = run_10_negative_sabotage_suite(
         s00_dir, pre_dir, post_dir, const_dir, true,
         deliv / "_sabotage_tmp", deliv, cli_ptr);
 
     std::vector<SnapshotVerificationReport> all{r_s00, r_mem, r_pre, r_post};
-    bool overall = sabotage_ok;
+    bool overall = sabotage_ok && all_faults_ok;
     for (const auto& s : all) if (!s.all_implemented_passed) overall = false;
 
     std::ostringstream js, md;
-    js << "{\n  \"schema_version\": \"FN-PhysX-v2.1-Exp2\",\n  \"snapshots\": [\n";
+    js << "{\n  \"schema_version\": \"FN-PhysX-v2.1-Exp2\",\n  \"cow_fault_injection_pass\": "
+       << (all_faults_ok ? "true" : "false") << ",\n  \"snapshots\": [\n";
     md << "# Phase 0 Independent Cold-Start Verification Report (exp2)\n\n"
        << "- Zero Hardcoded Gates (`true` removed): **ENFORCED**\n"
+       << "- POSIX CoW 6-Test Fault-Injection Suite: **" << (all_faults_ok ? "6/6_PASS" : "FAILED") << "**\n"
        << "- Negative Sabotage Suite (10 attacks): **" << (sabotage_ok ? "10/10_CAUGHT" : "FAILED") << "**\n\n";
     for (size_t i = 0; i < all.size(); ++i) {
         const auto& rep = all[i];
@@ -55,7 +78,8 @@ int main(int argc, char** argv) {
     write_text_file(deliv / "cold_start_recovery_report.json", js.str());
     write_text_file(deliv / "COLD_START_RECOVERY_REPORT.md", md.str());
 
-    std::cout << "EXP2_COLDSTART_VERIFIER: S00=" << (r_s00.all_implemented_passed ? "10/10" : "FAIL")
+    std::cout << "EXP2_COLDSTART_VERIFIER: cow=" << (all_faults_ok ? "6/6" : "FAIL")
+              << " S00=" << (r_s00.all_implemented_passed ? "10/10" : "FAIL")
               << " S00_mem=" << (r_mem.all_implemented_passed ? "10/10" : "FAIL")
               << " pre=" << (r_pre.all_implemented_passed ? "10/10" : "FAIL")
               << " post=" << (r_post.all_implemented_passed ? "10/10" : "FAIL")

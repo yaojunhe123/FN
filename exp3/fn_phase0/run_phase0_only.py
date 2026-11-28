@@ -67,11 +67,20 @@ def main() -> int:
 
     asan_bin = "fn_phase0/bin/run_phase0_fixture_asan"
     run_cmd(["g++", "-std=c++20", "-O1", "-g", "-fsanitize=address,undefined", "-fno-omit-frame-pointer", "-Wall", "-Wextra", "-Werror", "fn_phase0/tests_quarantined/run_phase0_fixture_test.cpp", "-ldl", "-o", asan_bin], "Compile ASan+UBSan")
-    for ob, sc in [("fn_phase0/bin/build_phase0_s00", "fn_phase0/src/build_phase0_s00.cpp"), ("fn_phase0/bin/run_phase0_fixture_test", "fn_phase0/tests_quarantined/run_phase0_fixture_test.cpp"), ("fn_phase0/bin/verify_phase0_coldstart", "fn_phase0/src/verify_phase0_coldstart.cpp")]:
+    # Compile standalone blind learner WITHOUT any access to forensics_vault!
+    run_cmd([
+        "g++", "-std=c++20", "-O3", "-mavx2", "-mfma", "-Wall", "-Wextra", "-Werror",
+        "fn_phase0/src/run_blind_transfer_learner.cpp", "-o", "fn_phase0/bin/run_blind_transfer_learner"
+    ], "Compile Isolated -O3: fn_phase0/bin/run_blind_transfer_learner")
+    for ob, sc in [
+        ("fn_phase0/bin/build_phase0_s00", "fn_phase0/src/build_phase0_s00.cpp"),
+        ("fn_phase0/bin/run_phase0_fixture_test", "fn_phase0/tests_quarantined/run_phase0_fixture_test.cpp"),
+        ("fn_phase0/bin/verify_phase0_coldstart", "fn_phase0/src/verify_phase0_coldstart.cpp")
+    ]:
         run_cmd(["g++", "-std=c++20", "-O3", "-mavx2", "-mfma", "-Wall", "-Wextra", "-Werror", sc, "-ldl", "-o", ob], f"Compile -O3: {ob}")
 
     run_cmd(["./fn_phase0/bin/build_phase0_s00", "FN_TriDomain_Experiment"], "Freeze S00_initial")
-    run_cmd(["./fn_phase0/bin/run_phase0_fixture_test", "FN_TriDomain_Experiment"], "Run Blind Anti-Unifier, 6-Way Controls & A/B/C/D")
+    run_cmd(["./fn_phase0/bin/run_phase0_fixture_test", "FN_TriDomain_Experiment"], "Run Blind Anti-Unifier, Fair 5-Way Isolated Controls & A/B/C/D")
     run_cmd([f"./{asan_bin}", "FN_TriDomain_Experiment"], "Verify Fixture ASan+UBSan")
     run_cmd(["./fn_phase0/bin/run_phase0_fixture_test", "FN_TriDomain_Experiment"], "Regenerate Release Snapshot")
     run_cmd(["./fn_phase0/bin/verify_phase0_coldstart", "FN_TriDomain_Experiment"], "Cold-Start 10-Gate & 10-Attack Sabotage Suite")

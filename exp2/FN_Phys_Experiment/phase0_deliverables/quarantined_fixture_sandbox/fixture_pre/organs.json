@@ -1,6 +1,6 @@
 {
   "organs": [
-    {"id": 0, "name": "fixture_slow_sum_0", "mut_stage": "Ossified", "knowledge": "Verified", "birth_epoch": 1, "l2_start_page": 0, "l2_page_count": 0, "ast_sha256": "a08ad28ee34dd5b1c2cece771b1d3b4f46c3b88b221678ff78914f7f2c643dc4", "payload_sha256": "37b3be73e57db4cad1b59505a1eba2fd112d64e750578769d8aaa75939787b3f", "parents": []},
-    {"id": 1, "name": "fixture_mod7_add_1", "mut_stage": "Ossified", "knowledge": "Verified", "birth_epoch": 3, "l2_start_page": 0, "l2_page_count": 0, "ast_sha256": "8060e0685da97526f980f0d7022b24531fbf1198e28e01a5d07ecad82120589c", "payload_sha256": "cbfd6d6d6bba55854ec205e7ae6b4fe6df2eb5bfd8e20481dad50450f096370d", "parents": []}
+    {"id": 0, "name": "fixture_slow_sum_0", "mut_stage": "Ossified", "knowledge": "Verified", "birth_epoch": 1, "l2_start_page": 3, "l2_page_count": 1, "ast_sha256": "75828c7be3f917420c61ba49189a39d67b5cad334c0a7cfd40a43c0d4d1dea61", "payload_sha256": "93d87c1e2185f5ebd1dce5dff682df8dde631f6cdb03e37277cda01dd8c816b8", "parents": []},
+    {"id": 1, "name": "fixture_mod7_add_1", "mut_stage": "Ossified", "knowledge": "Verified", "birth_epoch": 3, "l2_start_page": 4, "l2_page_count": 1, "ast_sha256": "d1d006ccc8efc7e5ab536d54009664e0be8894f8ba8a8e7f28b48126da100bcf", "payload_sha256": "b113f9423520ee72ee16095123c76e19e02054b8ec170c1da9b729e6e77b28cd", "parents": []}
   ]
 }

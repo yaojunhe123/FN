@@ -1,13 +1,15 @@
 {
   "pages": [
-    {"page_id": 0, "role": "Superblock_ActiveSlot", "mutability": "atomic_alternating_cow", "entries": 1, "crc32": 2396344661},
-    {"page_id": 24, "role": "ActiveStatusIndex_CoW", "mutability": "versioned_cow_append", "entries": 5, "crc32": 731184851},
-    {"page_id": 25, "role": "TaskRoutingTable_CoW", "mutability": "atomic_versioned_cow_append", "entries": 0, "crc32": 3229232691},
-    {"page_id": 26, "role": "OrganL2Directory_CoW", "mutability": "append_only_l2_index", "entries": 5, "crc32": 35335159},
-    {"page_id": 6, "role": "Organ_10000_L2Payload", "mutability": "write_once_immutable", "entries": 1, "crc32": 0},
-    {"page_id": 11, "role": "Organ_10001_L2Payload", "mutability": "write_once_immutable", "entries": 1, "crc32": 0},
-    {"page_id": 16, "role": "Organ_10002_L2Payload", "mutability": "write_once_immutable", "entries": 1, "crc32": 0},
-    {"page_id": 21, "role": "Organ_10003_L2Payload", "mutability": "write_once_immutable", "entries": 1, "crc32": 0},
-    {"page_id": 22, "role": "Organ_10004_L2Payload", "mutability": "write_once_immutable", "entries": 1, "crc32": 0}
+    {"page_id": 1, "role": "Superblock_Tx5", "mutability": "atomic_alternating_cow", "entries": 1, "crc32": 2994054923},
+    {"page_id": 16, "role": "WriteOnceOrganPayload_10003", "mutability": "write_once_immutable", "entries": 206, "crc32": 2300343512},
+    {"page_id": 17, "role": "WriteOnceOrganPayload_10006", "mutability": "write_once_immutable", "entries": 269, "crc32": 1636147189},
+    {"page_id": 18, "role": "WriteOnceOrganPayload_10007", "mutability": "write_once_immutable", "entries": 189, "crc32": 190482665},
+    {"page_id": 19, "role": "WriteOnceOrganPayload_10008", "mutability": "write_once_immutable", "entries": 217, "crc32": 1675833125},
+    {"page_id": 20, "role": "WriteOnceOrganPayload_10004", "mutability": "write_once_immutable", "entries": 237, "crc32": 215296110},
+    {"page_id": 21, "role": "OrganL2Directory_CoW", "mutability": "append_only_organ_dir", "entries": 9, "crc32": 533381142},
+    {"page_id": 22, "role": "ActiveStatusIndex_CoW", "mutability": "versioned_cow_append", "entries": 9, "crc32": 3538952856},
+    {"page_id": 23, "role": "TaskRoutingTable_CoW", "mutability": "versioned_cow_append", "entries": 1, "crc32": 3095258027},
+    {"page_id": 24, "role": "FullKraftStateBlob", "mutability": "append_only_snapshot_data", "entries": 4072, "crc32": 3872224952},
+    {"page_id": 25, "role": "FullKraftStateBlob", "mutability": "append_only_snapshot_data", "entries": 3089, "crc32": 4161893922}
   ]
 }

@@ -1,5 +1,9 @@
-{"seq":0,"kind":"organ","id":10000,"origin":"quarantined_fixture_anonymous_bank","sha256":"aa4e0669c99ed511463b4e7211eb9cbe5b181325869349bb57f96e1165d7a46a"}
-{"seq":1,"kind":"organ","id":10001,"origin":"quarantined_fixture_anonymous_bank","sha256":"0b6efa282bd5372acb0a3abc2721a96355ba5840ed6426669df63d18fe35521f"}
-{"seq":2,"kind":"polymorphic_schema","id":10002,"origin":"quarantined_fixture_anti_unifier","sha256":"d47f534c2653b6da2cceb9655f2fad44d9eaa495f66bb5395e2a582677100cd7"}
-{"seq":3,"kind":"instantiated_organ","id":10003,"origin":"quarantined_fixture_adapter","sha256":"5240acaa002359f2caf718d0989b05f1286387245c17090b5feb15107e032a10"}
-{"seq":4,"kind":"quotient_organ","id":10004,"origin":"quarantined_fixture_r2","sha256":"66df72fe15904c8fd0962b5f04b8b6f49d0f8536faab5743b85949af03020301"}
+{"seq":0,"kind":"organ","id":10000,"origin":"quarantined_fixture_anonymous_bank","event":"ev00_birth_10000","sha256":"e9a0084f2de09273144a73912a59c62532ca2e0baa2dd8b6d8f9287f5ae72074"}
+{"seq":1,"kind":"organ","id":10001,"origin":"quarantined_fixture_anonymous_bank","event":"ev02_birth_10001","sha256":"dd20e1bde2ce5f53e442664b16de548fc1e61729d1a3c1d7fbd6db90e075d017"}
+{"seq":2,"kind":"polymorphic_schema","id":10002,"origin":"quarantined_fixture_anti_unifier","event":"ev04_birth_poly_schema","sha256":"97963cb80886e3ae66709abfd814c90e700b3c0a2e128c241745622fe85a0d5d"}
+{"seq":3,"kind":"organ","id":10005,"origin":"quarantined_fixture_r1","event":"ev06_birth_compose_10005","sha256":"e7da7e3f4df0ff876d0637a8b62e29ca9730b3a5cf67db60badfb059fb2ffa39"}
+{"seq":4,"kind":"instantiated_organ","id":10003,"origin":"quarantined_fixture_adapter","event":"ev10_birth_instantiated_10003","sha256":"12bc28cd9fde91771d54ccb2f623c1f50d93c81412cea90a750216e717ce0c8d"}
+{"seq":5,"kind":"organ","id":10006,"origin":"quarantined_fixture_r2","event":"ev14_birth_full","sha256":"98ab25b75576350d16cbc2bc835d5c705f9bd89984a16f3a43446313e657bffe"}
+{"seq":6,"kind":"organ","id":10007,"origin":"quarantined_fixture_r2","event":"ev16_birth_pisort","sha256":"abcf8f018a7d3f2ebe9f0e5747588cfa5f5c485f55f530474a13777393155d27"}
+{"seq":7,"kind":"organ","id":10008,"origin":"quarantined_fixture_r2","event":"ev18_birth_qstep","sha256":"b38d2ab912072a8ed8e2522bae23836da30ba7bfe52d40b968fa6d77997f883f"}
+{"seq":8,"kind":"quotient_organ","id":10004,"origin":"quarantined_fixture_r2","event":"ev20_birth_obs","sha256":"9cbf0ad7ccf359f14aac57f70b00ab91d09d8f573bb73f456fdec68801518552"}

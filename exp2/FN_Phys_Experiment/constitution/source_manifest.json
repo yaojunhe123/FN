@@ -14,8 +14,8 @@
     },
     {
       "path": "exp2/FN_Phys_Experiment/constitution/phys_carrier_and_interval_semantics.lean",
-      "sha256": "3b82cbd4c197b6176b1de1231c2276bf16ac0e1d2d13b41ba3db3019a9be8999",
-      "bytes": 22467
+      "sha256": "28aeb7ad2fcb8572eb25d81e03142b8698b92045b7c0dd1f077240a235e8fed5",
+      "bytes": 24965
     },
     {
       "path": "exp2/FN_Phys_Experiment/constitution/protocol_physx_v2_1_exp2.json",
@@ -24,18 +24,18 @@
     },
     {
       "path": "exp2/fn_phase0/src/build_phase0_s00.cpp",
-      "sha256": "fd4e6e680c58ef43b0f5b554a27f6e8162247614c3c04b6e25614f5f7e53556c",
-      "bytes": 1495
+      "sha256": "03862dea649135439a733346b674f8b0b1626df5b42c5a61678e81a12bd89c2d",
+      "bytes": 1525
     },
     {
       "path": "exp2/fn_phase0/src/verify_phase0_coldstart.cpp",
-      "sha256": "3aa9e945de080a63b48baff97cf7f94e0451669a4fb43cca4d7f2d3ae6ac7002",
-      "bytes": 3904
+      "sha256": "54d0c7a4062f6e86916f9e4864595ff4d7fbbc049597dd8e1e9473fed57bbdb6",
+      "bytes": 5399
     },
     {
       "path": "exp2/fn_phase0/tests_quarantined/run_phase0_fixture_test.cpp",
-      "sha256": "db01ca07e63c54843442a26d0c7c0a6917403a8a1d9d63a5fc72b221ec6388e0",
-      "bytes": 31629
+      "sha256": "6de613f108afda4ea50ab84073d48563e98e310a3abb12b35779c07944ebe1f9",
+      "bytes": 40987
     },
     {
       "path": "shared_kernel/include/fn_shared/carriers_and_wide256.hpp",
@@ -44,33 +44,38 @@
     },
     {
       "path": "shared_kernel/include/fn_shared/coldstart_10gate_verifier.hpp",
-      "sha256": "a924a48acd822d3cf2dd5fbf6a30d486db0629863592b667be63e3438e39af14",
-      "bytes": 19504
+      "sha256": "4bdc1f03cc4aff667a2c38aab8da592325f80d5c7b87480e35cdeacbd344ba83",
+      "bytes": 34797
     },
     {
       "path": "shared_kernel/include/fn_shared/complete_kraft_codec.hpp",
-      "sha256": "a498f7b67809776d42381fca8211f09cf53004c8e74466636c5bbb4fd30f1a29",
-      "bytes": 23618
+      "sha256": "edb60737202550634e8fd4ccef23380acf4e56c6aa786221c2c4e43db02f687a",
+      "bytes": 31984
     },
     {
       "path": "shared_kernel/include/fn_shared/cow_page_store.hpp",
-      "sha256": "26e0e150af6e133ea6168d116ba2bf4ed97b0bf89c106a19cc7d8c266ed743b9",
-      "bytes": 16560
+      "sha256": "cf5d8406d923f6af9d721657bde526172a62162401fbed1810ce17a62cfcd934",
+      "bytes": 40766
+    },
+    {
+      "path": "shared_kernel/include/fn_shared/lean_live_bridge.hpp",
+      "sha256": "e2f9b392fb9d614903d58a7e1491738f3b0d8c08fb3152547de0ccc5ca1c002c",
+      "bytes": 24432
     },
     {
       "path": "shared_kernel/include/fn_shared/native_cpp_codegen.hpp",
-      "sha256": "69dde861f919c50133bc943a585a45ad19421861b436d4964551d2902620a27f",
-      "bytes": 36165
+      "sha256": "7961ad0059e2ca1d08573b5af666617e12fe2cbf31b14ba77b71ab76289eabd0",
+      "bytes": 42963
     },
     {
       "path": "shared_kernel/include/fn_shared/persistent_event_log.hpp",
-      "sha256": "423892244a81c61dd3baf7ef3164e44db0fd8d51c6b7a8f860565c66c8e1b710",
-      "bytes": 24199
+      "sha256": "8fe02d11e5444505a03a813428be1d0974b8e74845650446083bf8a1b382ff72",
+      "bytes": 32082
     },
     {
       "path": "shared_kernel/include/fn_shared/sabotage_suite.hpp",
-      "sha256": "8780d104f2ae2d8298507d490c005c1f2b5b8f9877eed86430d93df9ec8e8b4b",
-      "bytes": 14113
+      "sha256": "3af2b34523a76a6793e46af10e723af4099b8d7c66f022f9f09e0c6d50282e34",
+      "bytes": 14904
     },
     {
       "path": "shared_kernel/include/fn_shared/sha256_util.hpp",
@@ -79,13 +84,13 @@
     },
     {
       "path": "shared_kernel/include/fn_shared/unified_ast_vm.hpp",
-      "sha256": "0e287232fcdd582f1a9e99411139c4824b64b48ba7520fcc9d05329cd77a848b",
-      "bytes": 39899
+      "sha256": "3b62561b7d58741d4a1fa0db75d9d222f468d33879bc6ddfea420b09ba985ad2",
+      "bytes": 55250
     },
     {
       "path": "shared_kernel/include/fn_shared/whitebox_exporter.hpp",
-      "sha256": "14203423615ae6c0d87a19d1302ea730a88750f984fb03c44392af7e56d8b76d",
-      "bytes": 44888
+      "sha256": "36548217a06aad8f8588a15f541413a21b799a67cdba9a6d57ea25f5910b7ebb",
+      "bytes": 49008
     }
   ]
 }

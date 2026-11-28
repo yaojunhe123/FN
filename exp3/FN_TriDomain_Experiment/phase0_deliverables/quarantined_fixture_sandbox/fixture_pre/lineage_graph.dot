@@ -4,6 +4,7 @@ digraph Lineage {
   organ_10002 [label="organ_10002_poly_schema e5 Ossified"];
   organ_10000 -> organ_10002 [label="parent"];
   organ_10001 -> organ_10002 [label="parent"];
+  organ_10005 [label="organ_10005_affine_compose e6 Ossified"];
   organ_10000 -> organ_10002 [label="anti_unify"];
   organ_10001 -> organ_10002 [label="anti_unify"];
 }

@@ -243,4 +243,29 @@ theorem invariant_mismatch_implies_unreachable {S I : Type}
 #print axioms sumRange_add
 #print axioms invariant_mismatch_implies_unreachable
 
+def affineStepInt (m d a b : Int) : AffinePair Int :=
+  { a := m * a, b := m * b + d }
+
+theorem parametricAffineStep_composes (m1 d1 m2 d2 a b : Int) :
+    let s1 := affineStepInt m1 d1 a b
+    affineStepInt m2 d2 s1.a s1.b =
+    affineStepInt (affineComposeInt { a := m2, b := d2 } { a := m1, b := d1 }).a
+                  (affineComposeInt { a := m2, b := d2 } { a := m1, b := d1 }).b
+                  a b := by
+  simp only [affineStepInt, affineComposeInt, Int.mul_assoc, Int.mul_add, Int.add_assoc]
+
+theorem twoBodySwapOrderQuotient_commutes (p : Nat × Nat) :
+    piSort (twoBodyStep p) = qTwoBodyStep (piSort p) ∧
+    (twoBodyStep p).1 + (twoBodyStep p).2 =
+      twoBodySwapOrderQuotient.Obar (qTwoBodyStep (piSort p)) := by
+  refine ⟨twoBodySwapOrderQuotient.hDyn p, ?_⟩
+  have ho := twoBodySwapOrderQuotient.hObs (twoBodyStep p)
+  have hd := twoBodySwapOrderQuotient.hDyn p
+  dsimp only [twoBodySwapOrderQuotient] at ho hd
+  rw [← hd]
+  exact ho
+
+#print axioms parametricAffineStep_composes
+#print axioms twoBodySwapOrderQuotient_commutes
+
 end FNTriDomainConstitutional

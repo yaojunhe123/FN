@@ -1,5 +1,5 @@
 {
-  "events_total": 10, "disk_only_replay_ok": true, "steps": [
+  "events_total": 16, "disk_only_replay_ok": true, "steps": [
     {"seq": 0, "id": "ev00_birth_slow", "type": "OrganBirth", "prev_ok": true, "post_ok": true, "kraft_ok": true},
     {"seq": 1, "id": "ev01_cert_0", "type": "CertAttached", "prev_ok": true, "post_ok": true, "kraft_ok": true},
     {"seq": 2, "id": "ev02_birth_mod7", "type": "OrganBirth", "prev_ok": true, "post_ok": true, "kraft_ok": true},
@@ -7,8 +7,14 @@
     {"seq": 4, "id": "ev04_route_0", "type": "RouteUpdated", "prev_ok": true, "post_ok": true, "kraft_ok": true},
     {"seq": 5, "id": "ev05_birth_fast", "type": "OrganBirth", "prev_ok": true, "post_ok": true, "kraft_ok": true},
     {"seq": 6, "id": "ev06_cert_2", "type": "CertAttached", "prev_ok": true, "post_ok": true, "kraft_ok": true},
-    {"seq": 7, "id": "ev07_algebra_rot", "type": "AlgebraRegistered", "prev_ok": true, "post_ok": true, "kraft_ok": true},
-    {"seq": 8, "id": "ev08_supersede_0", "type": "OrganSuperseded", "prev_ok": true, "post_ok": true, "kraft_ok": true},
-    {"seq": 9, "id": "ev09_reroute_to_2", "type": "RouteUpdated", "prev_ok": true, "post_ok": true, "kraft_ok": true}
+    {"seq": 7, "id": "ev07_birth_rot345", "type": "OrganBirth", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 8, "id": "ev08_cert_3_rot345", "type": "CertAttached", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 9, "id": "ev09_birth_mod11", "type": "OrganBirth", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 10, "id": "ev10_cert_4", "type": "CertAttached", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 11, "id": "ev11_birth_mod13", "type": "OrganBirth", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 12, "id": "ev12_cert_5", "type": "CertAttached", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 13, "id": "ev13_algebra_rot", "type": "AlgebraRegistered", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 14, "id": "ev14_supersede_0", "type": "OrganSuperseded", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 15, "id": "ev15_reroute_to_2", "type": "RouteUpdated", "prev_ok": true, "post_ok": true, "kraft_ok": true}
   ]
 }

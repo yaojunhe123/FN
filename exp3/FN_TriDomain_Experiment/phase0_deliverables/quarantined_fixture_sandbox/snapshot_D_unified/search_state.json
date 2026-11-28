@@ -3,5 +3,7 @@
   "hypotheses_tested": 0,
   "active_max_nodes": 26,
   "active_lambda": 32,
+  "splitmix64_seed": 15111065706836454659,
+  "splitmix64_state": 10723151780598845931,
   "frontier_items": []
 }

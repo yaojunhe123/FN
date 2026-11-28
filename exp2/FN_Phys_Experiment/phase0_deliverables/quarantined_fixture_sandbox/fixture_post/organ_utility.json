@@ -1,7 +1,10 @@
 {
   "utilities": [
-    {"organ_id": 0, "mut_stage": "Superseded", "ast_nodes": 7},
-    {"organ_id": 1, "mut_stage": "Ossified", "ast_nodes": 3},
-    {"organ_id": 2, "mut_stage": "Ossified", "ast_nodes": 6}
+    {"organ_id": 0, "mut_stage": "Superseded", "knowledge": "SupersededKeepHistory", "ast_nodes": 7},
+    {"organ_id": 1, "mut_stage": "Ossified", "knowledge": "Verified", "ast_nodes": 3},
+    {"organ_id": 2, "mut_stage": "Ossified", "knowledge": "Verified", "ast_nodes": 6},
+    {"organ_id": 3, "mut_stage": "Ossified", "knowledge": "Verified", "ast_nodes": 11},
+    {"organ_id": 4, "mut_stage": "Ossified", "knowledge": "Verified", "ast_nodes": 3},
+    {"organ_id": 5, "mut_stage": "Ossified", "knowledge": "Verified", "ast_nodes": 3}
   ]
 }

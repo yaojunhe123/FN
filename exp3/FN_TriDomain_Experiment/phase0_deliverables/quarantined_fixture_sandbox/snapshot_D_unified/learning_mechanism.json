@@ -1,7 +1,13 @@
 {
-  "learner_stage": 0,
-  "probe_mask": 0,
-  "total_steps": 0,
-  "mdl_bits_budget": 0,
-  "active_policy": "phase0_frozen_C0_cleanroom"
+  "representation": "open_ended_executable_learner_organ_network",
+  "stage_id": 3,
+  "active_policy": "open_ended_organ_network_v3",
+  "bottleneck_guidance_enabled": true,
+  "mdl_bits_budget": 8192,
+  "topology_signature": 275,
+  "learner_organs": [
+    {"id": 0, "label": "cross_domain_feature_0", "role": "DiagnosticFeatureExtractor", "knowledge": "Verified", "ast_sha256": "439b9ebd4bc3a375813d978353debafcb219e120868f23cb2cd2a94e77bc8252"}
+  ],
+  "topology_edges": [
+  ]
 }

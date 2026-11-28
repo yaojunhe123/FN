@@ -1,8 +1,6 @@
 {
   "pages": [
-    {"page_id": 0, "role": "Superblock_ActiveSlot", "mutability": "atomic_alternating_cow", "entries": 1, "crc32": 331635968},
-    {"page_id": 3, "role": "ActiveStatusIndex_CoW", "mutability": "versioned_cow_append", "entries": 0, "crc32": 2370833072},
-    {"page_id": 4, "role": "TaskRoutingTable_CoW", "mutability": "atomic_versioned_cow_append", "entries": 0, "crc32": 3607885044},
-    {"page_id": 5, "role": "OrganL2Directory_CoW", "mutability": "append_only_l2_index", "entries": 0, "crc32": 1280534868}
+    {"page_id": 1, "role": "Superblock_Tx1", "mutability": "atomic_alternating_cow", "entries": 1, "crc32": 2655613672},
+    {"page_id": 2, "role": "FullKraftStateBlob", "mutability": "append_only_snapshot_data", "entries": 180, "crc32": 2950641331}
   ]
 }

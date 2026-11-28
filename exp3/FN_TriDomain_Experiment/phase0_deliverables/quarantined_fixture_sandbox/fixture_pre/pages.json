@@ -1,11 +1,10 @@
 {
   "pages": [
-    {"page_id": 1, "role": "Superblock_ActiveSlot", "mutability": "atomic_alternating_cow", "entries": 1, "crc32": 4173702165},
-    {"page_id": 18, "role": "ActiveStatusIndex_CoW", "mutability": "versioned_cow_append", "entries": 3, "crc32": 3612510961},
-    {"page_id": 19, "role": "TaskRoutingTable_CoW", "mutability": "atomic_versioned_cow_append", "entries": 0, "crc32": 2369207275},
-    {"page_id": 20, "role": "OrganL2Directory_CoW", "mutability": "append_only_l2_index", "entries": 3, "crc32": 703359591},
-    {"page_id": 6, "role": "Organ_10000_L2Payload", "mutability": "write_once_immutable", "entries": 1, "crc32": 0},
-    {"page_id": 11, "role": "Organ_10001_L2Payload", "mutability": "write_once_immutable", "entries": 1, "crc32": 0},
-    {"page_id": 16, "role": "Organ_10002_L2Payload", "mutability": "write_once_immutable", "entries": 1, "crc32": 0}
+    {"page_id": 0, "role": "Superblock_Tx4", "mutability": "atomic_alternating_cow", "entries": 1, "crc32": 2040831778},
+    {"page_id": 11, "role": "WriteOnceOrganPayload_10002", "mutability": "write_once_immutable", "entries": 203, "crc32": 2478061960},
+    {"page_id": 12, "role": "WriteOnceOrganPayload_10005", "mutability": "write_once_immutable", "entries": 189, "crc32": 4215465303},
+    {"page_id": 13, "role": "OrganL2Directory_CoW", "mutability": "append_only_organ_dir", "entries": 4, "crc32": 962310390},
+    {"page_id": 14, "role": "ActiveStatusIndex_CoW", "mutability": "versioned_cow_append", "entries": 4, "crc32": 1346183353},
+    {"page_id": 15, "role": "FullKraftStateBlob", "mutability": "append_only_snapshot_data", "entries": 3160, "crc32": 644118525}
   ]
 }

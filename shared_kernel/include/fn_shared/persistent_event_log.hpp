@@ -58,7 +58,6 @@ struct EvolutionEvent {
     std::string prev_state_sha256{};
     std::string post_state_sha256{};
 
-    // Typed full payloads so disk replay alone reconstructs every micro-state!
     OrganPayload organ{};
     LearnedLaw law{};
     AlgebraRecord algebra{};
@@ -71,9 +70,14 @@ struct EvolutionEvent {
     RoutingEntry route{};
     RngStateRecord rng_state{};
     SearchStateRecord search_state{};
-    LearnerStateRecord learner_state{};
+    LearnerMechanismState learner_state{};
     CrossDomainMergeRecord cross_merge{};
     TransferBindingRecord transfer_binding{};
+
+    bool has_budget_entry{false};
+    BudgetLedgerEntry budget_entry{};
+    bool has_neg_transfer{false};
+    NegativeTransferEntry neg_transfer{};
 };
 
 inline void encode_event(BitWriter& bw, const EvolutionEvent& ev) {
@@ -92,6 +96,35 @@ inline void encode_event(BitWriter& bw, const EvolutionEvent& ev) {
         bw.push_nat0(ev.provenance.artifact_id);
         bw.push_string(ev.provenance.origin);
         bw.push_string(ev.provenance.evidence_sha256);
+        bw.push_string(ev.provenance.source_event_id);
+        bw.push_nat0(ev.provenance.parent_artifact_ids.size());
+        for (uint32_t pa : ev.provenance.parent_artifact_ids) bw.push_nat0(pa);
+    }
+
+    bw.push_bool(ev.has_budget_entry);
+    if (ev.has_budget_entry) {
+        bw.push_nat0(ev.budget_entry.seq_no);
+        bw.push_string(ev.budget_entry.event_id);
+        bw.push_nat0(ev.budget_entry.epoch);
+        bw.push_string(ev.budget_entry.stage_name);
+        bw.push_nat0(ev.budget_entry.candidates_evaluated);
+        bw.push_nat0(ev.budget_entry.vm_ticks_spent);
+        bw.push_nat0(ev.budget_entry.lean_checks_run);
+        bw.push_nat0(ev.budget_entry.mdl_active_before);
+        bw.push_nat0(ev.budget_entry.mdl_active_after);
+    }
+
+    bw.push_bool(ev.has_neg_transfer);
+    if (ev.has_neg_transfer) {
+        bw.push_string(ev.neg_transfer.event_id);
+        bw.push_nat0(ev.neg_transfer.epoch);
+        bw.push_string(ev.neg_transfer.candidate_id);
+        bw.push_string(ev.neg_transfer.probe_id);
+        bw.push_int64(ev.neg_transfer.expected_value);
+        bw.push_int64(ev.neg_transfer.observed_value);
+        bw.push_nat0(ev.neg_transfer.ticks_before);
+        bw.push_nat0(ev.neg_transfer.ticks_after);
+        bw.push_string(ev.neg_transfer.action_taken);
     }
 
     switch (ev.type) {
@@ -131,6 +164,9 @@ inline void encode_event(BitWriter& bw, const EvolutionEvent& ev) {
             bw.push_nat0(ev.quotient.cert_labels.size());
             for (const auto& lbl : ev.quotient.cert_labels) bw.push_string(lbl);
             bw.push_nat0(ev.quotient.bound_organ_id);
+            bw.push_nat0(ev.quotient.full_dynamics_organ_id);
+            bw.push_nat0(ev.quotient.projection_organ_id);
+            bw.push_nat0(ev.quotient.quotient_dynamics_organ_id);
             bw.push_string(ev.quotient.lean_theorem);
             break;
         case EventType::CertAttached:
@@ -145,6 +181,9 @@ inline void encode_event(BitWriter& bw, const EvolutionEvent& ev) {
             bw.push_nat0(ev.cert.max_ticks_bound);
             bw.push_nat0(ev.cert.multiset_tags.size());
             for (const auto& t : ev.cert.multiset_tags) bw.push_string(t);
+            bw.push_uint(static_cast<uint64_t>(ev.cert.spec_kind), 5u);
+            bw.push_string(ev.cert.domain_guard);
+            bw.push_string(ev.cert.referee_receipt_sha256);
             break;
         case EventType::CounterexampleAdded:
             bw.push_nat0(ev.counterexample.id);
@@ -174,11 +213,7 @@ inline void encode_event(BitWriter& bw, const EvolutionEvent& ev) {
             for (const auto& fi : ev.search_state.frontier_items) bw.push_string(fi);
             break;
         case EventType::LearnerEvolved:
-            bw.push_uint(ev.learner_state.learner_stage, 6u);
-            bw.push_u64_exact(ev.learner_state.probe_mask);
-            bw.push_nat0(ev.learner_state.total_steps);
-            bw.push_nat0(ev.learner_state.mdl_bits_budget);
-            bw.push_string(ev.learner_state.active_policy);
+            encode_learner_state(bw, ev.learner_state);
             break;
         case EventType::CrossDomainMerged:
             bw.push_nat0(ev.cross_merge.parent_schema_id);
@@ -219,6 +254,36 @@ inline EvolutionEvent decode_event(BitReader& br) {
         ev.provenance.artifact_id = static_cast<uint32_t>(br.read_nat0());
         ev.provenance.origin = br.read_string();
         ev.provenance.evidence_sha256 = br.read_string();
+        ev.provenance.source_event_id = br.read_string();
+        uint64_t npa = br.read_nat0();
+        ev.provenance.parent_artifact_ids.resize(static_cast<size_t>(npa));
+        for (uint64_t j = 0u; j < npa; ++j) ev.provenance.parent_artifact_ids[static_cast<size_t>(j)] = static_cast<uint32_t>(br.read_nat0());
+    }
+
+    ev.has_budget_entry = br.read_bool();
+    if (ev.has_budget_entry) {
+        ev.budget_entry.seq_no = static_cast<uint32_t>(br.read_nat0());
+        ev.budget_entry.event_id = br.read_string();
+        ev.budget_entry.epoch = static_cast<uint32_t>(br.read_nat0());
+        ev.budget_entry.stage_name = br.read_string();
+        ev.budget_entry.candidates_evaluated = br.read_nat0();
+        ev.budget_entry.vm_ticks_spent = br.read_nat0();
+        ev.budget_entry.lean_checks_run = static_cast<uint32_t>(br.read_nat0());
+        ev.budget_entry.mdl_active_before = br.read_nat0();
+        ev.budget_entry.mdl_active_after = br.read_nat0();
+    }
+
+    ev.has_neg_transfer = br.read_bool();
+    if (ev.has_neg_transfer) {
+        ev.neg_transfer.event_id = br.read_string();
+        ev.neg_transfer.epoch = static_cast<uint32_t>(br.read_nat0());
+        ev.neg_transfer.candidate_id = br.read_string();
+        ev.neg_transfer.probe_id = br.read_string();
+        ev.neg_transfer.expected_value = br.read_int64();
+        ev.neg_transfer.observed_value = br.read_int64();
+        ev.neg_transfer.ticks_before = br.read_nat0();
+        ev.neg_transfer.ticks_after = br.read_nat0();
+        ev.neg_transfer.action_taken = br.read_string();
     }
 
     switch (ev.type) {
@@ -262,6 +327,9 @@ inline EvolutionEvent decode_event(BitReader& br) {
             ev.quotient.cert_labels.resize(static_cast<size_t>(ncl));
             for (uint64_t j = 0u; j < ncl; ++j) ev.quotient.cert_labels[static_cast<size_t>(j)] = br.read_string();
             ev.quotient.bound_organ_id = static_cast<uint32_t>(br.read_nat0());
+            ev.quotient.full_dynamics_organ_id = static_cast<uint32_t>(br.read_nat0());
+            ev.quotient.projection_organ_id = static_cast<uint32_t>(br.read_nat0());
+            ev.quotient.quotient_dynamics_organ_id = static_cast<uint32_t>(br.read_nat0());
             ev.quotient.lean_theorem = br.read_string();
             break;
         }
@@ -278,6 +346,9 @@ inline EvolutionEvent decode_event(BitReader& br) {
             uint64_t nmt = br.read_nat0();
             ev.cert.multiset_tags.resize(static_cast<size_t>(nmt));
             for (uint64_t j = 0u; j < nmt; ++j) ev.cert.multiset_tags[static_cast<size_t>(j)] = br.read_string();
+            ev.cert.spec_kind = static_cast<CertSpecKind>(br.read_uint(5u));
+            ev.cert.domain_guard = br.read_string();
+            ev.cert.referee_receipt_sha256 = br.read_string();
             break;
         }
         case EventType::CounterexampleAdded: {
@@ -312,11 +383,7 @@ inline EvolutionEvent decode_event(BitReader& br) {
             break;
         }
         case EventType::LearnerEvolved:
-            ev.learner_state.learner_stage = static_cast<uint8_t>(br.read_uint(6u));
-            ev.learner_state.probe_mask = static_cast<uint32_t>(br.read_u64_exact());
-            ev.learner_state.total_steps = br.read_nat0();
-            ev.learner_state.mdl_bits_budget = br.read_nat0();
-            ev.learner_state.active_policy = br.read_string();
+            ev.learner_state = decode_learner_state(br);
             break;
         case EventType::CrossDomainMerged:
             ev.cross_merge.parent_schema_id = static_cast<uint32_t>(br.read_nat0());
@@ -350,8 +417,17 @@ inline void apply_evolution_event(SystemState& s, const EvolutionEvent& ev) {
         case EventType::OrganBirth: {
             OrganPayload o = ev.organ;
             o.ast_sha256 = canonical_ast_sha256(o.ast);
+            // Mandatory Commit Gate: newly born candidates MUST remain CandidateUnverified until CertAttached!
+            o.knowledge = KnowledgeStatus::CandidateUnverified;
             s.organs.push_back(o);
-            s.status_index.push_back({o.id, o.mut_stage, o.knowledge, 1u, s.epoch});
+            s.status_index.push_back({o.id, o.mut_stage, KnowledgeStatus::CandidateUnverified, 0u, s.epoch});
+            if (o.parents.empty()) {
+                s.lineage.push_back({static_cast<uint32_t>(s.lineage.size()), ev.event_id, -1, static_cast<int32_t>(o.id), "born", s.epoch});
+            } else {
+                for (uint32_t pid : o.parents) {
+                    s.lineage.push_back({static_cast<uint32_t>(s.lineage.size()), ev.event_id, static_cast<int32_t>(pid), static_cast<int32_t>(o.id), "derived_from", s.epoch});
+                }
+            }
             break;
         }
         case EventType::OrganOssified: {
@@ -404,7 +480,35 @@ inline void apply_evolution_event(SystemState& s, const EvolutionEvent& ev) {
             break;
         }
         case EventType::CertAttached: {
+            OrganPayload* target_org = nullptr;
+            for (auto& o : s.organs) {
+                if (o.id == ev.cert.organ_id) { target_org = &o; break; }
+            }
+            if (!target_org) {
+                throw std::runtime_error("COMMIT_GATE_REJECTED: CertAttached references unknown organ");
+            }
+            if (ev.cert.target_ast_sha256 != target_org->ast_sha256) {
+                throw std::runtime_error("COMMIT_GATE_REJECTED: CertAttached AST SHA mismatch");
+            }
+            if (ev.cert.spec_kind == CertSpecKind::None ||
+                ev.cert.semantic == CertGrade::None || ev.cert.safety == CertGrade::None ||
+                ev.cert.termination == CertGrade::None || ev.cert.resource == CertGrade::None ||
+                ev.cert.lean_theorem.empty() || ev.cert.lean_theorem.find("TODO") != std::string::npos) {
+                throw std::runtime_error("COMMIT_GATE_REJECTED: Incomplete 4-cert or missing spec/theorem");
+            }
+            std::string expected_receipt = compute_trusted_referee_receipt(*target_org, ev.cert);
+            if (ev.cert.referee_receipt_sha256 != expected_receipt) {
+                throw std::runtime_error("COMMIT_GATE_REJECTED: Missing or invalid TrustedRefereeReceipt");
+            }
             s.certs.push_back(ev.cert);
+            target_org->knowledge = KnowledgeStatus::Verified;
+            for (auto& se : s.status_index) {
+                if (se.organ_id == target_org->id) {
+                    se.knowledge = KnowledgeStatus::Verified;
+                    se.active_flag = 1u;
+                    se.updated_epoch = s.epoch;
+                }
+            }
             break;
         }
         case EventType::CounterexampleAdded: {
@@ -412,6 +516,28 @@ inline void apply_evolution_event(SystemState& s, const EvolutionEvent& ev) {
             break;
         }
         case EventType::RouteUpdated: {
+            if (ev.route.organ_id < 0) {
+                throw std::runtime_error("COMMIT_GATE_REJECTED: RouteUpdated negative organ_id");
+            }
+            const OrganPayload* target_org = nullptr;
+            for (const auto& o : s.organs) {
+                if (static_cast<int32_t>(o.id) == ev.route.organ_id) { target_org = &o; break; }
+            }
+            if (!target_org || target_org->knowledge != KnowledgeStatus::Verified) {
+                throw std::runtime_error("COMMIT_GATE_REJECTED: RouteUpdated to non-Verified candidate organ");
+            }
+            bool has_valid_cert = false;
+            for (const auto& c : s.certs) {
+                if (c.organ_id == target_org->id &&
+                    c.target_ast_sha256 == target_org->ast_sha256 &&
+                    c.referee_receipt_sha256 == compute_trusted_referee_receipt(*target_org, c)) {
+                    has_valid_cert = true;
+                    break;
+                }
+            }
+            if (!has_valid_cert) {
+                throw std::runtime_error("COMMIT_GATE_REJECTED: RouteUpdated lacks verified FourCertRecord");
+            }
             bool found = false;
             for (auto& r : s.routing_table) {
                 if (r.task_id == ev.route.task_id) {
@@ -446,7 +572,13 @@ inline void apply_evolution_event(SystemState& s, const EvolutionEvent& ev) {
             break;
         }
     }
-    if (ev.has_provenance) s.provenance.push_back(ev.provenance);
+    if (ev.has_provenance) {
+        ProvenanceRecord pr = ev.provenance;
+        if (pr.source_event_id.empty()) pr.source_event_id = ev.event_id;
+        s.provenance.push_back(std::move(pr));
+    }
+    if (ev.has_budget_entry) s.budget_ledger.push_back(ev.budget_entry);
+    if (ev.has_neg_transfer) s.negative_transfers.push_back(ev.neg_transfer);
 }
 
 struct ReplayStepCheck {
@@ -563,7 +695,13 @@ inline DiskReplayResult replay_from_disk_only(
 
         std::string prev_actual = compute_state_canonical_sha256(st);
         bool prev_ok = (prev_actual == ev.prev_state_sha256);
-        apply_evolution_event(st, ev);
+        try {
+            apply_evolution_event(st, ev);
+        } catch (const std::exception& ex) {
+            out.error = std::string("Event commit gate rejected seq ") + std::to_string(idx) + ": " + ex.what();
+            out.all_ok = false;
+            return out;
+        }
         std::string post_actual = compute_state_canonical_sha256(st);
         bool post_ok = (post_actual == ev.post_state_sha256);
         auto mdl = compute_mdl_and_verify_kraft(st, constitution_bits);

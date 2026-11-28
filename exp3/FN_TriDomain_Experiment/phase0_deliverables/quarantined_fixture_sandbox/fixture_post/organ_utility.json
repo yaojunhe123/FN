@@ -1,9 +1,13 @@
 {
   "utilities": [
-    {"organ_id": 10000, "mut_stage": "Ossified", "ast_nodes": 5},
-    {"organ_id": 10001, "mut_stage": "Ossified", "ast_nodes": 7},
-    {"organ_id": 10002, "mut_stage": "Ossified", "ast_nodes": 5},
-    {"organ_id": 10003, "mut_stage": "Ossified", "ast_nodes": 5},
-    {"organ_id": 10004, "mut_stage": "Ossified", "ast_nodes": 3}
+    {"organ_id": 10000, "mut_stage": "Ossified", "knowledge": "Verified", "ast_nodes": 9},
+    {"organ_id": 10001, "mut_stage": "Ossified", "knowledge": "Verified", "ast_nodes": 9},
+    {"organ_id": 10002, "mut_stage": "Ossified", "knowledge": "Verified", "ast_nodes": 9},
+    {"organ_id": 10005, "mut_stage": "Ossified", "knowledge": "Verified", "ast_nodes": 8},
+    {"organ_id": 10003, "mut_stage": "Ossified", "knowledge": "Verified", "ast_nodes": 9},
+    {"organ_id": 10006, "mut_stage": "Ossified", "knowledge": "Verified", "ast_nodes": 14},
+    {"organ_id": 10007, "mut_stage": "Ossified", "knowledge": "Verified", "ast_nodes": 8},
+    {"organ_id": 10008, "mut_stage": "Ossified", "knowledge": "Verified", "ast_nodes": 10},
+    {"organ_id": 10004, "mut_stage": "Ossified", "knowledge": "Verified", "ast_nodes": 11}
   ]
 }

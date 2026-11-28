@@ -1,4 +1,4 @@
 # Mathematical Structure Summary (fixture_post)
 
-- Organs: `3`, Laws: `0`, Algebras: `1`, Quotients: `0`
-- Algebra `OrthogonalRot345_Invariants` on `IntervalQ64_64` (Lean: `FNPhysConstitutional.mulOutward_sound`)
+- Organs: `6`, Laws: `0`, Algebras: `1`, Quotients: `0`
+- Algebra `OrthogonalRot345_Invariants` on `Int128` (Lean: `FNPhysConstitutional.rot345_preserves_radius_sq`)

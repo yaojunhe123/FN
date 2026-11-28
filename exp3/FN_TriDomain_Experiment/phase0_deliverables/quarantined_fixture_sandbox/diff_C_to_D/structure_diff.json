@@ -1,14 +1,15 @@
 {
   "pre_stage": "snapshot_C_cf",
   "post_stage": "snapshot_D_unified",
-  "pre_epoch": 8, "post_epoch": 14,
-  "pre_organs": 3, "post_organs": 5, "delta_organs": 2,
+  "pre_epoch": 10, "post_epoch": 24,
+  "pre_organs": 4, "post_organs": 9, "delta_organs": 5,
   "pre_laws": 0, "post_laws": 0, "delta_laws": 0,
   "pre_algebras": 1, "post_algebras": 1, "delta_algebras": 0,
   "pre_quotients": 0, "post_quotients": 1, "delta_quotients": 1,
   "pre_merges": 1, "post_merges": 1, "delta_merges": 0,
   "pre_bindings": 0, "post_bindings": 1, "delta_bindings": 1,
-  "pre_active_bits": 14495, "post_active_bits": 23704, "delta_active_bits": 9209,
+  "pre_active_bits": 25211, "post_active_bits": 57224, "delta_active_bits": 32013,
   "pre_archive_bits": 0, "post_archive_bits": 0, "delta_archive_bits": 0,
+  "physical_prefix_pages_immutable": 14,
   "write_once_l2_immutability_ok": true
 }

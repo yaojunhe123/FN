@@ -3,4 +3,7 @@ digraph Lineage {
   organ_1 [label="fixture_mod7_add_1 e3 Ossified"];
   organ_2 [label="fixture_closed_sum_2 e6 Ossified"];
   organ_0 -> organ_2 [label="parent"];
+  organ_3 [label="fixture_rot345_step_3 e7 Ossified"];
+  organ_4 [label="fixture_mod11_add_4 e8 Ossified"];
+  organ_5 [label="fixture_mod13_add_5 e9 Ossified"];
 }

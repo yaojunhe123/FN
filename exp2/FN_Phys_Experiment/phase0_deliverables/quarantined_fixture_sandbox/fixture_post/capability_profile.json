@@ -1,6 +1,7 @@
 {
-  "schema_version": "10axis_v2_honest",
+  "schema_version": "10axis_v3_honest",
   "phase_scope": "Phase_0_Infrastructure_Only",
+  "dimensions_count": 10,
   "axes": [
     {"axis": 0, "name": "VM_4Carrier_Core_Smoke", "kind": "phase0_kernel_probe", "status": "PASS", "score": 1.0},
     {"axis": 1, "name": "ExactRat_Arithmetic_Probe", "kind": "phase0_kernel_probe", "status": "PASS", "score": 1.0},

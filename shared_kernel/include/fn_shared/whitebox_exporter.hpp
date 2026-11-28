@@ -14,8 +14,8 @@ namespace fn_shared {
 
 struct SnapshotExportConfig {
     std::string schema_version{"FN-v2.3-Final"};
-    bool include_physx_files{false}; // false -> 41 core files; true -> 51 PhysX+CrossDomain files
-    std::filesystem::path prev_cow_genome_path{}; // Optional previous .fngenome for true append-only CoW
+    bool include_physx_files{false};
+    std::filesystem::path prev_cow_genome_path{};
     std::vector<EvolutionEvent> events{};
     std::string compiled_so_flags{"-std=c++20 -O2 -shared -fPIC -g0 -fno-ident -Wall -Wextra -Werror"};
 };
@@ -62,6 +62,7 @@ inline std::string knowledge_name(KnowledgeStatus k) noexcept {
         case KnowledgeStatus::ActiveWithBoundary: return "ActiveWithBoundary";
         case KnowledgeStatus::SupersededKeepHistory: return "SupersededKeepHistory";
         case KnowledgeStatus::Refuted: return "Refuted";
+        case KnowledgeStatus::CandidateUnverified: return "CandidateUnverified";
     }
     return "Unknown";
 }
@@ -96,7 +97,6 @@ inline std::string op_name(AstOp op) noexcept {
     return "Unknown";
 }
 
-// Honest 10-Axis Capability Profiler: executes Phase-0 mechanism checks, marks unimplemented Phase-I axes explicitly!
 inline std::string build_honest_capability_profile_json(const SystemState& s) {
     bool c0_core_vm = false;
     {
@@ -118,14 +118,20 @@ inline std::string build_honest_capability_profile_json(const SystemState& s) {
     bool c3_certs_bound = true;
     for (const auto& c : s.certs) {
         bool match = false;
-        for (const auto& o : s.organs) if (o.id == c.organ_id && o.ast_sha256 == c.target_ast_sha256) match = true;
+        for (const auto& o : s.organs) {
+            if (o.id == c.organ_id && o.ast_sha256 == c.target_ast_sha256 &&
+                c.referee_receipt_sha256 == compute_trusted_referee_receipt(o, c)) {
+                match = true;
+            }
+        }
         if (!match) c3_certs_bound = false;
     }
 
     std::ostringstream os;
     os << "{\n"
-       << "  \"schema_version\": \"10axis_v2_honest\",\n"
+       << "  \"schema_version\": \"10axis_v3_honest\",\n"
        << "  \"phase_scope\": \"Phase_0_Infrastructure_Only\",\n"
+       << "  \"dimensions_count\": 10,\n"
        << "  \"axes\": [\n"
        << "    {\"axis\": 0, \"name\": \"VM_4Carrier_Core_Smoke\", \"kind\": \"phase0_kernel_probe\", \"status\": \"" << (c0_core_vm ? "PASS" : "FAIL") << "\", \"score\": " << (c0_core_vm ? "1.0" : "0.0") << "},\n"
        << "    {\"axis\": 1, \"name\": \"ExactRat_Arithmetic_Probe\", \"kind\": \"phase0_kernel_probe\", \"status\": \"" << (c1_rat_vm ? "PASS" : "FAIL") << "\", \"score\": " << (c1_rat_vm ? "1.0" : "0.0") << "},\n"
@@ -156,26 +162,27 @@ inline void export_full_snapshot(
     std::filesystem::create_directories(dir / "proof_certificates");
     std::filesystem::create_directories(dir / "events");
 
-    // 1. Canonicalize AST hashes & timestamps before CoW L2 commit
     for (auto& o : state.organs) o.ast_sha256 = canonical_ast_sha256(o.ast);
     if (state.constitution_sha256.empty() && std::filesystem::exists(constitution_dir)) {
         state.constitution_sha256 = compute_constitution_aggregate_sha256(constitution_dir);
     }
 
-    // 2. Append-only persistent CoW .fngenome + identical genome.kraft.bin
+    // Remove stale unlisted files in snapshot dir before regenerating clean set
+    for (const auto& entry : std::filesystem::directory_iterator(dir)) {
+        if (entry.is_regular_file()) std::filesystem::remove(entry.path());
+    }
+
     std::filesystem::path fngenome_path = dir / "genome.fngenome";
-    if (std::filesystem::exists(fngenome_path)) std::filesystem::remove(fngenome_path);
     const std::filesystem::path* prev_ptr = (!cfg.prev_cow_genome_path.empty() && std::filesystem::exists(cfg.prev_cow_genome_path))
-        ? &cfg.prev_cow_genome_path
-        : nullptr;
+        ? &cfg.prev_cow_genome_path : nullptr;
     std::vector<uint8_t> kraft_bytes;
     auto page_sums = FnCowPageStore::commit_cow_epoch(fngenome_path, prev_ptr, state, kraft_bytes);
     write_binary_file(dir / "genome.kraft.bin", kraft_bytes);
 
+    auto cold_post = FnCowPageStore::verify_and_extract_cold_image(fngenome_path);
     uint64_t cbits = compute_constitution_bits(constitution_dir);
     auto mdl = compute_mdl_and_verify_kraft(state, cbits);
 
-    // 3. Emit strict native C++20 module & compile to executable.so (with zero debug symbols)
     std::string gen_cpp = emit_native_cpp_module(state);
     write_text_file(dir / "generated.cpp", gen_cpp);
     std::filesystem::path so_path = dir / "executable.so";
@@ -185,7 +192,6 @@ inline void export_full_snapshot(
         throw std::runtime_error("Native shared library compilation failed: " + compile_cmd);
     }
 
-    // 4. Write full payload event_stream.jsonl & metadata
     write_full_event_stream_jsonl(dir / "events" / "event_stream.jsonl", cfg.events);
 
     std::string state_sha = compute_state_canonical_sha256(state);
@@ -199,6 +205,7 @@ inline void export_full_snapshot(
            << "  \"constitution_sha256\": \"" << state.constitution_sha256 << "\",\n"
            << "  \"state_canonical_sha256\": \"" << state_sha << "\",\n"
            << "  \"num_organs\": " << state.organs.size() << ",\n"
+           << "  \"num_learner_organs\": " << state.learner_state.learner_organs.size() << ",\n"
            << "  \"num_laws\": " << state.laws.size() << ",\n"
            << "  \"num_algebras\": " << state.algebras.size() << ",\n"
            << "  \"num_quotients\": " << state.quotients.size() << ",\n"
@@ -217,7 +224,7 @@ inline void export_full_snapshot(
     write_text_file(dir / "environment.lock",
         "compiler=g++ C++20\nlean=4.36.0\ndsl_tier=" +
         std::string(state.dsl_tier == DslTier::Core11 ? "Core11" : "Memory15") +
-        "\ncow_store=append_only_v2\n");
+        "\ncow_store=posix_append_only_v3\n");
     write_text_file(dir / "rng_state.json",
         "{\n  \"seed\": " + std::to_string(state.rng_state.seed) +
         ",\n  \"s0\": " + std::to_string(state.rng_state.s0) +
@@ -229,6 +236,8 @@ inline void export_full_snapshot(
            << ",\n  \"hypotheses_tested\": " << state.search_state.hypotheses_tested
            << ",\n  \"active_max_nodes\": " << state.search_state.active_max_nodes
            << ",\n  \"active_lambda\": " << state.search_state.active_lambda
+           << ",\n  \"splitmix64_seed\": " << state.learner_state.splitmix64_seed
+           << ",\n  \"splitmix64_state\": " << state.learner_state.splitmix64_state
            << ",\n  \"frontier_items\": [";
         for (size_t i = 0; i < state.search_state.frontier_items.size(); ++i) {
             ss << "\"" << escape_json(state.search_state.frontier_items[i]) << "\""
@@ -237,34 +246,60 @@ inline void export_full_snapshot(
         ss << "]\n}\n";
         write_text_file(dir / "search_state.json", ss.str());
     }
-    write_text_file(dir / "learning_mechanism.json",
-        "{\n  \"learner_stage\": " + std::to_string(state.learner_state.learner_stage) +
-        ",\n  \"probe_mask\": " + std::to_string(state.learner_state.probe_mask) +
-        ",\n  \"total_steps\": " + std::to_string(state.learner_state.total_steps) +
-        ",\n  \"mdl_bits_budget\": " + std::to_string(state.learner_state.mdl_bits_budget) +
-        ",\n  \"active_policy\": \"" + escape_json(state.learner_state.active_policy) + "\"\n}\n");
+    {
+        const auto& lr = state.learner_state;
+        std::ostringstream lms;
+        lms << "{\n"
+            << "  \"representation\": \"open_ended_executable_learner_organ_network\",\n"
+            << "  \"stage_id\": " << static_cast<unsigned>(lr.stage_id) << ",\n"
+            << "  \"active_policy\": \"" << escape_json(lr.active_policy) << "\",\n"
+            << "  \"bottleneck_guidance_enabled\": " << (lr.bottleneck_guidance_enabled ? "true" : "false") << ",\n"
+            << "  \"mdl_bits_budget\": " << lr.mdl_bits_budget << ",\n"
+            << "  \"topology_signature\": " << lr.topology_signature() << ",\n"
+            << "  \"learner_organs\": [\n";
+        for (size_t i = 0; i < lr.learner_organs.size(); ++i) {
+            const auto& lo = lr.learner_organs[i];
+            lms << "    {\"id\": " << lo.id << ", \"label\": \"" << escape_json(lo.label)
+                << "\", \"role\": \"" << learner_role_name(lo.role)
+                << "\", \"knowledge\": \"" << knowledge_name(lo.knowledge)
+                << "\", \"ast_sha256\": \"" << lo.ast_sha256 << "\"}"
+                << (i + 1 < lr.learner_organs.size() ? "," : "") << "\n";
+        }
+        lms << "  ],\n  \"topology_edges\": [\n";
+        for (size_t i = 0; i < lr.topology_edges.size(); ++i) {
+            const auto& te = lr.topology_edges[i];
+            lms << "    {\"from\": " << te.from_organ_id << ", \"to\": " << te.to_organ_id
+                << ", \"channel\": \"" << escape_json(te.channel) << "\"}"
+                << (i + 1 < lr.topology_edges.size() ? "," : "") << "\n";
+        }
+        lms << "  ]\n}\n";
+        write_text_file(dir / "learning_mechanism.json", lms.str());
+    }
     write_text_file(dir / "learning_mechanism.md",
-        "# Learning Mechanism State\n\n- Policy: `" + state.learner_state.active_policy +
-        "`\n- Learner stage: `" + std::to_string(state.learner_state.learner_stage) +
-        "`\n- Total steps: `" + std::to_string(state.learner_state.total_steps) +
+        "# Learning Mechanism State\n\n- Representation: `open_ended_executable_learner_organ_network`\n- Policy: `" + state.learner_state.active_policy +
+        "`\n- Learner organs: `" + std::to_string(state.learner_state.learner_organs.size()) +
+        "` | Topology edges: `" + std::to_string(state.learner_state.topology_edges.size()) +
         "`\n- Autonomous Phase-I discovery status: `NOT_STARTED` (Phase 0 infrastructure only)\n");
     write_text_file(dir / "capability_profile.json", build_honest_capability_profile_json(state));
 
-    // 5. Complete Organs & Full ASTs
     {
         std::ostringstream oj, aj;
         oj << "{\n  \"organs\": [\n";
         aj << "{\n  \"programs\": [\n";
         for (size_t i = 0; i < state.organs.size(); ++i) {
             const auto& o = state.organs[i];
+            uint32_t l2_start = 0u, l2_cnt = 0u;
+            for (const auto& ex : cold_post.organ_dir) {
+                if (ex.organ_id == o.id) { l2_start = ex.l2_start_page; l2_cnt = ex.l2_page_count; break; }
+            }
             std::string l2_sha = sha256_bytes_hex(FnCowPageStore::serialize_organ_l2_bytes(o));
             oj << "    {\"id\": " << o.id
                << ", \"name\": \"" << escape_json(o.name) << "\""
                << ", \"mut_stage\": \"" << mut_stage_name(o.mut_stage) << "\""
                << ", \"knowledge\": \"" << knowledge_name(o.knowledge) << "\""
                << ", \"birth_epoch\": " << o.birth_epoch
-               << ", \"l2_start_page\": " << o.l2_start_page
-               << ", \"l2_page_count\": " << o.l2_page_count
+               << ", \"l2_start_page\": " << l2_start
+               << ", \"l2_page_count\": " << l2_cnt
                << ", \"ast_sha256\": \"" << o.ast_sha256 << "\""
                << ", \"payload_sha256\": \"" << l2_sha << "\""
                << ", \"parents\": [";
@@ -293,7 +328,6 @@ inline void export_full_snapshot(
         write_text_file(dir / "ast_full.json", aj.str());
     }
 
-    // 6. Real non-stub Learned Laws, Algebras, Quotients, Certs, Triad, Hypothesis Graph
     {
         std::ostringstream lw;
         lw << "{\n  \"laws\": [\n";
@@ -345,6 +379,9 @@ inline void export_full_snapshot(
                << ", \"non_trivial\": " << (q.non_trivial ? "true" : "false")
                << ", \"surjective\": " << (q.surjective ? "true" : "false")
                << ", \"bound_organ_id\": " << q.bound_organ_id
+               << ", \"full_dynamics_organ_id\": " << q.full_dynamics_organ_id
+               << ", \"projection_organ_id\": " << q.projection_organ_id
+               << ", \"quotient_dynamics_organ_id\": " << q.quotient_dynamics_organ_id
                << ", \"lean_theorem\": \"" << escape_json(q.lean_theorem) << "\""
                << ", \"cert_labels\": [";
             for (size_t k = 0; k < q.cert_labels.size(); ++k) qt << "\"" << escape_json(q.cert_labels[k]) << "\"" << (k + 1 < q.cert_labels.size() ? ", " : "");
@@ -361,11 +398,14 @@ inline void export_full_snapshot(
             const auto& c = state.certs[i];
             ct << "    {\"organ_id\": " << c.organ_id
                << ", \"target_ast_sha256\": \"" << c.target_ast_sha256 << "\""
+               << ", \"spec_kind\": \"" << cert_spec_name(c.spec_kind) << "\""
+               << ", \"domain_guard\": \"" << escape_json(c.domain_guard) << "\""
                << ", \"semantic\": \"" << cert_grade_name(c.semantic) << "\""
                << ", \"safety\": \"" << cert_grade_name(c.safety) << "\""
                << ", \"termination\": \"" << cert_grade_name(c.termination) << "\""
                << ", \"resource\": \"" << cert_grade_name(c.resource) << "\""
                << ", \"lean_theorem\": \"" << escape_json(c.lean_theorem) << "\""
+               << ", \"referee_receipt_sha256\": \"" << c.referee_receipt_sha256 << "\""
                << ", \"max_nodes_checked\": " << c.max_nodes_checked
                << ", \"max_ticks_bound\": " << c.max_ticks_bound << "}"
                << (i + 1 < state.certs.size() ? "," : "") << "\n";
@@ -426,12 +466,12 @@ inline void export_full_snapshot(
         write_text_file(dir / "mathematical_structure.md", mmd.str());
     }
 
-    // 7. Topology, Pages, Routing, Utility, Attention, Metrics
     {
         int n_nodes = 0;
         for (const auto& o : state.organs) n_nodes += static_cast<int>(o.ast.nodes.size());
         write_text_file(dir / "topology.json",
             "{\n  \"organ_count\": " + std::to_string(state.organs.size()) +
+            ",\n  \"learner_organ_count\": " + std::to_string(state.learner_state.learner_organs.size()) +
             ",\n  \"total_ast_nodes\": " + std::to_string(n_nodes) +
             ",\n  \"routing_count\": " + std::to_string(state.routing_table.size()) + "\n}\n");
     }
@@ -471,6 +511,7 @@ inline void export_full_snapshot(
         for (size_t i = 0; i < state.organs.size(); ++i) {
             const auto& o = state.organs[i];
             ut << "    {\"organ_id\": " << o.id << ", \"mut_stage\": \"" << mut_stage_name(o.mut_stage)
+               << "\", \"knowledge\": \"" << knowledge_name(o.knowledge)
                << "\", \"ast_nodes\": " << o.ast.nodes.size() << "}" << (i + 1 < state.organs.size() ? "," : "") << "\n";
         }
         ut << "  ]\n}\n";
@@ -481,10 +522,10 @@ inline void export_full_snapshot(
         ",\n  \"l_active_bits\": " + std::to_string(mdl.l_active_bits) +
         ",\n  \"l_archive_bits\": " + std::to_string(mdl.l_archive_bits) +
         ",\n  \"l_total_bits\": " + std::to_string(mdl.l_total_bits) +
+        ",\n  \"l_learner_bits\": " + std::to_string(mdl.l_learner_bits) +
         ",\n  \"kraft_roundtrip_ok\": " + std::string(mdl.kraft_roundtrip_ok ? "true" : "false") +
         ",\n  \"prefix_free_canary_ok\": " + std::string(mdl.prefix_free_canary_ok ? "true" : "false") + "\n}\n");
 
-    // 8. Real DOT graphs with nodes & edges!
     {
         std::ostringstream dep, lin;
         dep << "digraph Dependencies {\n";
@@ -518,7 +559,6 @@ inline void export_full_snapshot(
         write_text_file(dir / "lineage_graph.dot", lin.str());
     }
 
-    // 9. Data-driven SVGs & HTML report
     {
         std::ostringstream svg_top, svg_net, svg_diff;
         int w = std::max(480, static_cast<int>(state.organs.size()) * 160 + 120);
@@ -557,18 +597,19 @@ inline void export_full_snapshot(
         std::ostringstream html;
         html << "<!doctype html><html><head><meta charset=\"utf-8\"><title>FN Whitebox " << escape_json(state.stage_name)
              << "</title></head><body><h1>" << escape_json(state.stage_name) << " (epoch=" << state.epoch << ")</h1>"
-             << "<p>Organs=" << state.organs.size() << " Algebras=" << state.algebras.size()
-             << " Quotients=" << state.quotients.size() << " Merges=" << state.cross_domain_merges.size()
-             << " Bindings=" << state.transfer_bindings.size() << "</p></body></html>\n";
+             << "<p>Organs=" << state.organs.size() << " LearnerOrgans=" << state.learner_state.learner_organs.size()
+             << " Algebras=" << state.algebras.size() << " Quotients=" << state.quotients.size()
+             << " Merges=" << state.cross_domain_merges.size() << " Bindings=" << state.transfer_bindings.size()
+             << "</p></body></html>\n";
         write_text_file(dir / "whitebox_report.html", html.str());
     }
 
-    // 10. JSONL Ledgers (provenance, counterexamples, budget, negative transfer)
     {
-        std::ostringstream prv, cex, bgt;
+        std::ostringstream prv, cex, bgt, ntj;
         for (const auto& p : state.provenance) {
             prv << "{\"seq\":" << p.seq_no << ",\"kind\":\"" << escape_json(p.artifact_kind)
                 << "\",\"id\":" << p.artifact_id << ",\"origin\":\"" << escape_json(p.origin)
+                << "\",\"event\":\"" << escape_json(p.source_event_id)
                 << "\",\"sha256\":\"" << p.evidence_sha256 << "\"}\n";
         }
         for (const auto& ce : state.counterexamples) {
@@ -578,15 +619,27 @@ inline void export_full_snapshot(
                 << "\",\"observed\":\"" << escape_json(ce.observed_str)
                 << "\",\"resolved\":" << (ce.resolved ? "true" : "false") << "}\n";
         }
-        bgt << "{\"epoch\":" << state.epoch << ",\"active_bits\":" << mdl.l_active_bits
-            << ",\"archive_bits\":" << mdl.l_archive_bits << ",\"total_bits\":" << mdl.l_total_bits << "}\n";
+        for (const auto& bl : state.budget_ledger) {
+            bgt << "{\"seq\":" << bl.seq_no << ",\"event\":\"" << escape_json(bl.event_id)
+                << "\",\"epoch\":" << bl.epoch << ",\"cands\":" << bl.candidates_evaluated
+                << ",\"ticks\":" << bl.vm_ticks_spent << ",\"lean\":" << bl.lean_checks_run
+                << ",\"mdl_after\":" << bl.mdl_active_after << "}\n";
+        }
+        if (state.budget_ledger.empty() && state.epoch > 0u) {
+            bgt << "{\"epoch\":" << state.epoch << ",\"active_bits\":" << mdl.l_active_bits
+                << ",\"archive_bits\":" << mdl.l_archive_bits << ",\"total_bits\":" << mdl.l_total_bits << "}\n";
+        }
+        for (const auto& nt : state.negative_transfers) {
+            ntj << "{\"event\":\"" << escape_json(nt.event_id) << "\",\"epoch\":" << nt.epoch
+                << ",\"cand\":\"" << escape_json(nt.candidate_id) << "\",\"probe\":\"" << escape_json(nt.probe_id)
+                << "\",\"action\":\"" << escape_json(nt.action_taken) << "\"}\n";
+        }
         write_text_file(dir / "provenance.jsonl", prv.str());
         write_text_file(dir / "counterexamples.jsonl", cex.str());
         write_text_file(dir / "budget_trace.jsonl", bgt.str());
-        write_text_file(dir / "negative_transfer.jsonl", "");
+        write_text_file(dir / "negative_transfer.jsonl", ntj.str());
     }
 
-    // 11. Optional +10 PhysX & Cross-Domain whitebox files (51 total)
     if (cfg.include_physx_files) {
         {
             std::ostringstream cdl;
@@ -648,7 +701,6 @@ inline void export_full_snapshot(
             "{\n  \"carriers\": [\"Int128\", \"ModM\", \"ExactRat\", \"IntervalQ64_64\"]\n}\n");
     }
 
-    // 12. Last: snapshot.sha256 covering ALL files inside snapshot dir!
     std::vector<std::filesystem::path> all_files;
     for (const auto& e : std::filesystem::recursive_directory_iterator(dir)) {
         if (e.is_regular_file() && e.path().filename() != "snapshot.sha256") all_files.push_back(e.path());
@@ -685,7 +737,10 @@ inline SnapshotDiffSummary export_snapshot_diff(
 
     ColdImageInspectResult ci_pre = FnCowPageStore::verify_and_extract_cold_image(pre_dir / "genome.fngenome");
     ColdImageInspectResult ci_post = FnCowPageStore::verify_and_extract_cold_image(post_dir / "genome.fngenome");
-    bool l2_ok = ci_pre.valid && ci_post.valid;
+    uint32_t prefix_pages_checked = 0u;
+    bool prefix_ok = FnCowPageStore::verify_prefix_pages_immutable(
+        pre_dir / "genome.fngenome", post_dir / "genome.fngenome", prefix_pages_checked);
+    bool l2_ok = ci_pre.valid && ci_post.valid && prefix_ok && (prefix_pages_checked > 0u);
     for (const auto& pe : ci_pre.organ_dir) {
         bool matched = false;
         for (const auto& qe : ci_post.organ_dir) {
@@ -724,6 +779,7 @@ inline SnapshotDiffSummary export_snapshot_diff(
        << "  \"pre_bindings\": " << pre_s.transfer_bindings.size() << ", \"post_bindings\": " << post_s.transfer_bindings.size() << ", \"delta_bindings\": " << d.delta_bindings << ",\n"
        << "  \"pre_active_bits\": " << m_pre.l_active_bits << ", \"post_active_bits\": " << m_post.l_active_bits << ", \"delta_active_bits\": " << d.delta_active_bits << ",\n"
        << "  \"pre_archive_bits\": " << m_pre.l_archive_bits << ", \"post_archive_bits\": " << m_post.l_archive_bits << ", \"delta_archive_bits\": " << d.delta_archive_bits << ",\n"
+       << "  \"physical_prefix_pages_immutable\": " << prefix_pages_checked << ",\n"
        << "  \"write_once_l2_immutability_ok\": " << (d.write_once_l2_ok ? "true" : "false") << "\n"
        << "}\n";
     write_text_file(out_dir / "structure_diff.json", js.str());
@@ -742,7 +798,7 @@ inline SnapshotDiffSummary export_snapshot_diff(
         << "<text x=\"16\" y=\"136\" font-family=\"monospace\" font-size=\"13\">L_active_bits: " << m_pre.l_active_bits << " -&gt; " << m_post.l_active_bits
         << " (delta " << d.delta_active_bits << ") | L_archive_bits: " << m_pre.l_archive_bits << " -&gt; " << m_post.l_archive_bits << "</text>\n"
         << "<text x=\"16\" y=\"166\" font-family=\"monospace\" font-size=\"13\" fill=\"" << (l2_ok ? "#1b5e20" : "#b71c1c")
-        << "\">L2 Page Immortality (.fngenome offsets+SHA): " << (l2_ok ? "VERIFIED_IMMUTABLE" : "FAILED") << "</text>\n"
+        << "\">Physical Prefix + L2 Immortality (" << prefix_pages_checked << " pages): " << (l2_ok ? "VERIFIED_IMMUTABLE" : "FAILED") << "</text>\n"
         << "</svg>\n";
     write_text_file(out_dir / "structure_diff.svg", svg.str());
     return d;
