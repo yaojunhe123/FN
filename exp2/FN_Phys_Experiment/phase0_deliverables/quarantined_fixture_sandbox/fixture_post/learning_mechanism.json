@@ -1,12 +1,19 @@
 {
   "representation": "open_ended_executable_learner_organ_network",
-  "stage_id": 0,
-  "active_policy": "phase0_frozen_C0_cleanroom",
-  "bottleneck_guidance_enabled": false,
-  "mdl_bits_budget": 0,
-  "topology_signature": 0,
+  "stage_id": 1,
+  "active_policy": "phase0_4role_wired_topology_fixture",
+  "bottleneck_guidance_enabled": true,
+  "mdl_bits_budget": 256,
+  "topology_signature": 3146769,
   "learner_organs": [
+    {"id": 0, "label": "diag_feature_0", "role": "DiagnosticFeatureExtractor", "knowledge": "Verified", "ast_sha256": "4859d6c789a2531ff6faa5b100aa217b6d00af82b75ff5a29bded3c5b26e5501"},
+    {"id": 1, "label": "macro_hole0_1", "role": "SubtermGeneratorMacro", "knowledge": "Verified", "ast_sha256": "0962bc93b923391ed870fa9905ffb789620776774551e865ea276b84e2c003a1"},
+    {"id": 2, "label": "prune_filter_2", "role": "PruningFilter", "knowledge": "Verified", "ast_sha256": "786e6652897c4ce288577c5c96979edb72072aa0e0d8117c9e245b675f6d7af9"},
+    {"id": 3, "label": "score_policy_3", "role": "CandidateScoringPolicy", "knowledge": "Verified", "ast_sha256": "009d9b1cc630718df77fac9310df8fe0b6d9e8fa99ab833628a58b9b3e83521f"}
   ],
   "topology_edges": [
+    {"from": 0, "to": 1, "channel": "feature_to_macro"},
+    {"from": 0, "to": 2, "channel": "feature_to_filter"},
+    {"from": 0, "to": 3, "channel": "feature_to_scorer"}
   ]
 }

@@ -1,6 +1,6 @@
 {
   "pages": [
-    {"page_id": 1, "role": "Superblock_Tx1", "mutability": "atomic_alternating_cow", "entries": 1, "crc32": 2655613672},
-    {"page_id": 2, "role": "FullKraftStateBlob", "mutability": "append_only_snapshot_data", "entries": 180, "crc32": 2950641331}
+    {"page_id": 1, "role": "Superblock_Tx1", "mutability": "atomic_alternating_cow", "entries": 1, "crc32": 4157401765},
+    {"page_id": 2, "role": "FullKraftStateBlob", "mutability": "append_only_snapshot_data", "entries": 180, "crc32": 4221471857}
   ]
 }

@@ -141,6 +141,13 @@ inline std::string emit_native_cpp_module(const SystemState& state) {
         targets.push_back({o.id, &o.ast});
     }
     for (const auto& lo : state.learner_state.learner_organs) {
+        if (lo.role == LearnerOrganRole::SubtermGeneratorMacro) continue;
+        bool has_hole = (lo.ast.default_carrier == CarrierTag::TypeVar);
+        for (const auto& nd : lo.ast.nodes) {
+            if (nd.carrier == CarrierTag::TypeVar ||
+                (nd.op == AstOp::Var && nd.subop >= kPatternHoleBase)) has_hole = true;
+        }
+        if (has_hole) continue;
         validate_ast_for_codegen(lo.ast, lo.ast.root, &state.organs);
         targets.push_back({100000u + lo.id, &lo.ast});
     }

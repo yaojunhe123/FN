@@ -760,6 +760,58 @@ static NativeVal eval_organ_100000(NativeCtx& ctx, const NativeVal* args, size_t
     return fn(fn, 3);
 }
 
+static NativeVal eval_organ_100002(NativeCtx& ctx, const NativeVal* args, size_t argc, const __int128* arr, size_t arr_len) {
+    (void)args; (void)argc; (void)arr; (void)arr_len;
+    auto fn = [&](auto& self, int32_t nid) -> NativeVal {
+        if (ctx.status != 0) return {};
+        if (!tick_ok(ctx)) return {};
+        switch (nid) {
+        case 0: {
+            if (3u < argc) return args[3u];
+            return ctx.slots[3u];
+        }
+        case 1: {
+            NativeVal v{}; v.lanes[0] = static_cast<__int128>(16LL); return v;
+        }
+        case 2: {
+            NativeVal a = self(self, 0);
+            NativeVal b = self(self, 1);
+            if (ctx.status != 0) return {};
+            NativeVal r{};
+            r.lanes[0] = (a.lanes[0] < b.lanes[0]) ? 1 : 0; return r;
+        }
+        default: ctx.status = 4; return {};
+        }
+    };
+    return fn(fn, 2);
+}
+
+static NativeVal eval_organ_100003(NativeCtx& ctx, const NativeVal* args, size_t argc, const __int128* arr, size_t arr_len) {
+    (void)args; (void)argc; (void)arr; (void)arr_len;
+    auto fn = [&](auto& self, int32_t nid) -> NativeVal {
+        if (ctx.status != 0) return {};
+        if (!tick_ok(ctx)) return {};
+        switch (nid) {
+        case 0: {
+            NativeVal v{}; v.lanes[0] = static_cast<__int128>(100LL); return v;
+        }
+        case 1: {
+            if (3u < argc) return args[3u];
+            return ctx.slots[3u];
+        }
+        case 2: {
+            NativeVal a = self(self, 0);
+            NativeVal b = self(self, 1);
+            if (ctx.status != 0) return {};
+            NativeVal r{};
+            if (__builtin_sub_overflow(a.lanes[0], b.lanes[0], &r.lanes[0])) { ctx.status = 1; return {}; } return r;
+        }
+        default: ctx.status = 4; return {};
+        }
+    };
+    return fn(fn, 2);
+}
+
 static NativeVal eval_organ_dispatch(NativeCtx& ctx, uint32_t oid, const NativeVal* args, size_t argc, const __int128* arr, size_t arr_len) {
     (void)ctx; (void)args; (void)argc; (void)arr; (void)arr_len;
     switch (oid) {
@@ -772,6 +824,8 @@ static NativeVal eval_organ_dispatch(NativeCtx& ctx, uint32_t oid, const NativeV
         case 10008u: return eval_organ_10008(ctx, args, argc, arr, arr_len);
         case 10004u: return eval_organ_10004(ctx, args, argc, arr, arr_len);
         case 100000u: return eval_organ_100000(ctx, args, argc, arr, arr_len);
+        case 100002u: return eval_organ_100002(ctx, args, argc, arr, arr_len);
+        case 100003u: return eval_organ_100003(ctx, args, argc, arr, arr_len);
         default: ctx.status = 4; return {};
     }
 }

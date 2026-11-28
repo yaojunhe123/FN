@@ -1,5 +1,5 @@
 {
-  "events_total": 16, "disk_only_replay_ok": true, "steps": [
+  "events_total": 17, "disk_only_replay_ok": true, "steps": [
     {"seq": 0, "id": "ev00_birth_slow", "type": "OrganBirth", "prev_ok": true, "post_ok": true, "kraft_ok": true},
     {"seq": 1, "id": "ev01_cert_0", "type": "CertAttached", "prev_ok": true, "post_ok": true, "kraft_ok": true},
     {"seq": 2, "id": "ev02_birth_mod7", "type": "OrganBirth", "prev_ok": true, "post_ok": true, "kraft_ok": true},
@@ -14,7 +14,8 @@
     {"seq": 11, "id": "ev11_birth_mod13", "type": "OrganBirth", "prev_ok": true, "post_ok": true, "kraft_ok": true},
     {"seq": 12, "id": "ev12_cert_5", "type": "CertAttached", "prev_ok": true, "post_ok": true, "kraft_ok": true},
     {"seq": 13, "id": "ev13_algebra_rot", "type": "AlgebraRegistered", "prev_ok": true, "post_ok": true, "kraft_ok": true},
-    {"seq": 14, "id": "ev14_supersede_0", "type": "OrganSuperseded", "prev_ok": true, "post_ok": true, "kraft_ok": true},
-    {"seq": 15, "id": "ev15_reroute_to_2", "type": "RouteUpdated", "prev_ok": true, "post_ok": true, "kraft_ok": true}
+    {"seq": 14, "id": "ev13b_learner_4role", "type": "LearnerEvolved", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 15, "id": "ev14_supersede_0", "type": "OrganSuperseded", "prev_ok": true, "post_ok": true, "kraft_ok": true},
+    {"seq": 16, "id": "ev15_reroute_to_2", "type": "RouteUpdated", "prev_ok": true, "post_ok": true, "kraft_ok": true}
   ]
 }

@@ -2,8 +2,10 @@
 
 #include "fn_shared_bridge.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <map>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -23,6 +25,8 @@ struct CarrierBindingSpec {
     fn_shared::CarrierTag carrier{fn_shared::CarrierTag::ModM};
     uint64_t modulus{0};
     std::vector<fn_shared::AstProgram> hole_fillers{};
+
+    bool operator==(const CarrierBindingSpec& o) const noexcept = default;
 };
 
 struct InstantiatedSchemaResult {
@@ -169,6 +173,60 @@ inline AntiUnifyResult anti_unify_pair(const fn_shared::AstProgram& a, const fn_
 inline InstantiatedSchemaResult instantiate_schema(
     const fn_shared::AstProgram& schema,
     const CarrierBindingSpec& spec) {
+    if (schema.root < 0 || schema.nodes.empty()) {
+        throw std::runtime_error("instantiate_schema requires valid schema AST");
+    }
+    if (spec.carrier == fn_shared::CarrierTag::TypeVar) {
+        throw std::runtime_error("instantiate_schema rejects unresolved TypeVar target carrier");
+    }
+    if (spec.carrier == fn_shared::CarrierTag::ModM && spec.modulus == 0u) {
+        throw std::runtime_error("instantiate_schema requires nonzero modulus for ModM target carrier");
+    }
+
+    // P1-05: Collect exact pattern hole indices in schema and enforce exact contiguous filler count & soundness
+    std::set<size_t> used_holes;
+    for (const auto& nd : schema.nodes) {
+        if (nd.op == fn_shared::AstOp::Var && nd.subop >= fn_shared::kPatternHoleBase) {
+            used_holes.insert(static_cast<size_t>(nd.subop - fn_shared::kPatternHoleBase));
+        }
+    }
+    if (!used_holes.empty()) {
+        size_t max_h = *used_holes.rbegin();
+        if (max_h + 1u != used_holes.size()) {
+            throw std::runtime_error("Schema pattern hole indices are non-contiguous");
+        }
+    }
+    if (spec.hole_fillers.size() != used_holes.size()) {
+        throw std::runtime_error("Hole filler count mismatch (expected=" + std::to_string(used_holes.size()) +
+                                 ", got=" + std::to_string(spec.hole_fillers.size()) + ")");
+    }
+    for (size_t hi = 0u; hi < spec.hole_fillers.size(); ++hi) {
+        const auto& f = spec.hole_fillers[hi];
+        if (f.root < 0 || f.nodes.empty()) {
+            throw std::runtime_error("Empty/invalid filler AST at hole " + std::to_string(hi));
+        }
+        if (static_cast<uint8_t>(f.dsl_tier) > static_cast<uint8_t>(schema.dsl_tier)) {
+            throw std::runtime_error("Filler DSL tier exceeds schema tier at hole " + std::to_string(hi));
+        }
+        if (f.default_carrier != spec.carrier) {
+            throw std::runtime_error("Filler carrier mismatch against binding spec at hole " + std::to_string(hi));
+        }
+        if (spec.carrier == fn_shared::CarrierTag::ModM && f.default_modulus != spec.modulus) {
+            throw std::runtime_error("Filler modulus mismatch against ModM binding spec at hole " + std::to_string(hi));
+        }
+        for (const auto& fnd : f.nodes) {
+            if (fnd.carrier == fn_shared::CarrierTag::TypeVar || fnd.carrier != spec.carrier) {
+                throw std::runtime_error("Filler contains TypeVar or mismatched node carrier at hole " + std::to_string(hi));
+            }
+            if (spec.carrier == fn_shared::CarrierTag::ModM && fnd.modulus != 0u && fnd.modulus != spec.modulus) {
+                throw std::runtime_error("Filler contains mismatched ModM node modulus at hole " + std::to_string(hi));
+            }
+            if (fnd.op == fn_shared::AstOp::Var && fnd.subop >= fn_shared::kPatternHoleBase) {
+                throw std::runtime_error("Filler contains nested unresolved pattern hole at hole " + std::to_string(hi));
+            }
+        }
+    }
+
     InstantiatedSchemaResult out;
     out.concrete_ast.param_argc = schema.param_argc;
     out.concrete_ast.return_arity = schema.return_arity;
@@ -194,11 +252,7 @@ inline InstantiatedSchemaResult instantiate_schema(
                 if (fmap.count(fnid)) return fmap[fnid];
                 ++traversal_steps;
                 fn_shared::AstNode fnd = filler.nodes[static_cast<size_t>(fnid)];
-                if (fnd.carrier == fn_shared::CarrierTag::TypeVar ||
-                    fnd.carrier != spec.carrier || fnd.modulus != spec.modulus) {
-                    fnd.carrier = spec.carrier;
-                    fnd.modulus = spec.modulus;
-                }
+                if (fnd.modulus == 0u && spec.modulus != 0u) fnd.modulus = spec.modulus;
                 for (int k = 0; k < 4; ++k) fnd.ch[static_cast<size_t>(k)] = cf(cf, fnd.ch[static_cast<size_t>(k)]);
                 int32_t new_id = out.concrete_ast.add(fnd);
                 fmap[fnid] = new_id;
@@ -216,17 +270,22 @@ inline InstantiatedSchemaResult instantiate_schema(
     };
 
     out.concrete_ast.root = inst_rec(inst_rec, schema.root);
+    for (const auto& nd : out.concrete_ast.nodes) {
+        if (nd.carrier == fn_shared::CarrierTag::TypeVar ||
+            (nd.op == fn_shared::AstOp::Var && nd.subop >= fn_shared::kPatternHoleBase)) {
+            throw std::runtime_error("Instantiated concrete AST still contains unresolved TypeVar or hole");
+        }
+    }
 
-    // Real Kraft bit cost measured from CarrierBindingSpec BitWriter serialization + verified BitReader roundtrip
+    // P1-04: Real Kraft bit cost measured from CarrierBindingSpec BitWriter serialization + full operator== roundtrip
     fn_shared::BitWriter bw;
     detail_au::encode_carrier_binding_spec(bw, spec);
     out.adapter_bits = bw.bits.size();
     {
         fn_shared::BitReader br(bw.bits);
         CarrierBindingSpec rt = detail_au::decode_carrier_binding_spec(br);
-        if (br.pos != bw.bits.size() || rt.carrier != spec.carrier ||
-            rt.modulus != spec.modulus || rt.hole_fillers.size() != spec.hole_fillers.size()) {
-            throw std::runtime_error("CarrierBindingSpec Kraft roundtrip mismatch");
+        if (br.pos != bw.bits.size() || !(rt == spec)) {
+            throw std::runtime_error("CarrierBindingSpec Kraft deep roundtrip mismatch");
         }
     }
     out.adapter_ticks = traversal_steps;

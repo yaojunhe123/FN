@@ -1,11 +1,12 @@
 {
   "tests": [
-    {"id": "F1_TornSuperblockFallback", "name": "Recover Last Validtx on Torn New Superblock Slot", "pass": true, "detail": "recovered_epoch=1 organs=1"},
+    {"id": "F1_TornSuperblockFallback", "name": "Recover Last Valid Tx on Torn New Superblock Slot", "pass": true, "detail": "recovered_epoch=1 organs=1"},
     {"id": "F2_DualSuperblockCorruptionReject", "name": "Dual-Torn Superblocks Cleanly Rejected", "pass": true, "detail": "Both Superblock slots failed CRC/magic/bounds verification"},
     {"id": "F3_PartialAppendTailRollback", "name": "Torn Crash Tail Ignored & Subsequent Append Clean", "pass": true, "detail": "tx_seq=2 organs=2"},
     {"id": "F4_DataBitFlipRejection", "name": "1-Bit Flip in Committed Data Page Rejected by CRC32+SHA", "pass": true, "detail": "Full Kraft state blob CRC/chain failed"},
-    {"id": "F5_UnlimitedChainedDirectory", "name": "1500-Entry Chained CoW Directory (>250 & >1018 Caps) Lossless", "pass": true, "detail": "status_entries=1500 route_entries=1500"},
-    {"id": "F6_Over64OrganChainedDir", "name": "120-Organ CoW Append (>64 Organ Cap) + Full Recovery", "pass": true, "detail": "organ_dir_entries=120"}
+    {"id": "F5_UnlimitedChainedDirectoryAndOrgans", "name": "1500-Entry Directory + 120-Organ CoW Append Lossless", "pass": true, "detail": "status_entries=1500 organs_l2=120"},
+    {"id": "F6_FsyncBarrierFailureRollback", "name": "Barrier 1 Failure Leaves Previous Tx Intact & Allows Clean Recommit", "pass": true, "detail": "abort_epoch=1 recovered_epoch=2"},
+    {"id": "F7_CrossLayerOrganAstDesyncRejection", "name": "L2 Organ Blob Forgery Caught by Cross-Layer Comparison", "pass": true, "detail": "Cross-layer L2 organ AST/lineage desync for organ 0"}
   ],
   "overall_pass": true
 }

@@ -166,14 +166,41 @@ inline bool run_10_negative_sabotage_suite(
         results.push_back({7, "Truncate genome.kraft.bin by 4 bytes", 6, "REJECT_FAIL", r.gates[5].status, rej, r.gates[5].detail});
     }
 
-    // Attack 8: Break proof_certificates/certs.json binding + live Bare Lean theorem tamper (Gate 7)
+    // Attack 8: Forge CertAttached HMAC receipt (Authority gate) + break persisted certs.json / .lean binding (Gate 7)
     {
         auto c = clone_snap(post_dir, "atk8_bad_cert_sha");
-        write_text_file(c / "proof_certificates" / "certs.json", "{\"certificates\": [{\"organ_id\": 0, \"target_ast_sha256\": \"0000\", \"lean_theorem\": \"TODO\"}]}");
+        write_text_file(c / "proof_certificates" / "certs.json", "{\"certificates\": [{\"cert_id\": \"forged\", \"organ_id\": 0, \"target_ast_sha256\": \"0000\", \"lean_theorem\": \"TODO\"}]}");
         rehash_snapshot_manifest(c);
         auto r = verify_snapshot_10gates(c, constitution_dir, &s00_dir, false, expect_physx_51, &pre_dir, "atk8", replay_cli_opt, false);
-        bool rej = (r.gates[6].status == "FAIL");
-        results.push_back({8, "Break certs.json AST SHA-256 binding + TODO theorem", 7, "REJECT_FAIL", r.gates[6].status, rej, r.gates[6].detail});
+
+        bool forged_hmac_rejected = false;
+        try {
+            ColdImageInspectResult ci = FnCowPageStore::verify_and_extract_cold_image(post_dir / "genome.fngenome");
+            auto bits = unpack_kraft_bits(ci.extracted_kraft_bytes);
+            BitReader br(bits);
+            SystemState st_atk = decode_system_state(br);
+            TrustedProofRegistry empty_reg;
+            if (!st_atk.organs.empty()) {
+                EvolutionEvent fev;
+                fev.seq_no = 9999u;
+                fev.event_id = "atk8_forged_cert";
+                fev.type = EventType::CertAttached;
+                fev.target_id = st_atk.organs[0].id;
+                fev.cert.organ_id = st_atk.organs[0].id;
+                fev.cert.target_ast_sha256 = st_atk.organs[0].ast_sha256;
+                fev.cert.spec_kind = CertSpecKind::ModM_GroupAdd;
+                fev.cert.cert_id = "forged_cert";
+                fev.cert.evidence_level = EvidenceLevel::UniversalDomainProved;
+                fev.cert.semantic = CertGrade::LeanProved;
+                fev.cert.lean_verified = true;
+                fev.cert.referee_receipt_sha256 = std::string(64u, 'a');
+                apply_evolution_event(st_atk, fev, empty_reg);
+            }
+        } catch (const std::exception&) {
+            forged_hmac_rejected = true;
+        }
+        bool rej = (r.gates[6].status == "FAIL") && forged_hmac_rejected;
+        results.push_back({8, "Forged HMAC CertAttached + broken certs.json AST binding rejected", 7, "REJECT_FAIL", r.gates[6].status, rej, r.gates[6].detail});
     }
 
     // Attack 9: S00 organ injection + Core11 MemoryOp TrapTierViolation + WhileLoop constant variant TrapVariant (Gate 9 & VM)

@@ -1,9 +1,9 @@
 {
   "pages": [
-    {"page_id": 0, "role": "Superblock_Tx2", "mutability": "atomic_alternating_cow", "entries": 1, "crc32": 555412007},
-    {"page_id": 3, "role": "WriteOnceOrganPayload_10000", "mutability": "write_once_immutable", "entries": 204, "crc32": 1144583076},
-    {"page_id": 4, "role": "OrganL2Directory_CoW", "mutability": "append_only_organ_dir", "entries": 1, "crc32": 3630244090},
+    {"page_id": 0, "role": "Superblock_Tx2", "mutability": "atomic_alternating_cow", "entries": 1, "crc32": 1540576267},
+    {"page_id": 3, "role": "WriteOnceOrganPayload_10000", "mutability": "write_once_immutable", "entries": 205, "crc32": 3339957858},
+    {"page_id": 4, "role": "OrganL2Directory_CoW", "mutability": "append_only_organ_dir", "entries": 1, "crc32": 1036836328},
     {"page_id": 5, "role": "ActiveStatusIndex_CoW", "mutability": "versioned_cow_append", "entries": 1, "crc32": 3460620347},
-    {"page_id": 6, "role": "FullKraftStateBlob", "mutability": "append_only_snapshot_data", "entries": 831, "crc32": 3903226067}
+    {"page_id": 6, "role": "FullKraftStateBlob", "mutability": "append_only_snapshot_data", "entries": 859, "crc32": 4288541369}
   ]
 }

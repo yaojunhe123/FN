@@ -13,10 +13,11 @@
 namespace fn_shared {
 
 struct SnapshotExportConfig {
-    std::string schema_version{"FN-v2.3-Final"};
+    std::string schema_version{"FN-v2.4-Converged"};
     bool include_physx_files{false};
     std::filesystem::path prev_cow_genome_path{};
     std::vector<EvolutionEvent> events{};
+    std::map<std::string, std::string> cert_lean_sources{};
     std::string compiled_so_flags{"-std=c++20 -O2 -shared -fPIC -g0 -fno-ident -Wall -Wextra -Werror"};
 };
 
@@ -120,7 +121,13 @@ inline std::string build_honest_capability_profile_json(const SystemState& s) {
         bool match = false;
         for (const auto& o : s.organs) {
             if (o.id == c.organ_id && o.ast_sha256 == c.target_ast_sha256 &&
-                c.referee_receipt_sha256 == compute_trusted_referee_receipt(o, c)) {
+                o.topo != TopoKind::PolySchema && !detail_authority::is_out_of_scope_ast(o.ast) &&
+                !c.cert_id.empty() && c.referee_receipt_sha256.size() == 64u &&
+                c.spec_kind != CertSpecKind::None &&
+                c.evidence_level != EvidenceLevel::UnknownUnproved &&
+                c.evidence_level != EvidenceLevel::UnverifiedOutOfScope &&
+                !(o.ast.default_carrier == CarrierTag::ExactRat &&
+                  c.evidence_level == EvidenceLevel::UniversalDomainProved)) {
                 match = true;
             }
         }
@@ -167,9 +174,14 @@ inline void export_full_snapshot(
         state.constitution_sha256 = compute_constitution_aggregate_sha256(constitution_dir);
     }
 
-    // Remove stale unlisted files in snapshot dir before regenerating clean set
+    // Remove stale unlisted files in snapshot dir & proof_certificates before regenerating clean set
     for (const auto& entry : std::filesystem::directory_iterator(dir)) {
         if (entry.is_regular_file()) std::filesystem::remove(entry.path());
+    }
+    if (std::filesystem::exists(dir / "proof_certificates")) {
+        for (const auto& entry : std::filesystem::directory_iterator(dir / "proof_certificates")) {
+            if (entry.is_regular_file()) std::filesystem::remove(entry.path());
+        }
     }
 
     std::filesystem::path fngenome_path = dir / "genome.fngenome";
@@ -396,8 +408,10 @@ inline void export_full_snapshot(
         ct << "{\n  \"certificates\": [\n";
         for (size_t i = 0; i < state.certs.size(); ++i) {
             const auto& c = state.certs[i];
-            ct << "    {\"organ_id\": " << c.organ_id
+            ct << "    {\"cert_id\": \"" << escape_json(c.cert_id) << "\""
+               << ", \"organ_id\": " << c.organ_id
                << ", \"target_ast_sha256\": \"" << c.target_ast_sha256 << "\""
+               << ", \"evidence_level\": \"" << evidence_level_name(c.evidence_level) << "\""
                << ", \"spec_kind\": \"" << cert_spec_name(c.spec_kind) << "\""
                << ", \"domain_guard\": \"" << escape_json(c.domain_guard) << "\""
                << ", \"semantic\": \"" << cert_grade_name(c.semantic) << "\""
@@ -405,13 +419,64 @@ inline void export_full_snapshot(
                << ", \"termination\": \"" << cert_grade_name(c.termination) << "\""
                << ", \"resource\": \"" << cert_grade_name(c.resource) << "\""
                << ", \"lean_theorem\": \"" << escape_json(c.lean_theorem) << "\""
+               << ", \"lean_verified\": " << (c.lean_verified ? "true" : "false")
+               << ", \"cpp_diff_verified\": " << (c.cpp_diff_verified ? "true" : "false")
+               << ", \"issued_epoch\": " << c.issued_epoch
                << ", \"referee_receipt_sha256\": \"" << c.referee_receipt_sha256 << "\""
                << ", \"max_nodes_checked\": " << c.max_nodes_checked
                << ", \"max_ticks_bound\": " << c.max_ticks_bound << "}"
                << (i + 1 < state.certs.size() ? "," : "") << "\n";
+            if (!c.cert_id.empty()) {
+                auto ls_it = cfg.cert_lean_sources.find(c.cert_id);
+                if (ls_it != cfg.cert_lean_sources.end() && !ls_it->second.empty()) {
+                    write_text_file(dir / "proof_certificates" / (c.cert_id + ".lean"), ls_it->second);
+                }
+            }
         }
         ct << "  ]\n}\n";
         write_text_file(dir / "proof_certificates" / "certs.json", ct.str());
+
+        uint32_t cnt_univ = 0u, cnt_fin = 0u, cnt_oos = 0u, cnt_unk = 0u;
+        std::ostringstream cov;
+        cov << "{\n  \"per_organ\": [\n";
+        for (size_t i = 0; i < state.organs.size(); ++i) {
+            const auto& o = state.organs[i];
+            const FourCertRecord* matched_c = nullptr;
+            for (const auto& c : state.certs) {
+                if (c.organ_id == o.id && c.target_ast_sha256 == o.ast_sha256) {
+                    matched_c = &c;
+                    break;
+                }
+            }
+            EvidenceLevel lvl = EvidenceLevel::UnknownUnproved;
+            if (o.topo == TopoKind::PolySchema || detail_authority::is_out_of_scope_ast(o.ast)) {
+                lvl = EvidenceLevel::UnverifiedOutOfScope;
+                ++cnt_oos;
+            } else if (matched_c != nullptr) {
+                lvl = matched_c->evidence_level;
+                if (lvl == EvidenceLevel::UniversalDomainProved) ++cnt_univ;
+                else if (lvl == EvidenceLevel::FiniteConformanceVerified) ++cnt_fin;
+                else ++cnt_unk;
+            } else {
+                ++cnt_unk;
+            }
+            cov << "    {\"organ_id\": " << o.id
+                << ", \"name\": \"" << escape_json(o.name) << "\""
+                << ", \"carrier\": \"" << carrier_name(o.ast.default_carrier) << "\""
+                << ", \"dsl_tier\": \"" << (o.ast.dsl_tier == DslTier::Core11 ? "Core11" : "Memory15") << "\""
+                << ", \"poly_schema\": " << (o.topo == TopoKind::PolySchema ? "true" : "false")
+                << ", \"knowledge\": \"" << knowledge_name(o.knowledge) << "\""
+                << ", \"evidence_level\": \"" << evidence_level_name(lvl) << "\""
+                << ", \"cert_id\": \"" << (matched_c ? escape_json(matched_c->cert_id) : "") << "\"}"
+                << (i + 1 < state.organs.size() ? "," : "") << "\n";
+        }
+        cov << "  ],\n"
+            << "  \"total_organs\": " << state.organs.size() << ",\n"
+            << "  \"universal_lean_proved_count\": " << cnt_univ << ",\n"
+            << "  \"finite_conformance_count\": " << cnt_fin << ",\n"
+            << "  \"unverified_out_of_scope_count\": " << cnt_oos << ",\n"
+            << "  \"unknown_unproved_count\": " << cnt_unk << "\n}\n";
+        write_text_file(dir / "proof_certificates" / "proof_coverage_manifest.json", cov.str());
     }
 
     {

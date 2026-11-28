@@ -397,6 +397,11 @@ inline void encode_system_state(BitWriter& bw, const SystemState& s) {
         for (const auto& t : c.multiset_tags) bw.push_string(t);
         bw.push_uint(static_cast<uint64_t>(c.spec_kind), 5u);
         bw.push_string(c.domain_guard);
+        bw.push_string(c.cert_id);
+        bw.push_uint(static_cast<uint64_t>(c.evidence_level), 2u);
+        bw.push_nat0(c.issued_epoch);
+        bw.push_bool(c.lean_verified);
+        bw.push_bool(c.cpp_diff_verified);
         bw.push_string(c.referee_receipt_sha256);
     }
 
@@ -598,6 +603,11 @@ inline SystemState decode_system_state(BitReader& br) {
         for (uint64_t j = 0u; j < nmt; ++j) c.multiset_tags[static_cast<size_t>(j)] = br.read_string();
         c.spec_kind = static_cast<CertSpecKind>(br.read_uint(5u));
         c.domain_guard = br.read_string();
+        c.cert_id = br.read_string();
+        c.evidence_level = static_cast<EvidenceLevel>(br.read_uint(2u));
+        c.issued_epoch = static_cast<uint32_t>(br.read_nat0());
+        c.lean_verified = br.read_bool();
+        c.cpp_diff_verified = br.read_bool();
         c.referee_receipt_sha256 = br.read_string();
         s.certs[static_cast<size_t>(i)] = c;
     }

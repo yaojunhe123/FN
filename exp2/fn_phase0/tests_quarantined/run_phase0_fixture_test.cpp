@@ -92,28 +92,80 @@ AstProgram make_memory_prefix_ast() {
     return p;
 }
 
-FourCertRecord make_cert(
+FourCertRecord issue_cert_with_authority(
     const OrganPayload& o,
+    const std::vector<OrganPayload>& organ_table,
     CertSpecKind spec,
     const std::string& domain_guard,
     const std::string& thm,
+    uint32_t epoch,
     uint64_t tick_bound,
-    const std::vector<std::string>& tags) {
-    FourCertRecord c;
-    c.organ_id = o.id;
-    c.target_ast_sha256 = o.ast_sha256;
-    c.semantic = CertGrade::LeanProved;
-    c.safety = CertGrade::LeanProved;
-    c.termination = CertGrade::LeanProved;
-    c.resource = CertGrade::LeanProved;
-    c.lean_theorem = thm;
-    c.max_nodes_checked = 26u;
-    c.max_ticks_bound = tick_bound;
-    c.multiset_tags = tags;
-    c.spec_kind = spec;
-    c.domain_guard = domain_guard;
-    c.referee_receipt_sha256 = compute_trusted_referee_receipt(o, c);
-    return c;
+    const std::vector<std::string>& tags,
+    const std::filesystem::path& const_dir,
+    TrustedProofRegistry& reg) {
+    ProofSubmissionRequest req;
+    req.organ_id = o.id;
+    req.organ_table = organ_table;
+    req.program = o.ast;
+    req.target_ast_sha256 = o.ast_sha256;
+    req.spec_kind = spec;
+    req.lean_theorem = thm;
+    req.domain_guard = domain_guard;
+    req.requested_level = EvidenceLevel::UniversalDomainProved;
+    req.issued_epoch = epoch;
+    req.max_ticks_bound = tick_bound;
+    req.multiset_tags = tags;
+    req.constitution_dir = const_dir;
+    return TrustedProofAuthority::verify_and_issue(req, reg);
+}
+
+LearnerMechanismState build_exp2_4role_learner_state(uint32_t epoch) {
+    LearnerMechanismState lr;
+    lr.stage_id = 1u;
+    lr.bottleneck_guidance_enabled = true;
+    lr.mdl_bits_budget = 256u;
+    lr.active_policy = "phase0_4role_wired_topology_fixture";
+
+    // Role 0: DiagnosticFeatureExtractor (1 arg: trace length -> len + 1)
+    AstProgram f_ast;
+    f_ast.param_argc = 1u;
+    int32_t f_v0 = f_ast.add({AstOp::Var, 0, CarrierTag::Int128, DslTier::Core11, 0, -1, 0, 0, {-1,-1,-1,-1}});
+    int32_t f_c1 = f_ast.add({AstOp::Lit, 0, CarrierTag::Int128, DslTier::Core11, 0, -1, 0, 1, {-1,-1,-1,-1}});
+    f_ast.root = f_ast.add({AstOp::Alu2, static_cast<uint8_t>(AluOp::Add), CarrierTag::Int128, DslTier::Core11, 0, -1, 0, 0, {f_v0, f_c1, -1, -1}});
+
+    // Role 1: SubtermGeneratorMacro (?H0 + 0 structural wrapper)
+    AstProgram m_ast;
+    m_ast.param_argc = 1u;
+    int32_t m_h0 = m_ast.add({AstOp::Var, kPatternHoleBase, CarrierTag::Int128, DslTier::Core11, 0, -1, 0, 0, {-1,-1,-1,-1}});
+    int32_t m_c0 = m_ast.add({AstOp::Lit, 0, CarrierTag::Int128, DslTier::Core11, 0, -1, 0, 0, {-1,-1,-1,-1}});
+    m_ast.root = m_ast.add({AstOp::Alu2, static_cast<uint8_t>(AluOp::Add), CarrierTag::Int128, DslTier::Core11, 0, -1, 0, 0, {m_h0, m_c0, -1, -1}});
+
+    // Role 2: PruningFilter (keep when node_count < 16)
+    AstProgram p_ast;
+    p_ast.param_argc = 4u;
+    int32_t p_v3 = p_ast.add({AstOp::Var, 3, CarrierTag::Int128, DslTier::Core11, 0, -1, 0, 0, {-1,-1,-1,-1}});
+    int32_t p_c16 = p_ast.add({AstOp::Lit, 0, CarrierTag::Int128, DslTier::Core11, 0, -1, 0, 16, {-1,-1,-1,-1}});
+    p_ast.root = p_ast.add({AstOp::Alu2, static_cast<uint8_t>(AluOp::Lt), CarrierTag::Int128, DslTier::Core11, 0, -1, 0, 0, {p_v3, p_c16, -1, -1}});
+
+    // Role 3: CandidateScoringPolicy (100 - node_count)
+    AstProgram s_ast;
+    s_ast.param_argc = 4u;
+    int32_t s_c100 = s_ast.add({AstOp::Lit, 0, CarrierTag::Int128, DslTier::Core11, 0, -1, 0, 100, {-1,-1,-1,-1}});
+    int32_t s_v3 = s_ast.add({AstOp::Var, 3, CarrierTag::Int128, DslTier::Core11, 0, -1, 0, 0, {-1,-1,-1,-1}});
+    s_ast.root = s_ast.add({AstOp::Alu2, static_cast<uint8_t>(AluOp::Sub), CarrierTag::Int128, DslTier::Core11, 0, -1, 0, 0, {s_c100, s_v3, -1, -1}});
+
+    lr.learner_organs = {
+        {0u, "diag_feature_0", LearnerOrganRole::DiagnosticFeatureExtractor, f_ast, KnowledgeStatus::Verified, epoch, "ev13b_learner", canonical_ast_sha256(f_ast)},
+        {1u, "macro_hole0_1", LearnerOrganRole::SubtermGeneratorMacro, m_ast, KnowledgeStatus::Verified, epoch, "ev13b_learner", canonical_ast_sha256(m_ast)},
+        {2u, "prune_filter_2", LearnerOrganRole::PruningFilter, p_ast, KnowledgeStatus::Verified, epoch, "ev13b_learner", canonical_ast_sha256(p_ast)},
+        {3u, "score_policy_3", LearnerOrganRole::CandidateScoringPolicy, s_ast, KnowledgeStatus::Verified, epoch, "ev13b_learner", canonical_ast_sha256(s_ast)},
+    };
+    lr.topology_edges = {
+        {0u, 1u, "feature_to_macro"},
+        {0u, 2u, "feature_to_filter"},
+        {0u, 3u, "feature_to_scorer"},
+    };
+    return lr;
 }
 
 struct IntervalBenchRow {
@@ -373,11 +425,12 @@ int main(int argc, char** argv) {
         state = decode_system_state(br);
     }
 
+    TrustedProofRegistry proof_reg;
     std::vector<EvolutionEvent> events;
     auto push_apply = [&](EvolutionEvent ev) {
         ev.seq_no = static_cast<uint32_t>(events.size());
         ev.prev_state_sha256 = compute_state_canonical_sha256(state);
-        apply_evolution_event(state, ev);
+        apply_evolution_event(state, ev, proof_reg);
         ev.post_state_sha256 = compute_state_canonical_sha256(state);
         events.push_back(std::move(ev));
     };
@@ -403,7 +456,7 @@ int main(int argc, char** argv) {
     }
     {
         EvolutionEvent ev; ev.event_id = "ev01_cert_0"; ev.type = EventType::CertAttached; ev.target_id = 0u; ev.stage_name = "fixture_pre";
-        ev.cert = make_cert(o0, CertSpecKind::BoundedLoopTriangularSum_Int128, "0 <= n <= 200", "FNPhysConstitutional.closedTriangularSum_safe_and_exact", 4000u, {"checked_int128"});
+        ev.cert = issue_cert_with_authority(o0, state.organs, CertSpecKind::BoundedLoopTriangularSum_Int128, "0 <= n <= 200", "FNPhysConstitutional.closedTriangularSum_safe_and_exact", state.epoch, 4000u, {"checked_int128"}, const_dir, proof_reg);
         push_apply(ev);
     }
     {
@@ -413,7 +466,7 @@ int main(int argc, char** argv) {
     }
     {
         EvolutionEvent ev; ev.event_id = "ev03_cert_1"; ev.type = EventType::CertAttached; ev.target_id = 1u; ev.stage_name = "fixture_pre";
-        ev.cert = make_cert(o1, CertSpecKind::ModM_GroupAdd, "m = 7 > 0", "FNPhysConstitutional.modAdd_comm_assoc_bounded", 16u, {"mod_m"});
+        ev.cert = issue_cert_with_authority(o1, state.organs, CertSpecKind::ModM_GroupAdd, "m = 7 > 0", "FNPhysConstitutional.modAdd_comm_assoc_bounded", state.epoch, 16u, {"mod_m"}, const_dir, proof_reg);
         push_apply(ev);
     }
     {
@@ -429,6 +482,7 @@ int main(int argc, char** argv) {
     pre_cfg.include_physx_files = true;
     pre_cfg.prev_cow_genome_path = s00_dir / "genome.fngenome";
     pre_cfg.events = events;
+    pre_cfg.cert_lean_sources = proof_reg.lean_sources();
     export_full_snapshot(pre_dir, const_dir, pre_state, pre_cfg);
 
     {
@@ -439,7 +493,7 @@ int main(int argc, char** argv) {
     {
         // P0-04 FIXED: organ_2 closed-form sum n*(n+1)/2 binds to closedTriangularSum_safe_and_exact (NOT rot345!)
         EvolutionEvent ev; ev.event_id = "ev06_cert_2"; ev.type = EventType::CertAttached; ev.target_id = 2u; ev.stage_name = "fixture_post";
-        ev.cert = make_cert(o2, CertSpecKind::ClosedTriangularSum_Int128, "0 <= n <= 1000000000", "FNPhysConstitutional.closedTriangularSum_safe_and_exact", 16u, {"closed_form"});
+        ev.cert = issue_cert_with_authority(o2, state.organs, CertSpecKind::ClosedTriangularSum_Int128, "0 <= n <= 1000000000", "FNPhysConstitutional.closedTriangularSum_safe_and_exact", state.epoch, 16u, {"closed_form"}, const_dir, proof_reg);
         push_apply(ev);
     }
     {
@@ -450,7 +504,7 @@ int main(int argc, char** argv) {
     }
     {
         EvolutionEvent ev; ev.event_id = "ev08_cert_3_rot345"; ev.type = EventType::CertAttached; ev.target_id = 3u; ev.stage_name = "fixture_post";
-        ev.cert = make_cert(o3, CertSpecKind::Rot345_Tuple2_RadiusSqInvariant, "|x|,|y| <= 10^18", "FNPhysConstitutional.rot345_preserves_radius_sq", 32u, {"phys_rot345_radius_invariant"});
+        ev.cert = issue_cert_with_authority(o3, state.organs, CertSpecKind::Rot345_Tuple2_RadiusSqInvariant, "|x|,|y| <= 10^18", "FNPhysConstitutional.rot345_preserves_radius_sq", state.epoch, 32u, {"phys_rot345_radius_invariant"}, const_dir, proof_reg);
         push_apply(ev);
     }
     {
@@ -460,7 +514,7 @@ int main(int argc, char** argv) {
     }
     {
         EvolutionEvent ev; ev.event_id = "ev10_cert_4"; ev.type = EventType::CertAttached; ev.target_id = 4u; ev.stage_name = "fixture_post";
-        ev.cert = make_cert(o4, CertSpecKind::ModM_GroupAdd, "m = 11 > 0", "FNPhysConstitutional.modAdd_comm_assoc_bounded", 16u, {"mod_m"});
+        ev.cert = issue_cert_with_authority(o4, state.organs, CertSpecKind::ModM_GroupAdd, "m = 11 > 0", "FNPhysConstitutional.modAdd_comm_assoc_bounded", state.epoch, 16u, {"mod_m"}, const_dir, proof_reg);
         push_apply(ev);
     }
     {
@@ -470,13 +524,18 @@ int main(int argc, char** argv) {
     }
     {
         EvolutionEvent ev; ev.event_id = "ev12_cert_5"; ev.type = EventType::CertAttached; ev.target_id = 5u; ev.stage_name = "fixture_post";
-        ev.cert = make_cert(o5, CertSpecKind::ModM_GroupAdd, "m = 13 > 0", "FNPhysConstitutional.modAdd_comm_assoc_bounded", 16u, {"mod_m"});
+        ev.cert = issue_cert_with_authority(o5, state.organs, CertSpecKind::ModM_GroupAdd, "m = 13 > 0", "FNPhysConstitutional.modAdd_comm_assoc_bounded", state.epoch, 16u, {"mod_m"}, const_dir, proof_reg);
         push_apply(ev);
     }
     {
         EvolutionEvent ev; ev.event_id = "ev13_algebra_rot"; ev.type = EventType::AlgebraRegistered; ev.target_id = 0u; ev.stage_name = "fixture_post";
         ev.algebra = {0u, "OrthogonalRot345_Invariants", "Int128", 0u, {"radius_sq_preserved", "outward_wide256_sound"}, true, "FNPhysConstitutional.rot345_preserves_radius_sq", {3u}};
         ev.has_provenance = true; ev.provenance = {6u, "algebra", 0u, "quarantined_fixture", o3.ast_sha256, ev.event_id, {3u}};
+        push_apply(ev);
+    }
+    {
+        EvolutionEvent ev; ev.event_id = "ev13b_learner_4role"; ev.type = EventType::LearnerEvolved; ev.target_id = 0u; ev.stage_name = "fixture_post";
+        ev.learner_state = build_exp2_4role_learner_state(state.epoch + 1u);
         push_apply(ev);
     }
     {
@@ -496,6 +555,7 @@ int main(int argc, char** argv) {
     post_cfg.include_physx_files = true;
     post_cfg.prev_cow_genome_path = pre_dir / "genome.fngenome";
     post_cfg.events = events;
+    post_cfg.cert_lean_sources = proof_reg.lean_sources();
     export_full_snapshot(post_dir, const_dir, post_state, post_cfg);
 
     uint64_t cbits = compute_constitution_bits(const_dir);

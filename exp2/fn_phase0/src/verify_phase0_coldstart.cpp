@@ -56,7 +56,7 @@ int main(int argc, char** argv) {
        << (all_faults_ok ? "true" : "false") << ",\n  \"snapshots\": [\n";
     md << "# Phase 0 Independent Cold-Start Verification Report (exp2)\n\n"
        << "- Zero Hardcoded Gates (`true` removed): **ENFORCED**\n"
-       << "- POSIX CoW 6-Test Fault-Injection Suite: **" << (all_faults_ok ? "6/6_PASS" : "FAILED") << "**\n"
+       << "- POSIX CoW 7-Test Fault-Injection Suite: **" << (all_faults_ok ? "7/7_PASS" : "FAILED") << "**\n"
        << "- Negative Sabotage Suite (10 attacks): **" << (sabotage_ok ? "10/10_CAUGHT" : "FAILED") << "**\n\n";
     for (size_t i = 0; i < all.size(); ++i) {
         const auto& rep = all[i];
@@ -78,7 +78,7 @@ int main(int argc, char** argv) {
     write_text_file(deliv / "cold_start_recovery_report.json", js.str());
     write_text_file(deliv / "COLD_START_RECOVERY_REPORT.md", md.str());
 
-    std::cout << "EXP2_COLDSTART_VERIFIER: cow=" << (all_faults_ok ? "6/6" : "FAIL")
+    std::cout << "EXP2_COLDSTART_VERIFIER: cow=" << (all_faults_ok ? "7/7" : "FAIL")
               << " S00=" << (r_s00.all_implemented_passed ? "10/10" : "FAIL")
               << " S00_mem=" << (r_mem.all_implemented_passed ? "10/10" : "FAIL")
               << " pre=" << (r_pre.all_implemented_passed ? "10/10" : "FAIL")

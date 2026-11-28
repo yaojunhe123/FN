@@ -1,7 +1,9 @@
 #pragma once
 
 #include "cow_page_store.hpp"
+#include "lean_live_bridge.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -183,6 +185,11 @@ inline void encode_event(BitWriter& bw, const EvolutionEvent& ev) {
             for (const auto& t : ev.cert.multiset_tags) bw.push_string(t);
             bw.push_uint(static_cast<uint64_t>(ev.cert.spec_kind), 5u);
             bw.push_string(ev.cert.domain_guard);
+            bw.push_string(ev.cert.cert_id);
+            bw.push_uint(static_cast<uint64_t>(ev.cert.evidence_level), 2u);
+            bw.push_nat0(ev.cert.issued_epoch);
+            bw.push_bool(ev.cert.lean_verified);
+            bw.push_bool(ev.cert.cpp_diff_verified);
             bw.push_string(ev.cert.referee_receipt_sha256);
             break;
         case EventType::CounterexampleAdded:
@@ -348,6 +355,11 @@ inline EvolutionEvent decode_event(BitReader& br) {
             for (uint64_t j = 0u; j < nmt; ++j) ev.cert.multiset_tags[static_cast<size_t>(j)] = br.read_string();
             ev.cert.spec_kind = static_cast<CertSpecKind>(br.read_uint(5u));
             ev.cert.domain_guard = br.read_string();
+            ev.cert.cert_id = br.read_string();
+            ev.cert.evidence_level = static_cast<EvidenceLevel>(br.read_uint(2u));
+            ev.cert.issued_epoch = static_cast<uint32_t>(br.read_nat0());
+            ev.cert.lean_verified = br.read_bool();
+            ev.cert.cpp_diff_verified = br.read_bool();
             ev.cert.referee_receipt_sha256 = br.read_string();
             break;
         }
@@ -410,17 +422,21 @@ inline EvolutionEvent decode_event(BitReader& br) {
     return ev;
 }
 
-inline void apply_evolution_event(SystemState& s, const EvolutionEvent& ev) {
+inline void apply_evolution_event(
+    SystemState& s,
+    const EvolutionEvent& ev,
+    const TrustedProofRegistry& proof_registry) {
     ++s.epoch;
     if (!ev.stage_name.empty()) s.stage_name = ev.stage_name;
     switch (ev.type) {
         case EventType::OrganBirth: {
             OrganPayload o = ev.organ;
             o.ast_sha256 = canonical_ast_sha256(o.ast);
-            // Mandatory Commit Gate: newly born candidates MUST remain CandidateUnverified until CertAttached!
-            o.knowledge = KnowledgeStatus::CandidateUnverified;
+            bool oos = (o.topo == TopoKind::PolySchema) || detail_authority::is_out_of_scope_ast(o.ast);
+            // P0-02: Out-of-scope PolySchema / TypeVar / Memory15 organs get ActiveWithBoundary & CANNOT hold certs/routes.
+            o.knowledge = oos ? KnowledgeStatus::ActiveWithBoundary : KnowledgeStatus::CandidateUnverified;
             s.organs.push_back(o);
-            s.status_index.push_back({o.id, o.mut_stage, KnowledgeStatus::CandidateUnverified, 0u, s.epoch});
+            s.status_index.push_back({o.id, o.mut_stage, o.knowledge, 0u, s.epoch});
             if (o.parents.empty()) {
                 s.lineage.push_back({static_cast<uint32_t>(s.lineage.size()), ev.event_id, -1, static_cast<int32_t>(o.id), "born", s.epoch});
             } else {
@@ -441,6 +457,24 @@ inline void apply_evolution_event(SystemState& s, const EvolutionEvent& ev) {
             break;
         }
         case EventType::OrganSuperseded: {
+            bool has_other_univ_cert = false;
+            for (const auto& o : s.organs) {
+                if (o.id == ev.target_id) continue;
+                if (o.knowledge != KnowledgeStatus::Verified) continue;
+                for (const auto& c : s.certs) {
+                    if (c.organ_id == o.id && c.target_ast_sha256 == o.ast_sha256 &&
+                        c.evidence_level == EvidenceLevel::UniversalDomainProved &&
+                        c.semantic == CertGrade::LeanProved &&
+                        proof_registry.verify_registered(c)) {
+                        has_other_univ_cert = true;
+                        break;
+                    }
+                }
+                if (has_other_univ_cert) break;
+            }
+            if (!has_other_univ_cert) {
+                throw std::runtime_error("COMMIT_GATE_REJECTED: OrganSuperseded requires another UniversalDomainProved registered organ");
+            }
             for (auto& o : s.organs) {
                 if (o.id == ev.target_id) {
                     o.mut_stage = MutStage::Superseded;
@@ -487,25 +521,36 @@ inline void apply_evolution_event(SystemState& s, const EvolutionEvent& ev) {
             if (!target_org) {
                 throw std::runtime_error("COMMIT_GATE_REJECTED: CertAttached references unknown organ");
             }
+            if (target_org->topo == TopoKind::PolySchema || detail_authority::is_out_of_scope_ast(target_org->ast)) {
+                throw std::runtime_error("COMMIT_GATE_REJECTED: Out-of-scope PolySchema/TypeVar/Memory15 organ cannot receive CertAttached");
+            }
             if (ev.cert.target_ast_sha256 != target_org->ast_sha256) {
                 throw std::runtime_error("COMMIT_GATE_REJECTED: CertAttached AST SHA mismatch");
+            }
+            if (ev.cert.evidence_level != EvidenceLevel::UniversalDomainProved &&
+                ev.cert.evidence_level != EvidenceLevel::FiniteConformanceVerified) {
+                throw std::runtime_error("COMMIT_GATE_REJECTED: CertAttached requires UniversalDomainProved or FiniteConformanceVerified");
             }
             if (ev.cert.spec_kind == CertSpecKind::None ||
                 ev.cert.semantic == CertGrade::None || ev.cert.safety == CertGrade::None ||
                 ev.cert.termination == CertGrade::None || ev.cert.resource == CertGrade::None ||
-                ev.cert.lean_theorem.empty() || ev.cert.lean_theorem.find("TODO") != std::string::npos) {
-                throw std::runtime_error("COMMIT_GATE_REJECTED: Incomplete 4-cert or missing spec/theorem");
+                ev.cert.lean_theorem.empty() || ev.cert.lean_theorem.find("TODO") != std::string::npos ||
+                !ev.cert.lean_verified || !ev.cert.cpp_diff_verified) {
+                throw std::runtime_error("COMMIT_GATE_REJECTED: Incomplete 4-cert or missing live/diff verification");
             }
-            std::string expected_receipt = compute_trusted_referee_receipt(*target_org, ev.cert);
-            if (ev.cert.referee_receipt_sha256 != expected_receipt) {
-                throw std::runtime_error("COMMIT_GATE_REJECTED: Missing or invalid TrustedRefereeReceipt");
+            if (!proof_registry.verify_registered(ev.cert)) {
+                throw std::runtime_error("COMMIT_GATE_REJECTED: CertAttached not registered with valid TrustedProofAuthority receipt");
             }
             s.certs.push_back(ev.cert);
-            target_org->knowledge = KnowledgeStatus::Verified;
+            KnowledgeStatus k_after = (ev.cert.evidence_level == EvidenceLevel::UniversalDomainProved)
+                                          ? KnowledgeStatus::Verified
+                                          : KnowledgeStatus::ActiveWithBoundary;
+            uint8_t act_flag = (ev.cert.evidence_level == EvidenceLevel::UniversalDomainProved) ? 1u : 0u;
+            target_org->knowledge = k_after;
             for (auto& se : s.status_index) {
                 if (se.organ_id == target_org->id) {
-                    se.knowledge = KnowledgeStatus::Verified;
-                    se.active_flag = 1u;
+                    se.knowledge = k_after;
+                    se.active_flag = act_flag;
                     se.updated_epoch = s.epoch;
                 }
             }
@@ -524,19 +569,21 @@ inline void apply_evolution_event(SystemState& s, const EvolutionEvent& ev) {
                 if (static_cast<int32_t>(o.id) == ev.route.organ_id) { target_org = &o; break; }
             }
             if (!target_org || target_org->knowledge != KnowledgeStatus::Verified) {
-                throw std::runtime_error("COMMIT_GATE_REJECTED: RouteUpdated to non-Verified candidate organ");
+                throw std::runtime_error("COMMIT_GATE_REJECTED: RouteUpdated requires Verified UniversalDomainProved organ");
             }
             bool has_valid_cert = false;
             for (const auto& c : s.certs) {
                 if (c.organ_id == target_org->id &&
                     c.target_ast_sha256 == target_org->ast_sha256 &&
-                    c.referee_receipt_sha256 == compute_trusted_referee_receipt(*target_org, c)) {
+                    c.evidence_level == EvidenceLevel::UniversalDomainProved &&
+                    c.semantic == CertGrade::LeanProved &&
+                    proof_registry.verify_registered(c)) {
                     has_valid_cert = true;
                     break;
                 }
             }
             if (!has_valid_cert) {
-                throw std::runtime_error("COMMIT_GATE_REJECTED: RouteUpdated lacks verified FourCertRecord");
+                throw std::runtime_error("COMMIT_GATE_REJECTED: RouteUpdated lacks UniversalDomainProved registered FourCertRecord");
             }
             bool found = false;
             for (auto& r : s.routing_table) {
@@ -635,11 +682,43 @@ inline std::string extract_json_string_field(const std::string& line, const std:
     return line.substr(q1 + 1, q2 - q1 - 1);
 }
 
+inline std::filesystem::path find_persisted_cert_lean_file(
+    const std::string& cert_id,
+    const std::filesystem::path& s00_dir,
+    const std::filesystem::path& event_jsonl_path,
+    const std::filesystem::path& cert_dir_override) {
+    if (cert_id.empty()) return {};
+    const std::string fname = cert_id + ".lean";
+    std::vector<std::filesystem::path> candidates;
+    if (!cert_dir_override.empty()) candidates.push_back(cert_dir_override / fname);
+    if (!event_jsonl_path.empty()) {
+        candidates.push_back(event_jsonl_path.parent_path() / "proof_certificates" / fname);
+        candidates.push_back(event_jsonl_path.parent_path().parent_path() / "proof_certificates" / fname);
+    }
+    candidates.push_back(s00_dir / "proof_certificates" / fname);
+    std::filesystem::path snap_root = s00_dir.parent_path();
+    if (!snap_root.empty() && std::filesystem::exists(snap_root)) {
+        std::vector<std::filesystem::path> dirs;
+        for (const auto& entry : std::filesystem::directory_iterator(snap_root)) {
+            if (entry.is_directory()) dirs.push_back(entry.path());
+        }
+        std::sort(dirs.begin(), dirs.end());
+        for (auto it = dirs.rbegin(); it != dirs.rend(); ++it) {
+            candidates.push_back(*it / "proof_certificates" / fname);
+        }
+    }
+    for (const auto& p : candidates) {
+        if (!p.empty() && std::filesystem::exists(p)) return p;
+    }
+    return {};
+}
+
 inline DiskReplayResult replay_from_disk_only(
     const std::filesystem::path& s00_dir,
     const std::filesystem::path& event_jsonl_path,
     uint64_t constitution_bits,
-    int stop_after_n = -1) {
+    int stop_after_n = -1,
+    const std::filesystem::path& cert_dir_override = {}) {
     DiskReplayResult out;
     ColdImageInspectResult cold = FnCowPageStore::verify_and_extract_cold_image(s00_dir / "genome.fngenome");
     if (!cold.valid) {
@@ -662,6 +741,7 @@ inline DiskReplayResult replay_from_disk_only(
         return out;
     }
 
+    TrustedProofRegistry cold_registry;
     std::string text = read_text_file(event_jsonl_path);
     std::istringstream iss(text);
     std::string line;
@@ -693,10 +773,34 @@ inline DiskReplayResult replay_from_disk_only(
             return out;
         }
 
+        if (ev.type == EventType::CertAttached) {
+            const OrganPayload* target_org = nullptr;
+            for (const auto& o : st.organs) if (o.id == ev.cert.organ_id) { target_org = &o; break; }
+            if (!target_org) {
+                out.error = "Cold replay: CertAttached references unknown organ " + std::to_string(ev.cert.organ_id);
+                out.all_ok = false;
+                return out;
+            }
+            std::filesystem::path cert_file = find_persisted_cert_lean_file(
+                ev.cert.cert_id, s00_dir, event_jsonl_path, cert_dir_override);
+            if (cert_file.empty()) {
+                out.error = "Cold replay: missing persisted .lean cert for cert_id=" + ev.cert.cert_id;
+                out.all_ok = false;
+                return out;
+            }
+            std::string verr;
+            if (!TrustedProofAuthority::reverify_persisted_cert_and_register(
+                    cert_file, *target_org, ev.cert, cold_registry, &verr)) {
+                out.error = "Cold replay: .lean proof re-verification failed for " + ev.cert.cert_id + ": " + verr;
+                out.all_ok = false;
+                return out;
+            }
+        }
+
         std::string prev_actual = compute_state_canonical_sha256(st);
         bool prev_ok = (prev_actual == ev.prev_state_sha256);
         try {
-            apply_evolution_event(st, ev);
+            apply_evolution_event(st, ev, cold_registry);
         } catch (const std::exception& ex) {
             out.error = std::string("Event commit gate rejected seq ") + std::to_string(idx) + ": " + ex.what();
             out.all_ok = false;

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """FN-PhysX v2.1 (exp3) — Shared-Kernel Tri-Domain Phase 0 Builder, Cold-Start & Sabotage Verifier."""
-import hashlib, json, shutil, subprocess, sys, time
+import concurrent.futures, hashlib, json, shutil, subprocess, sys, time
 from pathlib import Path
 
 FN_DIR = Path(__file__).resolve().parent
@@ -66,18 +66,17 @@ def main() -> int:
     (CONST_DIR / "constitution.sha256").write_text("\n".join(f"{sha256_file(p)}  {p.name}" for p in const_entries) + "\n", encoding="utf-8")
 
     asan_bin = "fn_phase0/bin/run_phase0_fixture_asan"
-    run_cmd(["g++", "-std=c++20", "-O1", "-g", "-fsanitize=address,undefined", "-fno-omit-frame-pointer", "-Wall", "-Wextra", "-Werror", "fn_phase0/tests_quarantined/run_phase0_fixture_test.cpp", "-ldl", "-o", asan_bin], "Compile ASan+UBSan")
-    # Compile standalone blind learner WITHOUT any access to forensics_vault!
-    run_cmd([
-        "g++", "-std=c++20", "-O3", "-mavx2", "-mfma", "-Wall", "-Wextra", "-Werror",
-        "fn_phase0/src/run_blind_transfer_learner.cpp", "-o", "fn_phase0/bin/run_blind_transfer_learner"
-    ], "Compile Isolated -O3: fn_phase0/bin/run_blind_transfer_learner")
-    for ob, sc in [
-        ("fn_phase0/bin/build_phase0_s00", "fn_phase0/src/build_phase0_s00.cpp"),
-        ("fn_phase0/bin/run_phase0_fixture_test", "fn_phase0/tests_quarantined/run_phase0_fixture_test.cpp"),
-        ("fn_phase0/bin/verify_phase0_coldstart", "fn_phase0/src/verify_phase0_coldstart.cpp")
-    ]:
-        run_cmd(["g++", "-std=c++20", "-O3", "-mavx2", "-mfma", "-Wall", "-Wextra", "-Werror", sc, "-ldl", "-o", ob], f"Compile -O3: {ob}")
+    compile_jobs = [
+        (["g++", "-std=c++20", "-O1", "-g", "-fsanitize=address,undefined", "-fno-omit-frame-pointer", "-Wall", "-Wextra", "-Werror", "fn_phase0/tests_quarantined/run_phase0_fixture_test.cpp", "-ldl", "-o", asan_bin], "Compile ASan+UBSan"),
+        (["g++", "-std=c++20", "-O3", "-mavx2", "-mfma", "-Wall", "-Wextra", "-Werror", "fn_phase0/src/run_blind_transfer_learner.cpp", "-o", "fn_phase0/bin/run_blind_transfer_learner"], "Compile Isolated -O3: fn_phase0/bin/run_blind_transfer_learner"),
+        (["g++", "-std=c++20", "-O3", "-mavx2", "-mfma", "-Wall", "-Wextra", "-Werror", "fn_phase0/src/build_phase0_s00.cpp", "-ldl", "-o", "fn_phase0/bin/build_phase0_s00"], "Compile -O3: fn_phase0/bin/build_phase0_s00"),
+        (["g++", "-std=c++20", "-O3", "-mavx2", "-mfma", "-Wall", "-Wextra", "-Werror", "fn_phase0/tests_quarantined/run_phase0_fixture_test.cpp", "-ldl", "-o", "fn_phase0/bin/run_phase0_fixture_test"], "Compile -O3: fn_phase0/bin/run_phase0_fixture_test"),
+        (["g++", "-std=c++20", "-O3", "-mavx2", "-mfma", "-Wall", "-Wextra", "-Werror", "fn_phase0/src/verify_phase0_coldstart.cpp", "-ldl", "-o", "fn_phase0/bin/verify_phase0_coldstart"], "Compile -O3: fn_phase0/bin/verify_phase0_coldstart"),
+    ]
+    with concurrent.futures.ThreadPoolExecutor() as pool:
+        futs = [pool.submit(run_cmd, cmd, desc) for cmd, desc in compile_jobs]
+        for fut in futs:
+            fut.result()
 
     run_cmd(["./fn_phase0/bin/build_phase0_s00", "FN_TriDomain_Experiment"], "Freeze S00_initial")
     run_cmd(["./fn_phase0/bin/run_phase0_fixture_test", "FN_TriDomain_Experiment"], "Run Blind Anti-Unifier, Fair 5-Way Isolated Controls & A/B/C/D")

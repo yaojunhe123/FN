@@ -1,0 +1,11 @@
+{
+  "per_organ": [
+    {"organ_id": 10000, "name": "organ_10000", "carrier": "ModM", "dsl_tier": "Core11", "poly_schema": false, "knowledge": "Verified", "evidence_level": "UniversalDomainProved", "cert_id": "cert_org10000_e590a240db4a"},
+    {"organ_id": 10001, "name": "organ_10001", "carrier": "ExactRat", "dsl_tier": "Core11", "poly_schema": false, "knowledge": "ActiveWithBoundary", "evidence_level": "FiniteConformanceVerified", "cert_id": "cert_org10001_20821d23de1d"}
+  ],
+  "total_organs": 2,
+  "universal_lean_proved_count": 1,
+  "finite_conformance_count": 1,
+  "unverified_out_of_scope_count": 0,
+  "unknown_unproved_count": 0
+}

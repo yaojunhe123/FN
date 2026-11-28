@@ -1,6 +1,8 @@
 {
   "classification": "MANUAL_PHASE0_CROSS_DOMAIN_FIXTURE",
   "phase1_open_ended_autonomous_discovery": "NOT_IMPLEMENTED_IN_PHASE0",
+  "c0_pivot_root_jail_ok": true,
+  "jail_zero_test_pairs_ok": true,
   "blind_learner_view_count": 3,
   "prior_exposure_carrier_cues_logged": 3,
   "anti_unifier_type_vars": 9,
@@ -8,24 +10,20 @@
   "instantiated_adapter_bits": 443,
   "instantiated_adapter_ticks": 12,
   "fair_autonomous_5way_experiment": {
-  "vault_isolation_eacces_verified": true,
-  "vault_probe_errno": 13,
-  "target_modulus": 998244353,
-  "equal_train_samples": 8,
-  "equal_eval_budget_B": 300,
-  "heldout_test_samples": 16,
-  "arms": [
-    {"mode": "NoTransfer", "train_hits": 0, "train_total": 8, "test_passed": 0, "test_total": 16, "budget_used": 300, "budget_limit": 300, "train_ticks": 16800, "test_ticks": 112, "adapter_bits": 0, "adapter_ticks": 0, "verified": false},
-    {"mode": "RandomTransfer", "train_hits": 0, "train_total": 8, "test_passed": 0, "test_total": 16, "budget_used": 300, "budget_limit": 300, "train_ticks": 16800, "test_ticks": 112, "adapter_bits": 0, "adapter_ticks": 0, "verified": false},
-    {"mode": "ShamTransfer", "train_hits": 0, "train_total": 8, "test_passed": 0, "test_total": 16, "budget_used": 289, "budget_limit": 300, "train_ticks": 18785, "test_ticks": 112, "adapter_bits": 427, "adapter_ticks": 9, "verified": false},
-    {"mode": "AutoSelect_L2", "train_hits": 0, "train_total": 8, "test_passed": 0, "test_total": 16, "budget_used": 300, "budget_limit": 300, "train_ticks": 21584, "test_ticks": 144, "adapter_bits": 0, "adapter_ticks": 0, "verified": false},
-    {"mode": "AutoMerge_L3", "train_hits": 8, "train_total": 8, "test_passed": 16, "test_total": 16, "budget_used": 233, "budget_limit": 300, "train_ticks": 19572, "test_ticks": 144, "adapter_bits": 443, "adapter_ticks": 12, "verified": true}
-  ]
-}
-,
+    "target_modulus": 998244353,
+    "equal_train_samples": 8,
+    "equal_eval_budget_B": 300,
+    "heldout_test_samples": 16,
+    "arms": [
+      {"mode": "NoTransfer", "train_hits": 0, "train_total": 8, "test_passed": 0, "test_total": 16, "budget_used": 300, "budget_limit": 300, "train_ticks": 14208, "test_ticks": 48, "adapter_bits": 0, "adapter_ticks": 0, "verified": false},
+      {"mode": "RandomTransfer", "train_hits": 0, "train_total": 8, "test_passed": 0, "test_total": 16, "budget_used": 300, "budget_limit": 300, "train_ticks": 16800, "test_ticks": 112, "adapter_bits": 0, "adapter_ticks": 0, "verified": false},
+      {"mode": "ShamTransfer", "train_hits": 0, "train_total": 8, "test_passed": 0, "test_total": 16, "budget_used": 289, "budget_limit": 300, "train_ticks": 18785, "test_ticks": 112, "adapter_bits": 427, "adapter_ticks": 9, "verified": false},
+      {"mode": "AutoSelect_L2", "train_hits": 0, "train_total": 8, "test_passed": 0, "test_total": 16, "budget_used": 300, "budget_limit": 300, "train_ticks": 21584, "test_ticks": 144, "adapter_bits": 0, "adapter_ticks": 0, "verified": false},
+      {"mode": "AutoMerge_L3", "train_hits": 8, "train_total": 8, "test_passed": 16, "test_total": 16, "budget_used": 233, "budget_limit": 300, "train_ticks": 19572, "test_ticks": 144, "adapter_bits": 443, "adapter_ticks": 12, "verified": true}
+    ]
+  },
   "privileged_oracle_reference": {
     "mode": "ManualTransfer_L1_Oracle",
-    "human_bound_fillers": [13, 11],
     "test_passed": 16, "test_total": 16,
     "test_ticks": 144,
     "adapter_bits": 443, "adapter_ticks": 12,

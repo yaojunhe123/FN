@@ -2,13 +2,13 @@
 
 | ID | Sabotage Attack | Target Gate | Expected | Observed | Caught? | Detail |
 | :---: | :--- | :---: | :---: | :---: | :---: | :--- |
-| 1 | Delete algebra.json in snapshot | Gate 1 | `REJECT_FAIL` | `FAIL` | **CAUGHT** | `50/51 artifacts` |
+| 1 | Delete algebra.json in snapshot | Gate 1 | `REJECT_FAIL` | `FAIL` | **CAUGHT** | `51/52 artifacts` |
 | 2 | 1B payload flip in .fngenome (genome.kraft.bin intact + manifest rehashed) | Gate 2 | `REJECT_FAIL` | `FAIL` | **CAUGHT** | `Full Kraft state blob CRC/chain failed` |
 | 3 | Torn Superblock fallback recovery vs dual-slot corruption | Gate 2 | `FALLBACK_PASS_DUAL_REJECT` | `FALLBACK_PASS_DUAL_REJECT` | **CAUGHT** | `fallback_epoch=5 dual=Both Superblock slots failed CRC/magic/bounds verification` |
 | 4 | Poisoned executable.so fn_native_eval_full + corrupt AST codegen refusal | Gate 3 | `REJECT_FAIL` | `FAIL` | **CAUGHT** | `organ 0 lane[0] integer mismatch` |
-| 5 | 1-nibble tamper in events/event_stream.jsonl payload_kraft_hex | Gate 4 | `REJECT_FAIL` | `FAIL` | **CAUGHT** | `disk replay or search determinism failed` |
+| 5 | 1-nibble tamper in events/event_stream.jsonl payload_kraft_hex | Gate 4 | `REJECT_FAIL` | `FAIL` | **CAUGHT** | `disk replay, search determinism, or 4-role topology causality failed` |
 | 6 | Unhashed edit to algebra.json rejected by Gate 5 | Gate 5 | `REJECT_FAIL` | `FAIL` | **CAUGHT** | `required file absent from manifest: manifest.json` |
-| 7 | Truncate genome.kraft.bin by 4 bytes | Gate 6 | `REJECT_FAIL` | `FAIL` | **CAUGHT** | `active_bits=741 canary=37bit sens_4x=PASS` |
-| 8 | Break certs.json AST SHA-256 binding + TODO theorem | Gate 7 | `REJECT_FAIL` | `FAIL` | **CAUGHT** | `cert json missing AST hash` |
+| 7 | Truncate genome.kraft.bin by 4 bytes | Gate 6 | `REJECT_FAIL` | `FAIL` | **CAUGHT** | `active_bits=741 canary=37bit sens_6x=PASS` |
+| 8 | Forged HMAC CertAttached + broken certs.json AST binding rejected | Gate 7 | `REJECT_FAIL` | `FAIL` | **CAUGHT** | `Verified organ AST hash missing in certs.json for organ 1` |
 | 9 | S00 organ injection + Core11 AllocBuf TrapTierViolation + WhileLoop TrapVariant | Gate 9 | `REJECT_FAIL` | `FAIL` | **CAUGHT** | `TrapTierViolation / TrapVariant` |
 | 10 | Mutate Organ#0 immutable L2 page inside post .fngenome (manifest rehashed) | Gate 10 | `REJECT_FAIL` | `FAIL` | **CAUGHT** | `N/A (baseline epoch)` |

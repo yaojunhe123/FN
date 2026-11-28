@@ -1,0 +1,9 @@
+{
+  "per_organ": [
+  ],
+  "total_organs": 0,
+  "universal_lean_proved_count": 0,
+  "finite_conformance_count": 0,
+  "unverified_out_of_scope_count": 0,
+  "unknown_unproved_count": 0
+}

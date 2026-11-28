@@ -1,20 +1,28 @@
 {
-  "total": 14,
+  "total": 22,
   "cases": [
     {"id": "R01", "title": "POSIX CoW >64 Organs Chained Dir & Prefix Immutability", "pass": true, "detail": "organs=80->130 organ_dir=130 prefix_pages_imm=85"},
     {"id": "R02", "title": "Open-Ended LearnerOrgan Network + Dynamic Edges", "pass": true, "detail": "learner_organs=3 edges=2 native_codegen_emit=PASS"},
     {"id": "R03", "title": "Live Bare Lean Rejects `def` & Wrong AST Spec", "pass": true, "detail": "def_rejected=1 wrong_ast_rejected=1"},
-    {"id": "R04", "title": "TrustedRefereeReceipt Commit Gate Blocks Unverified Route/Forge", "pass": true, "detail": "clamped=1 route_blocked=1 forge_blocked=1"},
+    {"id": "R04", "title": "TrustedProofAuthority Commit Gate Blocks Unverified Route/Forge", "pass": true, "detail": "clamped=1 route_blocked=1 forge_blocked=1"},
     {"id": "R05", "title": "Gate 3 FnNativeFullVal Catches Lane-1 & Interval Corruption", "pass": true, "detail": "caught_lane1=1 caught_iv=1"},
     {"id": "R06", "title": "128-bit BitAnd & BitXor Upper-64-Bit Preservation", "pass": true, "detail": "hi96_and_xor=EXACT"},
-    {"id": "R07", "title": "Gate 5 Strict File-Set Rejects Unlisted Disk File", "pass": true, "detail": "unlisted or missing files on disk (listed=50 disk=51)"},
+    {"id": "R07", "title": "Gate 5 Strict File-Set Rejects Unlisted Disk File", "pass": true, "detail": "unlisted or missing files on disk (listed=51 disk=52)"},
     {"id": "R08", "title": "Gate 8 Rejects Cyclic Organ Provenance DAG", "pass": true, "detail": "cycle detected in provenance/lineage DAG"},
     {"id": "R09", "title": "exp2 rot345 Theorem-AST Binding & Mismatch Rejection", "pass": true, "detail": "rot345_ok=1 mislabeled_rejected=1"},
     {"id": "R10", "title": "exp2 Trajectory Hull vs Endpoint Containment Scope (T=64)", "pass": true, "detail": "endpoint_exact=1 traj_w>ep_w=1"},
     {"id": "R11", "title": "exp2 Causal Surgery Vector Inequality & Status Gate", "pass": true, "detail": "input7_diff_caught=1 trap_caught=1"},
     {"id": "R12", "title": "exp3 CallOrgan `imm` Divergence & Plotkin LGG 2-Hole Extraction", "pass": true, "detail": "call_holes=1 lgg_holes=2"},
-    {"id": "R13", "title": "exp3 Real BitWriter adapter_bits & chmod 0000 EACCES Probe", "pass": true, "detail": "lit_bits=443 big_bits=2083 eacces=1"},
-    {"id": "R14", "title": "Round-2 WideInt256 + ExactRat + Interval + Memory 100k", "pass": true, "detail": "rat=1/2 iv_1_7=PASS mem_100k_load=42"}
+    {"id": "R13", "title": "exp3 Real BitWriter adapter_bits & chmod 0000 EACCES Probe", "pass": true, "detail": "lit_bits=443 big_bits=2083"},
+    {"id": "R14", "title": "WideInt256 + ExactRat + Interval + Memory 100k", "pass": true, "detail": "rat=1/2 iv_1_7=PASS mem_100k_load=42"},
+    {"id": "R15", "title": "CSPRNG HMAC Registry Isolation & Lean Classification Matrix", "pass": true, "detail": "cross_reg_rej=1 6_cls_cases=PASS"},
+    {"id": "R16", "title": "Strict EvidenceLevel Scope Separation (ExactRat & PolySchema)", "pass": true, "detail": "rat_fin=1 poly_oos=1"},
+    {"id": "R17", "title": "4-Role Learner `?H0` Macro & Severed Topology Causality", "pass": true, "detail": "wired_edges=3->0 macros=8->0"},
+    {"id": "R18", "title": "POSIX CoW 7/7 Faults & Cross-Layer Status Desync Rejection", "pass": true, "detail": "cow_faults=7/7 status_desync_rej=1"},
+    {"id": "R19", "title": "C0 pivot_root RO Jail & Fair Enumerator B=300 vs Rank 6671", "pass": true, "detail": "jail_ro=1 b300_hits=0 r6671_hits=8"},
+    {"id": "R20", "title": "1-Hole Anti-Unify & Disaggregated Proof Coverage Manifest", "pass": true, "detail": "holes_1=PASS univ=1,fin=1,oos=1"},
+    {"id": "R21", "title": "Deep CarrierBindingSpec operator== & Strict instantiate_schema", "pass": true, "detail": "deep_eq=PASS extra/miss/carrier_rej=PASS"},
+    {"id": "R22", "title": "Cold .lean Certificate Disk Tamper Rejection", "pass": true, "detail": "ok=1 ast_rej=1 sorry_rej=1"}
   ],
   "overall_pass": true
 }

@@ -1,13 +1,19 @@
 {
   "representation": "open_ended_executable_learner_organ_network",
   "stage_id": 3,
-  "active_policy": "open_ended_organ_network_v3",
+  "active_policy": "open_ended_4role_organ_network_v4",
   "bottleneck_guidance_enabled": true,
   "mdl_bits_budget": 8192,
-  "topology_signature": 275,
+  "topology_signature": 3146771,
   "learner_organs": [
-    {"id": 0, "label": "cross_domain_feature_0", "role": "DiagnosticFeatureExtractor", "knowledge": "Verified", "ast_sha256": "439b9ebd4bc3a375813d978353debafcb219e120868f23cb2cd2a94e77bc8252"}
+    {"id": 0, "label": "cross_domain_feature_0", "role": "DiagnosticFeatureExtractor", "knowledge": "Verified", "ast_sha256": "57190ed63cbfde53bcec103f102f94c6ee2dce168928d3c44356ac94d6f33c72"},
+    {"id": 1, "label": "cross_domain_macro_1", "role": "SubtermGeneratorMacro", "knowledge": "Verified", "ast_sha256": "0962bc93b923391ed870fa9905ffb789620776774551e865ea276b84e2c003a1"},
+    {"id": 2, "label": "cross_domain_filter_2", "role": "PruningFilter", "knowledge": "Verified", "ast_sha256": "786e6652897c4ce288577c5c96979edb72072aa0e0d8117c9e245b675f6d7af9"},
+    {"id": 3, "label": "cross_domain_scorer_3", "role": "CandidateScoringPolicy", "knowledge": "Verified", "ast_sha256": "009d9b1cc630718df77fac9310df8fe0b6d9e8fa99ab833628a58b9b3e83521f"}
   ],
   "topology_edges": [
+    {"from": 0, "to": 1, "channel": "feature_to_macro"},
+    {"from": 0, "to": 2, "channel": "feature_to_filter"},
+    {"from": 0, "to": 3, "channel": "feature_to_scorer"}
   ]
 }

@@ -6,6 +6,7 @@
 #include <array>
 #include <cstdint>
 #include <limits>
+#include <map>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -26,7 +27,6 @@ enum class AstOp : uint8_t {
     ForRange  = 8,
     WhileLoop = 9,
     CallOrgan = 10,
-    // DSL-Memory extensions
     AllocBuf  = 11,
     BufLoad   = 12,
     Store     = 13,
@@ -72,20 +72,37 @@ enum class CertGrade : uint8_t {
     LeanProved  = 2,
 };
 
+enum class EvidenceLevel : uint8_t {
+    UnknownUnproved           = 0,
+    UnverifiedOutOfScope      = 1,
+    FiniteConformanceVerified = 2,
+    UniversalDomainProved     = 3,
+};
+
+inline const char* evidence_level_name(EvidenceLevel lvl) noexcept {
+    switch (lvl) {
+        case EvidenceLevel::UnknownUnproved: return "UnknownUnproved";
+        case EvidenceLevel::UnverifiedOutOfScope: return "UnverifiedOutOfScope";
+        case EvidenceLevel::FiniteConformanceVerified: return "FiniteConformanceVerified";
+        case EvidenceLevel::UniversalDomainProved: return "UniversalDomainProved";
+    }
+    return "UnknownUnproved";
+}
+
 enum class CertSpecKind : uint8_t {
-    None                             = 0,
-    BoundedLoopTriangularSum_Int128  = 1,
-    ClosedTriangularSum_Int128       = 2,
-    ModM_GroupAdd                    = 3,
-    Rot345_Tuple2_RadiusSqInvariant  = 4,
-    AffinePairCompose_Tuple2_R1      = 5,
+    None                              = 0,
+    BoundedLoopTriangularSum_Int128   = 1,
+    ClosedTriangularSum_Int128        = 2,
+    ModM_GroupAdd                     = 3,
+    Rot345_Tuple2_RadiusSqInvariant   = 4,
+    AffinePairCompose_Tuple2_R1       = 5,
     AffinePairParametricStep_Tuple2_R1 = 6,
-    TwoBodyFullStep_Tuple2_R2        = 7,
-    TwoBodyPiSort_Tuple2_R2          = 8,
-    TwoBodyQuotStep_Tuple2_R2        = 9,
-    TwoBodyObsPipeline_R2            = 10,
-    ModM_AffineParametricStep        = 11,
-    ExactRat_AffineParametricStep    = 12,
+    TwoBodyFullStep_Tuple2_R2         = 7,
+    TwoBodyPiSort_Tuple2_R2           = 8,
+    TwoBodyQuotStep_Tuple2_R2         = 9,
+    TwoBodyObsPipeline_R2             = 10,
+    ModM_AffineParametricStep         = 11,
+    ExactRat_AffineParametricStep     = 12,
 };
 
 enum class TopoKind : uint8_t {
@@ -326,28 +343,15 @@ struct FourCertRecord {
     std::vector<std::string> multiset_tags{};
     CertSpecKind spec_kind{CertSpecKind::None};
     std::string domain_guard{"none"};
+    std::string cert_id{};
+    EvidenceLevel evidence_level{EvidenceLevel::UnknownUnproved};
+    uint32_t issued_epoch{0};
+    bool lean_verified{false};
+    bool cpp_diff_verified{false};
     std::string referee_receipt_sha256{};
 
     bool operator==(const FourCertRecord& o) const noexcept = default;
 };
-
-inline std::string compute_trusted_referee_receipt(const OrganPayload& o, const FourCertRecord& c) {
-    Sha256 h;
-    h.update("FN_TRUSTED_REFEREE_RECEIPT_V3");
-    h.update_u32(o.id);
-    h.update(o.ast_sha256);
-    h.update(c.target_ast_sha256);
-    h.update_u8(static_cast<uint8_t>(c.semantic));
-    h.update_u8(static_cast<uint8_t>(c.safety));
-    h.update_u8(static_cast<uint8_t>(c.termination));
-    h.update_u8(static_cast<uint8_t>(c.resource));
-    h.update_u8(static_cast<uint8_t>(c.spec_kind));
-    h.update(c.domain_guard);
-    h.update(c.lean_theorem);
-    h.update_u64(c.max_nodes_checked);
-    h.update_u64(c.max_ticks_bound);
-    return h.digest_hex();
-}
 
 struct ProvenanceRecord {
     uint32_t seq_no{0};
@@ -507,7 +511,7 @@ struct TransferBindingRecord {
 };
 
 struct SystemState {
-    uint32_t schema_version{3};
+    uint32_t schema_version{4};
     DslTier dsl_tier{DslTier::Core11};
     uint32_t epoch{0};
     std::string stage_name{"S00_initial"};
@@ -559,14 +563,14 @@ inline void hash_ast_program(Sha256& h, const AstProgram& p) noexcept {
 
 inline std::string canonical_ast_sha256(const AstProgram& p) {
     Sha256 h;
-    h.update("FN_AST_CANON_V3");
+    h.update("FN_AST_CANON_V4");
     hash_ast_program(h, p);
     return h.digest_hex();
 }
 
 inline std::string compute_state_canonical_sha256(const SystemState& s) {
     Sha256 h;
-    h.update("FN_STATE_CANON_V3");
+    h.update("FN_STATE_CANON_V4");
     h.update_u32(s.schema_version);
     h.update_u8(static_cast<uint8_t>(s.dsl_tier));
     h.update_u32(s.epoch);
@@ -679,6 +683,11 @@ inline std::string compute_state_canonical_sha256(const SystemState& s) {
         for (const auto& t : c.multiset_tags) { h.update_u32(static_cast<uint32_t>(t.size())); h.update(t); }
         h.update_u8(static_cast<uint8_t>(c.spec_kind));
         h.update(c.domain_guard);
+        h.update(c.cert_id);
+        h.update_u8(static_cast<uint8_t>(c.evidence_level));
+        h.update_u32(c.issued_epoch);
+        h.update_u8(c.lean_verified ? 1u : 0u);
+        h.update_u8(c.cpp_diff_verified ? 1u : 0u);
         h.update(c.referee_receipt_sha256);
     }
 
@@ -1312,8 +1321,34 @@ inline VmExecResult eval_ast(
 }
 
 // ============================================================================
-// Deterministic SplitMix64 Search Driven by Executable Learner Organs
+// Hole Substitution & Graph-Wired 4-Role Learner Search Probe
 // ============================================================================
+inline AstProgram substitute_hole_0(const AstProgram& macro, const AstProgram& arg) {
+    AstProgram out;
+    out.param_argc = std::max(macro.param_argc, arg.param_argc);
+    out.return_arity = macro.return_arity;
+    out.dsl_tier = (static_cast<uint8_t>(macro.dsl_tier) >= static_cast<uint8_t>(arg.dsl_tier))
+        ? macro.dsl_tier : arg.dsl_tier;
+    out.default_carrier = macro.default_carrier;
+    out.default_modulus = macro.default_modulus;
+
+    auto clone_sub = [&](auto& self, const AstProgram& src, int32_t nid, bool expand_hole) -> int32_t {
+        if (nid < 0 || static_cast<size_t>(nid) >= src.nodes.size()) return -1;
+        const AstNode& n = src.nodes[static_cast<size_t>(nid)];
+        if (expand_hole && n.op == AstOp::Var && n.subop == kPatternHoleBase) {
+            return self(self, arg, arg.root, false);
+        }
+        AstNode copy = n;
+        for (size_t i = 0; i < 4; ++i) {
+            copy.ch[i] = (n.ch[i] >= 0) ? self(self, src, n.ch[i], expand_hole) : -1;
+        }
+        return out.add(copy);
+    };
+
+    out.root = clone_sub(clone_sub, macro, macro.root, true);
+    return out;
+}
+
 inline uint64_t splitmix64_next(uint64_t& state) noexcept {
     state += 0x9E3779B97F4A7C15ULL;
     uint64_t z = state;
@@ -1326,6 +1361,9 @@ struct DeterministicSearchProbeOutcome {
     uint64_t start_seed{0};
     uint64_t end_rng_state{0};
     int64_t extracted_feature{0};
+    uint32_t wired_edges_traversed{0};
+    uint32_t macros_applied{0};
+    uint32_t candidates_pruned{0};
     uint32_t candidates_ranked{0};
     int64_t top_candidate_score{0};
     std::string top_candidate_ast_sha256{};
@@ -1342,25 +1380,42 @@ inline DeterministicSearchProbeOutcome run_deterministic_learner_search_probe(
     out.start_seed = seed;
     uint64_t rng = seed;
 
+    std::map<uint32_t, const LearnerOrgan*> verified_by_id;
+    std::map<uint32_t, int64_t> extractor_signals;
     int64_t feat_val = 0;
     for (const auto& lo : learner.learner_organs) {
-        if (lo.knowledge == KnowledgeStatus::Verified &&
-            lo.role == LearnerOrganRole::DiagnosticFeatureExtractor) {
+        if (lo.knowledge != KnowledgeStatus::Verified) continue;
+        verified_by_id[lo.id] = &lo;
+        if (lo.role == LearnerOrganRole::DiagnosticFeatureExtractor) {
             std::vector<RuntimeVal> ps{RuntimeVal::make_i128(static_cast<__int128>(trace.size()))};
             auto r = eval_ast(lo.ast, ps, trace);
             out.total_vm_ticks += r.ticks;
-            if (r.status == ExecStatus::Ok) feat_val += static_cast<int64_t>(r.val.lanes[0]);
+            int64_t sig = (r.status == ExecStatus::Ok) ? static_cast<int64_t>(r.val.lanes[0]) : 0;
+            extractor_signals[lo.id] = sig;
+            feat_val += sig;
         }
     }
     out.extracted_feature = feat_val;
 
-    const LearnerOrgan* scorer = nullptr;
-    for (const auto& lo : learner.learner_organs) {
-        if (lo.knowledge == KnowledgeStatus::Verified &&
-            lo.role == LearnerOrganRole::CandidateScoringPolicy) {
-            scorer = &lo;
-            break;
-        }
+    // Route strictly along verified topology_edges! If topology_edges are missing/severed,
+    // downstream Macro, Filter, and Scorer organs do NOT activate via graph wiring.
+    std::map<uint32_t, int64_t> wired_node_signal = extractor_signals;
+    const LearnerOrgan* wired_macro = nullptr;
+    const LearnerOrgan* wired_filter = nullptr;
+    const LearnerOrgan* wired_scorer = nullptr;
+
+    for (const auto& edge : learner.topology_edges) {
+        auto it_from = verified_by_id.find(edge.from_organ_id);
+        auto it_to = verified_by_id.find(edge.to_organ_id);
+        if (it_from == verified_by_id.end() || it_to == verified_by_id.end()) continue;
+        if (wired_node_signal.find(edge.from_organ_id) == wired_node_signal.end()) continue;
+        ++out.wired_edges_traversed;
+        int64_t upstream_sig = wired_node_signal[edge.from_organ_id];
+        wired_node_signal[edge.to_organ_id] += upstream_sig;
+        const LearnerOrgan* dst = it_to->second;
+        if (dst->role == LearnerOrganRole::SubtermGeneratorMacro && !wired_macro) wired_macro = dst;
+        if (dst->role == LearnerOrganRole::PruningFilter && !wired_filter) wired_filter = dst;
+        if (dst->role == LearnerOrganRole::CandidateScoringPolicy && !wired_scorer) wired_scorer = dst;
     }
 
     int64_t best_score = std::numeric_limits<int64_t>::min();
@@ -1373,18 +1428,40 @@ inline DeterministicSearchProbeOutcome run_deterministic_learner_search_probe(
         int32_t vp = cand.add({AstOp::Var, 0, CarrierTag::Int128, DslTier::Core11, 0, -1, 0, 0, {-1,-1,-1,-1}});
         int32_t lc = cand.add({AstOp::Lit, 0, CarrierTag::Int128, DslTier::Core11, 0, -1, 0, cval, {-1,-1,-1,-1}});
         cand.root = cand.add({AstOp::Alu2, static_cast<uint8_t>(aop), CarrierTag::Int128, DslTier::Core11, 0, -1, 0, 0, {vp, lc, -1, -1}});
+
+        if (wired_macro) {
+            cand = substitute_hole_0(wired_macro->ast, cand);
+            ++out.macros_applied;
+        }
         std::string h = canonical_ast_sha256(cand);
+
+        if (wired_filter) {
+            std::vector<RuntimeVal> fp{
+                RuntimeVal::make_i128(feat_val),
+                RuntimeVal::make_i128(static_cast<int64_t>(aop)),
+                RuntimeVal::make_i128(cval),
+                RuntimeVal::make_i128(static_cast<int64_t>(cand.nodes.size()))
+            };
+            auto fr = eval_ast(wired_filter->ast, fp);
+            out.total_vm_ticks += fr.ticks;
+            if (fr.status == ExecStatus::Ok && fr.val.lanes[0] == 0) {
+                ++out.candidates_pruned;
+                continue;
+            }
+        }
+
         out.candidate_hashes.push_back(h);
+        ++out.candidates_ranked;
 
         int64_t score = static_cast<int64_t>(learner.op_prior_weights[static_cast<size_t>(AstOp::Alu2)]);
-        if (scorer) {
+        if (wired_scorer) {
             std::vector<RuntimeVal> sp{
                 RuntimeVal::make_i128(feat_val),
                 RuntimeVal::make_i128(static_cast<int64_t>(aop)),
                 RuntimeVal::make_i128(cval),
                 RuntimeVal::make_i128(static_cast<int64_t>(cand.nodes.size()))
             };
-            auto sr = eval_ast(scorer->ast, sp);
+            auto sr = eval_ast(wired_scorer->ast, sp);
             out.total_vm_ticks += sr.ticks;
             if (sr.status == ExecStatus::Ok) score += static_cast<int64_t>(sr.val.lanes[0]);
         } else {
@@ -1395,8 +1472,7 @@ inline DeterministicSearchProbeOutcome run_deterministic_learner_search_probe(
             out.top_candidate_ast_sha256 = h;
         }
     }
-    out.candidates_ranked = num_candidates;
-    out.top_candidate_score = (num_candidates > 0) ? best_score : 0;
+    out.top_candidate_score = (out.candidates_ranked > 0) ? best_score : 0;
     out.end_rng_state = rng;
     return out;
 }

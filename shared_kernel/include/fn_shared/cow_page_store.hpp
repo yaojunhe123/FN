@@ -17,9 +17,6 @@
 
 namespace fn_shared {
 
-// True persistent POSIX append-only 4KB dual-superblock Copy-on-Write page store.
-// Uses POSIX ::open (ZERO O_TRUNC on commits), ::pread, ::pwrite, and dual ::fsync barriers,
-// with unbounded chained directories (zero 64/250 truncation caps).
 inline constexpr uint32_t kFnPageBytes      = 4096u;
 inline constexpr uint32_t kFnSuperMagic     = 0x464E5342u; // "FNSB"
 inline constexpr uint32_t kFnDirMagic       = 0x464E4452u; // "FNDR"
@@ -29,7 +26,7 @@ inline constexpr uint32_t kBlobPayloadBytes = 4072u;
 
 struct alignas(64) FnSuperblockPage {
     uint32_t magic{kFnSuperMagic};
-    uint32_t version{3u};
+    uint32_t version{4u};
     uint32_t slot_idx{0u};
     uint32_t epoch{0u};
     uint64_t tx_seq{0u};
@@ -46,7 +43,6 @@ struct alignas(64) FnSuperblockPage {
 };
 static_assert(sizeof(FnSuperblockPage) == kFnPageBytes, "FnSuperblockPage must be 4096 bytes");
 
-// Unbounded Chained Directory Page (1015 uint32 words/page, next_page links arbitrarily many!)
 struct alignas(64) FnDirPage {
     uint32_t magic{kFnDirMagic};
     uint32_t page_kind{0u}; // 1=Status, 2=Routing, 3=WriteOnceOrganDir
@@ -80,6 +76,16 @@ struct OrganDirEntry {
     uint8_t  l2_sha256[32]{};
 };
 
+struct DecodedOrganL2 {
+    uint32_t organ_id{0u};
+    uint32_t birth_epoch{0u};
+    MutStage mut_stage{MutStage::Plastic};
+    TopoKind topo{TopoKind::TensorCompose};
+    std::vector<uint32_t> parents{};
+    AstProgram ast{};
+    std::string ast_sha256{};
+};
+
 struct ColdImageInspectResult {
     bool valid{false};
     bool used_fallback_superblock{false};
@@ -95,6 +101,7 @@ struct ColdImageInspectResult {
     std::string on_disk_payload_sha256{};
     std::vector<uint8_t> extracted_kraft_bytes{};
     std::vector<OrganDirEntry> organ_dir{};
+    std::vector<DecodedOrganL2> decoded_l2_organs{};
     std::vector<uint32_t> status_words{};
     std::vector<uint32_t> route_words{};
     std::string error_reason{};
@@ -131,10 +138,7 @@ inline bool pread_exact(int fd, void* dst, size_t bytes, uint64_t offset) noexce
     size_t done = 0u;
     while (done < bytes) {
         ssize_t n = ::pread(fd, p + done, bytes - done, static_cast<off_t>(offset + done));
-        if (n < 0) {
-            if (errno == EINTR) continue;
-            return false;
-        }
+        if (n < 0) { if (errno == EINTR) continue; return false; }
         if (n == 0) return false;
         done += static_cast<size_t>(n);
     }
@@ -159,9 +163,27 @@ public:
     static std::vector<uint8_t> serialize_organ_l2_bytes(const OrganPayload& o) {
         BitWriter bw;
         bw.push_nat0(o.id);
+        bw.push_nat0(o.birth_epoch);
+        bw.push_nat0(o.parents.size());
+        for (uint32_t pid : o.parents) bw.push_nat0(pid);
         encode_ast(bw, o.ast);
         bw.push_string(o.ast_sha256);
         return pack_kraft_bits(bw.bits);
+    }
+
+    static DecodedOrganL2 deserialize_organ_l2_bytes(const std::vector<uint8_t>& packed) {
+        auto bits = unpack_kraft_bits(packed);
+        BitReader br(bits);
+        DecodedOrganL2 d;
+        d.organ_id = static_cast<uint32_t>(br.read_nat0());
+        d.birth_epoch = static_cast<uint32_t>(br.read_nat0());
+        uint64_t np = br.read_nat0();
+        d.parents.resize(static_cast<size_t>(np));
+        for (uint64_t i = 0u; i < np; ++i) d.parents[static_cast<size_t>(i)] = static_cast<uint32_t>(br.read_nat0());
+        d.ast = decode_ast(br);
+        d.ast_sha256 = br.read_string();
+        if (br.pos != bits.size()) throw std::runtime_error("Trailing bits in Organ L2 payload");
+        return d;
     }
 
     static void init_empty_store(const std::filesystem::path& path) {
@@ -195,7 +217,7 @@ public:
         auto try_slot = [&](uint32_t slot, FnSuperblockPage& sb) -> bool {
             if (file_bytes < static_cast<uint64_t>(slot + 1u) * kFnPageBytes) return false;
             if (!pread_exact(fd, &sb, sizeof(sb), static_cast<uint64_t>(slot) * kFnPageBytes)) return false;
-            if (sb.magic != kFnSuperMagic || sb.slot_idx != slot || sb.version != 3u) return false;
+            if (sb.magic != kFnSuperMagic || sb.slot_idx != slot || sb.version != 4u) return false;
             if (compute_sb_crc(sb) != sb.crc32) return false;
             if (sb.total_allocated_pages < 2u) return false;
             if (file_bytes < static_cast<uint64_t>(sb.total_allocated_pages) * kFnPageBytes) return false;
@@ -351,7 +373,7 @@ public:
         const std::filesystem::path* prev_path_opt) {
         if (prev_path_opt != nullptr && std::filesystem::exists(*prev_path_opt)) {
             if (std::filesystem::exists(dst) && std::filesystem::equivalent(*prev_path_opt, dst)) {
-                return; // Direct in-place POSIX append on same file!
+                return;
             }
             ColdImageInspectResult chk = verify_and_extract_cold_image(*prev_path_opt);
             if (!chk.valid) throw std::runtime_error("Previous CoW genome image invalid: " + chk.error_reason);
@@ -387,10 +409,11 @@ public:
         const std::filesystem::path& path,
         const std::filesystem::path* prev_path_opt,
         const SystemState& state,
-        std::vector<uint8_t>& out_kraft_bytes) {
+        std::vector<uint8_t>& out_kraft_bytes,
+        bool simulate_barrier1_fsync_failure = false) {
         seed_posix_clone_if_needed(path, prev_path_opt);
 
-        int fd = ::open(path.c_str(), O_RDWR); // NEVER O_TRUNC on commits!
+        int fd = ::open(path.c_str(), O_RDWR);
         if (fd < 0) throw std::runtime_error("Cannot open CoW image for append: " + path.string());
 
         try {
@@ -415,7 +438,6 @@ public:
             std::vector<OrganDirEntry> next_extents = prev_extents;
             std::vector<PageSummary> summaries;
 
-            // 1. Verify existing write-once organs on disk and append new organs at append_cursor
             for (const auto& o : state.organs) {
                 std::vector<uint8_t> l2_bytes = serialize_organ_l2_bytes(o);
                 auto expected_dig = sha256_bytes_raw(l2_bytes.data(), l2_bytes.size());
@@ -466,7 +488,6 @@ public:
                 }
             }
 
-            // 2. Append Chained Directories (NO 64/250 silent truncation!)
             auto organ_dir_words = encode_organ_extents(next_extents);
             auto organ_dir_pids = write_dir_chain(fd, append_cursor, 3u, state.epoch, 13u, organ_dir_words, summaries);
 
@@ -475,7 +496,7 @@ public:
             for (const auto& s : state.status_index) {
                 status_words.push_back(s.organ_id);
                 status_words.push_back(static_cast<uint32_t>(s.mut_stage));
-                status_words.push_back(static_cast<uint32_t>(s.active_flag));
+                status_words.push_back((static_cast<uint32_t>(s.knowledge) << 8) | static_cast<uint32_t>(s.active_flag));
             }
             auto status_pids = write_dir_chain(fd, append_cursor, 1u, state.epoch, 3u, status_words, summaries);
 
@@ -488,7 +509,6 @@ public:
             }
             auto route_pids = write_dir_chain(fd, append_cursor, 2u, state.epoch, 3u, route_words, summaries);
 
-            // 3. Append Full Lossless Kraft State Blob Pages
             BitWriter sbw;
             encode_system_state(sbw, state);
             out_kraft_bytes = pack_kraft_bits(sbw.bits);
@@ -509,7 +529,9 @@ public:
                 summaries.push_back({pid, "FullKraftStateBlob", "append_only_snapshot_data", csz, bpg.crc32});
             }
 
-            // Crash-Consistency Barrier 1: persist all appended payload/directory/state pages before flipping superblock!
+            if (simulate_barrier1_fsync_failure) {
+                throw std::runtime_error("Simulated Barrier 1 fsync failure before alternating superblock commit");
+            }
             if (::fsync(fd) != 0) throw std::runtime_error("Barrier 1 fsync failed");
 
             uint64_t next_tx = prev_sb.tx_seq + 1ULL;
@@ -531,7 +553,6 @@ public:
             nsb.crc32 = compute_sb_crc(nsb);
             pwrite_exact(fd, &nsb, sizeof(nsb), static_cast<uint64_t>(next_slot) * kFnPageBytes);
 
-            // Crash-Consistency Barrier 2: persist alternating Superblock atomic commit!
             if (::fsync(fd) != 0) throw std::runtime_error("Barrier 2 fsync failed");
             ::close(fd);
 
@@ -596,6 +617,14 @@ public:
                     res.error_reason = "On-disk Organ L2 SHA-256 mismatch for organ " + std::to_string(ex.organ_id);
                     return res;
                 }
+                DecodedOrganL2 dl = deserialize_organ_l2_bytes(obytes);
+                if (dl.organ_id != ex.organ_id || dl.birth_epoch != ex.birth_epoch ||
+                    dl.ast_sha256 != canonical_ast_sha256(dl.ast)) {
+                    ::close(fd);
+                    res.error_reason = "Decoded Organ L2 metadata/AST SHA mismatch for organ " + std::to_string(ex.organ_id);
+                    return res;
+                }
+                res.decoded_l2_organs.push_back(std::move(dl));
             }
 
             std::vector<uint8_t> on_disk_payload;
@@ -610,6 +639,77 @@ public:
                 ::close(fd);
                 res.error_reason = "On-disk .fngenome payload page SHA-256 mismatch against superblock";
                 return res;
+            }
+
+            if (sb.state_byte_len > 0u) {
+                auto bits = unpack_kraft_bits(on_disk_payload);
+                BitReader sbr(bits);
+                SystemState disk_state = decode_system_state(sbr);
+                if (sbr.pos != bits.size()) {
+                    ::close(fd);
+                    res.error_reason = "Trailing bits after Kraft SystemState decode";
+                    return res;
+                }
+
+                // Element-by-element cross-layer correspondence: L2 Organs <-> SystemState.organs
+                if (res.decoded_l2_organs.size() != disk_state.organs.size()) {
+                    ::close(fd);
+                    res.error_reason = "Cross-layer organ count mismatch between L2 directory and Kraft state";
+                    return res;
+                }
+                for (size_t i = 0u; i < disk_state.organs.size(); ++i) {
+                    const auto& so = disk_state.organs[i];
+                    const DecodedOrganL2* match_dl = nullptr;
+                    for (const auto& dl : res.decoded_l2_organs) {
+                        if (dl.organ_id == so.id) { match_dl = &dl; break; }
+                    }
+                    if (!match_dl) {
+                        ::close(fd);
+                        res.error_reason = "Missing L2 organ entry for organ " + std::to_string(so.id);
+                        return res;
+                    }
+                    if (match_dl->birth_epoch != so.birth_epoch ||
+                        match_dl->parents != so.parents ||
+                        match_dl->ast != so.ast ||
+                        match_dl->ast_sha256 != so.ast_sha256) {
+                        ::close(fd);
+                        res.error_reason = "Cross-layer L2 organ AST/lineage desync for organ " + std::to_string(so.id);
+                        return res;
+                    }
+                }
+
+                // Element-by-element cross-layer correspondence: StatusIndex & RoutingTable
+                if (res.status_words.size() != disk_state.status_index.size() * 3u) {
+                    ::close(fd);
+                    res.error_reason = "Cross-layer status_index tuple count mismatch";
+                    return res;
+                }
+                for (size_t i = 0u; i < disk_state.status_index.size(); ++i) {
+                    const auto& se = disk_state.status_index[i];
+                    uint32_t expected_w2 = (static_cast<uint32_t>(se.knowledge) << 8) | static_cast<uint32_t>(se.active_flag);
+                    if (res.status_words[i * 3u + 0u] != se.organ_id ||
+                        res.status_words[i * 3u + 1u] != static_cast<uint32_t>(se.mut_stage) ||
+                        res.status_words[i * 3u + 2u] != expected_w2) {
+                        ::close(fd);
+                        res.error_reason = "Cross-layer status_index tuple mismatch at index " + std::to_string(i);
+                        return res;
+                    }
+                }
+                if (res.route_words.size() != disk_state.routing_table.size() * 3u) {
+                    ::close(fd);
+                    res.error_reason = "Cross-layer routing_table tuple count mismatch";
+                    return res;
+                }
+                for (size_t i = 0u; i < disk_state.routing_table.size(); ++i) {
+                    const auto& rt = disk_state.routing_table[i];
+                    if (res.route_words[i * 3u + 0u] != rt.task_id ||
+                        res.route_words[i * 3u + 1u] != static_cast<uint32_t>(rt.organ_id) ||
+                        res.route_words[i * 3u + 2u] != rt.updated_epoch) {
+                        ::close(fd);
+                        res.error_reason = "Cross-layer routing_table tuple mismatch at index " + std::to_string(i);
+                        return res;
+                    }
+                }
             }
 
             ::close(fd);
@@ -763,7 +863,7 @@ inline std::vector<CowFaultTestResult> run_live_cow_fault_injection_suite(const 
 
         auto post_chk = FnCowPageStore::verify_and_extract_cold_image(p);
         bool ok = post_chk.valid && post_chk.used_fallback_superblock && (post_chk.active_epoch == 1u) && (post_chk.organ_dir.size() == 1u);
-        res.push_back({"F1_TornSuperblockFallback", "Recover Last Validtx on Torn New Superblock Slot",
+        res.push_back({"F1_TornSuperblockFallback", "Recover Last Valid Tx on Torn New Superblock Slot",
                        ok, "recovered_epoch=" + std::to_string(post_chk.active_epoch) + " organs=" + std::to_string(post_chk.organ_dir.size())});
     }
 
@@ -824,32 +924,97 @@ inline std::vector<CowFaultTestResult> run_live_cow_fault_injection_suite(const 
                        !chk2.valid, chk2.error_reason});
     }
 
-    // F5: Unbounded Chained Directory >1018 Entries (1500 entries, ZERO 250-cap!)
+    // F5: Unbounded Chained Directory (1500 entries) + 120-Organ Append-Only Recovery
     {
-        const fs::path p = tmp_dir / "f5_1500_dir.fngenome";
+        const fs::path p_dir = tmp_dir / "f5_1500_dir.fngenome";
         std::vector<uint32_t> sw, rw;
         for (uint32_t i = 0u; i < 1500u; ++i) {
             sw.push_back(i); sw.push_back(i % 2u); sw.push_back(i + 1u);
             rw.push_back(i); rw.push_back(i * 2u); rw.push_back(i);
         }
-        FnCowPageStore::commit_large_directory_test(p, 77u, sw, rw);
-        auto chk = FnCowPageStore::verify_and_extract_cold_image(p);
-        bool ok = chk.valid && (chk.status_words == sw) && (chk.route_words == rw) && (chk.status_words.size() == 4500u);
-        res.push_back({"F5_UnlimitedChainedDirectory", "1500-Entry Chained CoW Directory (>250 & >1018 Caps) Lossless",
-                       ok, "status_entries=" + std::to_string(chk.status_words.size() / 3u) +
-                           " route_entries=" + std::to_string(chk.route_words.size() / 3u)});
+        FnCowPageStore::commit_large_directory_test(p_dir, 77u, sw, rw);
+        auto chk_dir = FnCowPageStore::verify_and_extract_cold_image(p_dir);
+
+        const fs::path p_org = tmp_dir / "f5_120_organs.fngenome";
+        std::vector<uint8_t> k1, k2;
+        FnCowPageStore::commit_cow_epoch(p_org, nullptr, make_state(1u, 60u, "ep1_60"), k1);
+        FnCowPageStore::commit_cow_epoch(p_org, &p_org, make_state(2u, 120u, "ep2_120"), k2);
+        auto chk_org = FnCowPageStore::verify_and_extract_cold_image(p_org);
+
+        bool ok = chk_dir.valid && (chk_dir.status_words == sw) && (chk_dir.route_words == rw) &&
+                  chk_org.valid && (chk_org.organ_dir.size() == 120u) && (chk_org.decoded_l2_organs.size() == 120u);
+        res.push_back({"F5_UnlimitedChainedDirectoryAndOrgans", "1500-Entry Directory + 120-Organ CoW Append Lossless",
+                       ok, "status_entries=" + std::to_string(chk_dir.status_words.size() / 3u) +
+                           " organs_l2=" + std::to_string(chk_org.decoded_l2_organs.size())});
     }
 
-    // F6: 120-Organ Append-Only CoW (>64 Organ Cap Removed!)
+    // F6: Barrier 1 fsync Failure Rollback -> Superblock stays on Epoch 1, Subsequent Commit Succeeds
     {
-        const fs::path p = tmp_dir / "f6_120_organs.fngenome";
-        std::vector<uint8_t> k1, k2;
-        FnCowPageStore::commit_cow_epoch(p, nullptr, make_state(1u, 60u, "ep1_60"), k1);
-        FnCowPageStore::commit_cow_epoch(p, &p, make_state(2u, 120u, "ep2_120"), k2);
-        auto chk = FnCowPageStore::verify_and_extract_cold_image(p);
-        bool ok = chk.valid && (chk.organ_dir.size() == 120u) && (chk.status_words.size() == 360u) && (chk.route_words.size() == 360u);
-        res.push_back({"F6_Over64OrganChainedDir", "120-Organ CoW Append (>64 Organ Cap) + Full Recovery",
-                       ok, "organ_dir_entries=" + std::to_string(chk.organ_dir.size())});
+        const fs::path p = tmp_dir / "f6_barrier1_fail.fngenome";
+        std::vector<uint8_t> k1, k2, k3;
+        FnCowPageStore::commit_cow_epoch(p, nullptr, make_state(1u, 1u, "ep1"), k1);
+        bool threw = false;
+        try {
+            FnCowPageStore::commit_cow_epoch(p, &p, make_state(2u, 2u, "ep2_abort"), k2, true);
+        } catch (const std::exception&) {
+            threw = true;
+        }
+        auto after_abort = FnCowPageStore::verify_and_extract_cold_image(p);
+        FnCowPageStore::commit_cow_epoch(p, &p, make_state(2u, 2u, "ep2_recover"), k3, false);
+        auto after_rec = FnCowPageStore::verify_and_extract_cold_image(p);
+        bool ok = threw && after_abort.valid && after_abort.active_epoch == 1u && after_abort.organ_dir.size() == 1u &&
+                  after_rec.valid && after_rec.active_epoch == 2u && after_rec.organ_dir.size() == 2u;
+        res.push_back({"F6_FsyncBarrierFailureRollback", "Barrier 1 Failure Leaves Previous Tx Intact & Allows Clean Recommit",
+                       ok, "abort_epoch=" + std::to_string(after_abort.active_epoch) +
+                           " recovered_epoch=" + std::to_string(after_rec.active_epoch)});
+    }
+
+    // F7: Cross-Layer Organ AST Desync (Forge L2 Blob CRC + Dir SHA256 while Kraft State holds original AST) -> Rejected
+    {
+        const fs::path p = tmp_dir / "f7_cross_layer_desync.fngenome";
+        std::vector<uint8_t> k1;
+        SystemState st = make_state(1u, 1u, "ep1");
+        FnCowPageStore::commit_cow_epoch(p, nullptr, st, k1);
+        auto pre = FnCowPageStore::verify_and_extract_cold_image(p);
+
+        OrganPayload forged = st.organs[0];
+        forged.ast.nodes[1].imm = 999;
+        forged.ast_sha256 = canonical_ast_sha256(forged.ast);
+        std::vector<uint8_t> forged_l2 = FnCowPageStore::serialize_organ_l2_bytes(forged);
+        auto forged_dig = sha256_bytes_raw(forged_l2.data(), forged_l2.size());
+
+        bool ok = false;
+        if (pre.valid && !pre.organ_dir.empty() && forged_l2.size() <= kBlobPayloadBytes && pre.organ_dir_root_page >= 2u) {
+            int fd = ::open(p.c_str(), O_RDWR);
+            const OrganDirEntry& ex = pre.organ_dir[0];
+            FnBlobPage bpg{};
+            bpg.blob_kind = 1u;
+            bpg.owner_id = forged.id;
+            bpg.chunk_idx = 0u;
+            bpg.chunk_bytes = static_cast<uint32_t>(forged_l2.size());
+            std::memcpy(bpg.data, forged_l2.data(), forged_l2.size());
+            bpg.crc32 = compute_blob_crc(bpg);
+            pwrite_exact(fd, &bpg, sizeof(bpg), static_cast<uint64_t>(ex.l2_start_page) * kFnPageBytes);
+
+            FnDirPage dpg{};
+            pread_exact(fd, &dpg, sizeof(dpg), static_cast<uint64_t>(pre.organ_dir_root_page) * kFnPageBytes);
+            OrganDirEntry upd = ex;
+            upd.l2_byte_len = static_cast<uint32_t>(forged_l2.size());
+            std::memcpy(upd.l2_sha256, forged_dig.data(), 32u);
+            auto new_words = FnCowPageStore::encode_organ_extents({upd});
+            for (size_t i = 0u; i < new_words.size(); ++i) dpg.words[i] = new_words[i];
+            dpg.crc32 = compute_dir_crc(dpg);
+            pwrite_exact(fd, &dpg, sizeof(dpg), static_cast<uint64_t>(pre.organ_dir_root_page) * kFnPageBytes);
+            ::close(fd);
+
+            auto chk = FnCowPageStore::verify_and_extract_cold_image(p);
+            ok = !chk.valid && chk.error_reason.find("Cross-layer") != std::string::npos;
+            res.push_back({"F7_CrossLayerOrganAstDesyncRejection", "L2 Organ Blob Forgery Caught by Cross-Layer Comparison",
+                           ok, chk.error_reason});
+        } else {
+            res.push_back({"F7_CrossLayerOrganAstDesyncRejection", "L2 Organ Blob Forgery Caught by Cross-Layer Comparison",
+                           false, "precondition failed"});
+        }
     }
 
     fs::remove_all(tmp_dir);

@@ -1,13 +1,14 @@
 {
   "pages": [
-    {"page_id": 1, "role": "Superblock_Tx3", "mutability": "atomic_alternating_cow", "entries": 1, "crc32": 723985535},
-    {"page_id": 9, "role": "WriteOnceOrganPayload_2", "mutability": "write_once_immutable", "entries": 162, "crc32": 4040805162},
-    {"page_id": 10, "role": "WriteOnceOrganPayload_3", "mutability": "write_once_immutable", "entries": 228, "crc32": 1571139486},
-    {"page_id": 11, "role": "WriteOnceOrganPayload_4", "mutability": "write_once_immutable", "entries": 123, "crc32": 1412662121},
-    {"page_id": 12, "role": "WriteOnceOrganPayload_5", "mutability": "write_once_immutable", "entries": 123, "crc32": 2006163975},
-    {"page_id": 13, "role": "OrganL2Directory_CoW", "mutability": "append_only_organ_dir", "entries": 6, "crc32": 1363207592},
-    {"page_id": 14, "role": "ActiveStatusIndex_CoW", "mutability": "versioned_cow_append", "entries": 6, "crc32": 131517652},
-    {"page_id": 15, "role": "TaskRoutingTable_CoW", "mutability": "versioned_cow_append", "entries": 1, "crc32": 1082497822},
-    {"page_id": 16, "role": "FullKraftStateBlob", "mutability": "append_only_snapshot_data", "entries": 3641, "crc32": 2622460326}
+    {"page_id": 1, "role": "Superblock_Tx3", "mutability": "atomic_alternating_cow", "entries": 1, "crc32": 511351069},
+    {"page_id": 9, "role": "WriteOnceOrganPayload_2", "mutability": "write_once_immutable", "entries": 163, "crc32": 3084684259},
+    {"page_id": 10, "role": "WriteOnceOrganPayload_3", "mutability": "write_once_immutable", "entries": 229, "crc32": 1526141132},
+    {"page_id": 11, "role": "WriteOnceOrganPayload_4", "mutability": "write_once_immutable", "entries": 124, "crc32": 1083508528},
+    {"page_id": 12, "role": "WriteOnceOrganPayload_5", "mutability": "write_once_immutable", "entries": 124, "crc32": 2622653637},
+    {"page_id": 13, "role": "OrganL2Directory_CoW", "mutability": "append_only_organ_dir", "entries": 6, "crc32": 4065299739},
+    {"page_id": 14, "role": "ActiveStatusIndex_CoW", "mutability": "versioned_cow_append", "entries": 6, "crc32": 1201371386},
+    {"page_id": 15, "role": "TaskRoutingTable_CoW", "mutability": "versioned_cow_append", "entries": 1, "crc32": 868049576},
+    {"page_id": 16, "role": "FullKraftStateBlob", "mutability": "append_only_snapshot_data", "entries": 4072, "crc32": 306452667},
+    {"page_id": 17, "role": "FullKraftStateBlob", "mutability": "append_only_snapshot_data", "entries": 359, "crc32": 3818925126}
   ]
 }

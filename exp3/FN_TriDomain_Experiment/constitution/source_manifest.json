@@ -33,14 +33,19 @@
       "bytes": 4105
     },
     {
+      "path": "exp3/fn_phase0/include/fair_transfer_search.hpp",
+      "sha256": "04a3c2bc1dd0856d892dcd79e8bf1f1c65c7a3861f6d11a63e7956e6e7a33374",
+      "bytes": 7248
+    },
+    {
       "path": "exp3/fn_phase0/include/fn_shared_bridge.hpp",
       "sha256": "bf590fa28481aafaf7d4640409be16ecb10ce793d2c64431b9a4c237faa6ec07",
       "bytes": 84
     },
     {
       "path": "exp3/fn_phase0/include/structural_anti_unifier.hpp",
-      "sha256": "93cd4384edb28bb8de6c0176170a742f4ae9dab12f8218fcdad458ad34724fba",
-      "bytes": 9855
+      "sha256": "f72fd4d558c5098dec2e0ba8fad8a582c4bada8d98f048fbaf15e2482e140bec",
+      "bytes": 12796
     },
     {
       "path": "exp3/fn_phase0/src/build_phase0_s00.cpp",
@@ -49,18 +54,23 @@
     },
     {
       "path": "exp3/fn_phase0/src/run_blind_transfer_learner.cpp",
-      "sha256": "355c1bf2908d90793dfd81c3720e3a829fef70a36d2935f6aec496d60e7873a2",
-      "bytes": 17895
+      "sha256": "84930642b7ee29e5f6c15ef1200084323c9f9fc680ecb93dfe69571c0db0cdd6",
+      "bytes": 20003
     },
     {
       "path": "exp3/fn_phase0/src/verify_phase0_coldstart.cpp",
-      "sha256": "4985971447bda2c5ec59b32ec452f25f9b4d49d8e0712653ce59afe590166753",
-      "bytes": 6211
+      "sha256": "99652d74cb469b17699c9a720455749270d4acfc1645f968beda8c37759f9011",
+      "bytes": 6113
     },
     {
       "path": "exp3/fn_phase0/tests_quarantined/run_phase0_fixture_test.cpp",
-      "sha256": "bc7e4a9d6f2fd9d3cbdbd636a50e54694460d93425e3c28a604d88c1e6e40959",
-      "bytes": 39733
+      "sha256": "fc1475cd91ce3c3229b033c1934dc8da4c1d68bb05f1e93c94fcdaad56cfc0e0",
+      "bytes": 43530
+    },
+    {
+      "path": "shared_kernel/include/fn_shared/c0_kernel_jail.hpp",
+      "sha256": "21ef46785b5df027613fafffc4e75c07286e867b795576d286233e1e2f1c329f",
+      "bytes": 9753
     },
     {
       "path": "shared_kernel/include/fn_shared/carriers_and_wide256.hpp",
@@ -69,38 +79,38 @@
     },
     {
       "path": "shared_kernel/include/fn_shared/coldstart_10gate_verifier.hpp",
-      "sha256": "4bdc1f03cc4aff667a2c38aab8da592325f80d5c7b87480e35cdeacbd344ba83",
-      "bytes": 34797
+      "sha256": "b6aa733ca4019190886f053e6096be18ad5e916cc6200eb37bac52b75bbd9578",
+      "bytes": 38232
     },
     {
       "path": "shared_kernel/include/fn_shared/complete_kraft_codec.hpp",
-      "sha256": "edb60737202550634e8fd4ccef23380acf4e56c6aa786221c2c4e43db02f687a",
-      "bytes": 31984
+      "sha256": "c4fbafaf72faa67d8c25cf277509cd6c32b6aa97291f6d36c22a42620b3771b5",
+      "bytes": 32479
     },
     {
       "path": "shared_kernel/include/fn_shared/cow_page_store.hpp",
-      "sha256": "cf5d8406d923f6af9d721657bde526172a62162401fbed1810ce17a62cfcd934",
-      "bytes": 40766
+      "sha256": "ee38ece23cd6c662c79daa619bdc6ad2761edc744748597d589cd5b4b63decb4",
+      "bytes": 48472
     },
     {
       "path": "shared_kernel/include/fn_shared/lean_live_bridge.hpp",
-      "sha256": "e2f9b392fb9d614903d58a7e1491738f3b0d8c08fb3152547de0ccc5ca1c002c",
-      "bytes": 24432
+      "sha256": "19061a0a54a55456991afd0cd8895f920c09052fd9b1a794599240ccd7e290a4",
+      "bytes": 123999
     },
     {
       "path": "shared_kernel/include/fn_shared/native_cpp_codegen.hpp",
-      "sha256": "7961ad0059e2ca1d08573b5af666617e12fe2cbf31b14ba77b71ab76289eabd0",
-      "bytes": 42963
+      "sha256": "313c92274774d8361c850dbd558e0e32b12cb7568ab2a2b311d80b0dd1ad6f39",
+      "bytes": 42729
     },
     {
       "path": "shared_kernel/include/fn_shared/persistent_event_log.hpp",
-      "sha256": "8fe02d11e5444505a03a813428be1d0974b8e74845650446083bf8a1b382ff72",
-      "bytes": 32082
+      "sha256": "7f96be65b793504abd83a494441fa2aaf1127e1034603b8c4de88c7c9a75c08b",
+      "bytes": 37765
     },
     {
       "path": "shared_kernel/include/fn_shared/sabotage_suite.hpp",
-      "sha256": "3af2b34523a76a6793e46af10e723af4099b8d7c66f022f9f09e0c6d50282e34",
-      "bytes": 14904
+      "sha256": "04d930c4d54470ec0b38cdaaa696fe8632a3ac1e7af4cc73f335556b2a1b27ca",
+      "bytes": 16060
     },
     {
       "path": "shared_kernel/include/fn_shared/sha256_util.hpp",
@@ -109,13 +119,13 @@
     },
     {
       "path": "shared_kernel/include/fn_shared/unified_ast_vm.hpp",
-      "sha256": "3b62561b7d58741d4a1fa0db75d9d222f468d33879bc6ddfea420b09ba985ad2",
-      "bytes": 55250
+      "sha256": "ee3abe64c691446c8cc8611ea21c4c538a0dffc1a6d5576196b4139853f75712",
+      "bytes": 58880
     },
     {
       "path": "shared_kernel/include/fn_shared/whitebox_exporter.hpp",
-      "sha256": "36548217a06aad8f8588a15f541413a21b799a67cdba9a6d57ea25f5910b7ebb",
-      "bytes": 49008
+      "sha256": "79c62a0147822ba0e329ebdc702bde717df00f9c6b1cdbe0b6e78370d2cf5058",
+      "bytes": 52073
     }
   ]
 }

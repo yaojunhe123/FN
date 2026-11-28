@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="680" height="220">
 <rect width="100%" height="100%" fill="#f4f7fb"/>
 <text x="16" y="28" font-family="monospace" font-size="15" font-weight="bold">Structural Transition Diff: snapshot_B_math -&gt; snapshot_C_cf</text>
-<text x="16" y="58" font-family="monospace" font-size="13">Epoch: 4 -&gt; 10 | Organs: 2 -&gt; 4 (delta 2)</text>
+<text x="16" y="58" font-family="monospace" font-size="13">Epoch: 4 -&gt; 9 | Organs: 2 -&gt; 4 (delta 2)</text>
 <text x="16" y="84" font-family="monospace" font-size="13">Algebras: 0 -&gt; 1 | Quotients: 0 -&gt; 0 | Laws: 0 -&gt; 0</text>
 <text x="16" y="110" font-family="monospace" font-size="13">Merges: 0 -&gt; 1 | Bindings: 0 -&gt; 0</text>
-<text x="16" y="136" font-family="monospace" font-size="13">L_active_bits: 11653 -&gt; 25211 (delta 13558) | L_archive_bits: 0 -&gt; 0</text>
+<text x="16" y="136" font-family="monospace" font-size="13">L_active_bits: 12237 -&gt; 23848 (delta 11611) | L_archive_bits: 0 -&gt; 0</text>
 <text x="16" y="166" font-family="monospace" font-size="13" fill="#1b5e20">Physical Prefix + L2 Immortality (9 pages): VERIFIED_IMMUTABLE</text>
 </svg>

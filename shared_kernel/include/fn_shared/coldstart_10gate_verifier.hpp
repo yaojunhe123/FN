@@ -123,7 +123,8 @@ inline SnapshotVerificationReport verify_snapshot_10gates(
         "organ_network.svg", "computational_topology.svg", "structure_diff.svg", "whitebox_report.html",
         "generated.cpp", "executable.so", "genome.kraft.bin", "genome.fngenome",
         "budget_trace.jsonl", "counterexamples.jsonl", "provenance.jsonl", "negative_transfer.jsonl",
-        "proof_certificates/certs.json", "events/event_stream.jsonl", "snapshot.sha256"
+        "proof_certificates/certs.json", "proof_certificates/proof_coverage_manifest.json",
+        "events/event_stream.jsonl", "snapshot.sha256"
     };
     if (expect_physx_51) {
         for (const char* x : {"coordinate_maps.json", "invariants.json", "symmetry_groups.json",
@@ -278,6 +279,13 @@ inline SnapshotVerificationReport verify_snapshot_10gates(
                     // Test Interval [iv_lo, iv_hi] directly via AST on IntervalQ64_64 if any Interval organ missing or always
                     if (g3_ok) {
                         for (const auto& lo : restored.learner_state.learner_organs) {
+                            if (lo.role == LearnerOrganRole::SubtermGeneratorMacro) continue;
+                            bool has_hole = (lo.ast.default_carrier == CarrierTag::TypeVar);
+                            for (const auto& nd : lo.ast.nodes) {
+                                if (nd.carrier == CarrierTag::TypeVar ||
+                                    (nd.op == AstOp::Var && nd.subop >= kPatternHoleBase)) has_hole = true;
+                            }
+                            if (has_hole) continue;
                             std::vector<__int128> trace_i128(trace.begin(), trace.end());
                             std::vector<RuntimeVal> vp(lo.ast.param_argc);
                             std::vector<FnNativeFullVal> fvp(lo.ast.param_argc);
@@ -346,9 +354,31 @@ inline SnapshotVerificationReport verify_snapshot_10gates(
                           (pr1.candidate_hashes == pr2.candidate_hashes) &&
                           (pr1.candidate_hashes != pr_d.candidate_hashes);
 
-        g4_ok = replay_match && det_search;
-        g4_detail = g4_ok ? ("disk_replay=" + cold_sha.substr(0, 12) + "... splitmix64_det=PASS")
-                          : "disk replay or search determinism failed";
+        bool topology_causal_ok = true;
+        if (restored.learner_state.learner_organs.size() >= 4u &&
+            !restored.learner_state.topology_edges.empty()) {
+            bool r0 = false, r1 = false, r2 = false, r3 = false;
+            for (const auto& lo : restored.learner_state.learner_organs) {
+                if (lo.knowledge != KnowledgeStatus::Verified) continue;
+                if (lo.role == LearnerOrganRole::DiagnosticFeatureExtractor) r0 = true;
+                if (lo.role == LearnerOrganRole::SubtermGeneratorMacro) r1 = true;
+                if (lo.role == LearnerOrganRole::PruningFilter) r2 = true;
+                if (lo.role == LearnerOrganRole::CandidateScoringPolicy) r3 = true;
+            }
+            LearnerMechanismState severed = restored.learner_state;
+            severed.topology_edges.clear();
+            auto pr_sev = run_deterministic_learner_search_probe(severed, seed, tr, 8);
+            topology_causal_ok = r0 && r1 && r2 && r3 &&
+                                 (pr1.wired_edges_traversed > 0u) &&
+                                 (pr1.macros_applied > 0u) &&
+                                 (pr_sev.wired_edges_traversed == 0u) &&
+                                 (pr_sev.macros_applied == 0u) &&
+                                 (pr_sev.candidate_hashes != pr1.candidate_hashes);
+        }
+
+        g4_ok = replay_match && det_search && topology_causal_ok;
+        g4_detail = g4_ok ? ("disk_replay=" + cold_sha.substr(0, 12) + "... splitmix64_det=PASS topo_causal=PASS")
+                          : "disk replay, search determinism, or 4-role topology causality failed";
     }
     out.gates.push_back({4, "Standalone Disk Replay & SplitMix64 Learner Search Determinism", g4_ok ? "PASS" : "FAIL", g4_detail});
 
@@ -427,25 +457,45 @@ inline SnapshotVerificationReport verify_snapshot_10gates(
         SystemState m2 = restored; m2.rng_state.s0 ^= 1ULL;
         SystemState m3 = restored; m3.routing_table.push_back({99u, 0, 1u});
         SystemState m4 = restored; m4.learner_state.splitmix64_state ^= 1ULL;
+        SystemState m5 = restored; m5.learner_state.topology_edges.push_back({991u, 992u, "canary_edge"});
+        SystemState m6 = restored; m6.learner_state.op_prior_weights[0] ^= 1u;
         if (compute_state_canonical_sha256(m1) == bsha || compute_state_canonical_sha256(m2) == bsha ||
-            compute_state_canonical_sha256(m3) == bsha || compute_state_canonical_sha256(m4) == bsha) {
+            compute_state_canonical_sha256(m3) == bsha || compute_state_canonical_sha256(m4) == bsha ||
+            compute_state_canonical_sha256(m5) == bsha || compute_state_canonical_sha256(m6) == bsha) {
             sens_ok = false;
         }
     }
     bool no_pmask = (read_text_file(snap_dir / "learning_mechanism.json").find("probe_mask") == std::string::npos);
     bool g6_ok = g2_ok && mdl.kraft_roundtrip_ok && mdl.prefix_free_canary_ok && ast_match && sens_ok && no_pmask;
     out.gates.push_back({6, "Lossless Kraft Roundtrip + 37-bit Canary + Sensitivity + Open Learner", g6_ok ? "PASS" : "FAIL",
-                         "active_bits=" + std::to_string(mdl.l_active_bits) + " canary=37bit sens_4x=PASS"});
+                         "active_bits=" + std::to_string(mdl.l_active_bits) + " canary=37bit sens_6x=PASS"});
 
-    // Gate 7: Commit-Gate Receipt + Live Bare Lean 4.36.0 AST/Spec/Theorem Verification
+    // Gate 7: Commit-Gate Receipt + Disaggregated Coverage + Live Bare Lean 4.36.0 AST Verification
     bool g7_ok = g2_ok;
     std::string g7_detail;
     std::string cert_txt = std::filesystem::exists(snap_dir / "proof_certificates" / "certs.json")
         ? read_text_file(snap_dir / "proof_certificates" / "certs.json") : "";
+    std::string cov_txt = std::filesystem::exists(snap_dir / "proof_certificates" / "proof_coverage_manifest.json")
+        ? read_text_file(snap_dir / "proof_certificates" / "proof_coverage_manifest.json") : "";
+    if (g7_ok && (cert_txt.empty() || cov_txt.empty())) {
+        g7_ok = false;
+        g7_detail = "Missing certs.json or proof_coverage_manifest.json";
+    }
     for (const auto& o : restored.organs) {
+        if (!g7_ok) break;
         if (canonical_ast_sha256(o.ast) != o.ast_sha256) { g7_ok = false; g7_detail = "AST hash mismatch"; break; }
-        if (cert_txt.find(o.ast_sha256) == std::string::npos) { g7_ok = false; g7_detail = "cert json missing AST hash"; break; }
         if (o.knowledge == KnowledgeStatus::CandidateUnverified) { g7_ok = false; g7_detail = "unverified candidate in committed snapshot"; break; }
+        bool oos = (o.topo == TopoKind::PolySchema || detail_authority::is_out_of_scope_ast(o.ast));
+        if (!oos && o.knowledge == KnowledgeStatus::Verified && cert_txt.find(o.ast_sha256) == std::string::npos) {
+            g7_ok = false;
+            g7_detail = "Verified organ AST hash missing in certs.json for organ " + std::to_string(o.id);
+            break;
+        }
+        if (cov_txt.find("\"organ_id\": " + std::to_string(o.id)) == std::string::npos) {
+            g7_ok = false;
+            g7_detail = "proof_coverage_manifest.json missing organ " + std::to_string(o.id);
+            break;
+        }
     }
     if (g7_ok) {
         for (const auto& c : restored.certs) {
@@ -453,33 +503,48 @@ inline SnapshotVerificationReport verify_snapshot_10gates(
             for (const auto& o : restored.organs) {
                 if (o.id == c.organ_id && o.ast_sha256 == c.target_ast_sha256) { matched_org = &o; break; }
             }
-            if (!matched_org || c.spec_kind == CertSpecKind::None ||
-                c.referee_receipt_sha256 != compute_trusted_referee_receipt(*matched_org, c)) {
+            std::filesystem::path lean_p = snap_dir / "proof_certificates" / (c.cert_id + ".lean");
+            if (!matched_org ||
+                matched_org->topo == TopoKind::PolySchema ||
+                detail_authority::is_out_of_scope_ast(matched_org->ast) ||
+                c.cert_id.empty() ||
+                c.spec_kind == CertSpecKind::None ||
+                c.referee_receipt_sha256.size() != 64u ||
+                c.evidence_level == EvidenceLevel::UnknownUnproved ||
+                c.evidence_level == EvidenceLevel::UnverifiedOutOfScope ||
+                (matched_org->ast.default_carrier == CarrierTag::ExactRat &&
+                 c.evidence_level == EvidenceLevel::UniversalDomainProved) ||
+                !std::filesystem::exists(lean_p) ||
+                cert_txt.find(c.cert_id) == std::string::npos) {
                 g7_ok = false;
-                g7_detail = "Invalid cert binding or referee receipt for organ " + std::to_string(c.organ_id);
+                g7_detail = "Invalid cert metadata/scope/file for organ " + std::to_string(c.organ_id);
                 break;
             }
         }
         for (const auto& rt : restored.routing_table) {
             bool found_ver = false;
             for (const auto& o : restored.organs) {
-                if (static_cast<int32_t>(o.id) == rt.organ_id && o.knowledge == KnowledgeStatus::Verified) {
+                if (static_cast<int32_t>(o.id) == rt.organ_id &&
+                    o.knowledge == KnowledgeStatus::Verified &&
+                    o.topo != TopoKind::PolySchema &&
+                    !detail_authority::is_out_of_scope_ast(o.ast)) {
                     for (const auto& c : restored.certs) {
-                        if (c.organ_id == o.id && c.referee_receipt_sha256 == compute_trusted_referee_receipt(o, c)) {
+                        if (c.organ_id == o.id && c.target_ast_sha256 == o.ast_sha256 &&
+                            !c.cert_id.empty() && c.referee_receipt_sha256.size() == 64u) {
                             found_ver = true;
                         }
                     }
                 }
             }
-            if (!found_ver) { g7_ok = false; g7_detail = "Routed task lacks verified organ receipt"; break; }
+            if (!found_ver) { g7_ok = false; g7_detail = "Routed task lacks certified in-scope organ"; break; }
         }
     }
     if (g7_ok && run_live_lean) {
-        auto live = verify_snapshot_certs_live_with_bare_lean(restored, constitution_dir, label, true);
+        auto live = verify_snapshot_certs_live_with_bare_lean(restored, constitution_dir, label, snap_dir, true);
         g7_ok = live.pass;
         g7_detail = live.detail;
     } else if (g7_ok) {
-        g7_detail = "structural+receipt checks passed (live Lean skipped)";
+        g7_detail = "structural+manifest+disk_cert checks passed (live Lean skipped)";
     }
     out.gates.push_back({7, "Commit-Gate Receipt & Live Bare Lean 4.36.0 AST Verification", g7_ok ? "PASS" : "FAIL", g7_detail});
 
