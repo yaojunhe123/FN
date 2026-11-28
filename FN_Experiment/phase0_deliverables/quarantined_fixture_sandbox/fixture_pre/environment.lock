@@ -1,0 +1,7 @@
+{
+  "os": "Linux 6.6.87.2-microsoft-standard-WSL2",
+  "arch": "x86_64",
+  "lean_version": "4.36.0",
+  "cxx_standard": "c++20",
+  "kraft_codec": "prefix_free_verified"
+}

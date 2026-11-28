@@ -1,0 +1,5 @@
+fn_phase0/bin/
+__pycache__/
+*.pyc
+*.olean
+*.o

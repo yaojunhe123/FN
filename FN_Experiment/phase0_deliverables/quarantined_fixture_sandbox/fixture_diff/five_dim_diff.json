@@ -1,0 +1,8 @@
+{
+  "write_once_payload_immutability_ok": true,
+  "Delta_G_physical": {"delta_active_bits": 331, "delta_archive_bits": 561},
+  "Delta_T_topology": {"organs_added": 1, "organs_superseded_in_index": 1, "routes_switched": 1},
+  "Delta_M_math": {"laws_added": 1, "algebras_added": 3},
+  "Delta_A_learner": {"evolved": true, "probe_mask_before": 0, "probe_mask_after": 34},
+  "Delta_F_capability": {"passed_before": 2, "passed_after": 2}
+}

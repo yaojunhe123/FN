@@ -1,0 +1,11 @@
+{
+  "schema_version": "FN-v2.3-Final",
+  "stage_name": "fixture_post",
+  "epoch": 11,
+  "state_canonical_sha256": "b6625085445685beb7a845cfaac6e70a01280eafad75b7065ba72a646620635e",
+  "constitution_sha256": "b44c0f1738ea16efcafec0e4a575cb94a1ec8d949e67c845dc7cffd0daf6276c",
+  "num_organs": 2,
+  "num_laws": 1,
+  "num_routes": 1,
+  "num_events": 11
+}

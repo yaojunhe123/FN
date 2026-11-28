@@ -1,0 +1,6 @@
+{
+  "certificates": [
+    {"cert_id": "CERT_FIX_0", "subject": "organ#0", "ast_sha256": "f4b662d077bf49ceebcee0eb7e4a434e660b8b06fca0151e8d8d812efd4977da", "SemanticCert": true, "SafetyCert": true, "TerminationCert": true, "ResourceCert": false, "resource_tick_bound": 0, "lean_theorem": "FNFixture.loop_safe", "cert_sha256": "d8a6298001fe73b1e8d5156173239273d1b4e3fbdc77492a096fae61b78a402b"},
+    {"cert_id": "CERT_FIX_1", "subject": "organ#1", "ast_sha256": "45d7fa84472dc2222ddab486150dfa51d1ce2cd8e6f0547fcaa784b0bfa182c1", "SemanticCert": true, "SafetyCert": true, "TerminationCert": true, "ResourceCert": true, "resource_tick_bound": 16, "lean_theorem": "FNFixture.closed_refinement", "cert_sha256": "241ac88b24abde9e66510074544df22a66010f11c3819d422c502fd80a430b24"}
+  ]
+}

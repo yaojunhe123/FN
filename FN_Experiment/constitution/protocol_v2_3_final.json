@@ -1,0 +1,45 @@
+{
+  "schema_version": "FN-v2.3-Final",
+  "ir_description": "11 unified low-level typed AST constructors + 12 hardware-level CheckedInt128/Euclidean ALU ops",
+  "non_commutativity_hypothesis": {
+    "status": "OPEN_FALSIFIABLE_HYPOTHESIS",
+    "operators": ["L_C (Empirical CF)", "L_M (Mathematical Abstraction)"],
+    "arms_compared": {
+      "D_Autonomous": "L_C o L_M o L_C (S0) with bottleneck guidance",
+      "D_Blind": "L_C o L_M o L_C (S0) without bottleneck guidance",
+      "D_Shuffled": "L_C o L_M o L_C (S0) with distribution-preserving bijection pi(b(S1))",
+      "D_Oracle": "L_C o L_M o L_C (S0) privileged reference (excluded from fair ranking)",
+      "E_prime": "L_C o L_C o L_M (S0) equal exposure, general exploration policy",
+      "F_prime": "L_M o L_C o L_C (S0) equal exposure, spontaneous reorg enabled"
+    },
+    "three_tiers": ["PhysicalNonCommutativity", "FunctionalNonCommutativity", "MetaLearningNonCommutativity"],
+    "null_outcome_policy": "Accept convergence to functionally equivalent structures and identical learning costs if empirically observed."
+  },
+  "phase_diagram_grid": {
+    "M_math_modules": [8, 24, 48],
+    "B_exploration_budgets": ["low", "mid", "high"]
+  },
+  "stage4_meta_learning_arms": {
+    "unified_initial_state": "S03 (G_3, A_3)",
+    "arms": [
+      {"arm": "Frozen", "organs": "frozen_G3", "learner": "frozen_A3"},
+      {"arm": "Library-only", "organs": "growing_from_G3", "learner": "frozen_A3"},
+      {"arm": "Structure-only", "organs": "frozen_G3", "learner": "evolving_from_A3"},
+      {"arm": "Full_FN", "organs": "growing_from_G3", "learner": "evolving_from_A3"}
+    ]
+  },
+  "causal_interventions": {
+    "learning_mechanism_rollback": "S03 (G_3, A_3 -> A_0) isolated strictly as surgical intervention",
+    "sham_and_random_controls": ["random_organ_knockout", "equal_scale_sham_intervention"]
+  },
+  "seven_layer_mutability_model": {
+    "L1_Constitution": "immutable",
+    "L2_OrganPayload": "write_once_immutable",
+    "L3_ProofCert": "write_once_append_only",
+    "L4_Lineage": "append_only",
+    "L5_ActiveStatusIndex": "versioned_cow_update",
+    "L6_TaskRoutingTable": "atomic_versioned_cow_update",
+    "L7_LearnerMechanism": "controlled_evolvable"
+  },
+  "fixture_quarantine_rule": "tests_quarantined/ fixtures must never touch S00_initial or production learning registries."
+}

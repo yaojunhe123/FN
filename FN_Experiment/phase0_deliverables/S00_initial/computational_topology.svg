@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="280" viewBox="0 0 980 280" style="background:#0d1117;font-family:monospace">
+<text x="24" y="32" fill="#e6edf3" font-size="16" font-weight="bold">FN Real Computational Topology [S00_initial | epoch=0 | organs=0 | ast_nodes=0]</text>
+<rect x="40" y="64" width="900" height="140" rx="8" fill="#161b22" stroke="#30363d" stroke-width="2"/>
+<text x="64" y="105" fill="#58a6ff" font-size="14">INERTIAL CONSTITUTIONAL SEED (S00): 0 Learned Organs, 0 Laws, 0 Neural Weights</text>
+<text x="64" y="135" fill="#8b949e" font-size="12">Available Grammar: 11 Unified Low-Level Typed AST Constructors (Lit, Var, ArrLoad, Alu2[12], Tuple, Proj, Let, Select, ForRange, WhileLoop, CallOrgan)</text>
+<text x="64" y="165" fill="#8b949e" font-size="12">Pre-baked Algorithm Templates: NONE (verified 0)</text>
+</svg>

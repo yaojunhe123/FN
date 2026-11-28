@@ -1,0 +1,52 @@
+{
+  "schema_version": "FN-v2.3-Final",
+  "ast_constructors": [
+    {"opcode": 0, "name": "Lit", "arity": 0, "payload": "int64_elias_gamma"},
+    {"opcode": 1, "name": "Var", "arity": 0, "payload": "uint8_slot_or_hole"},
+    {"opcode": 2, "name": "ArrLoad", "arity": 1, "payload": "idx_oob_zero"},
+    {"opcode": 3, "name": "Alu2", "arity": 2, "payload": "alu_op_4bit"},
+    {"opcode": 4, "name": "Tuple", "arity": "2..4", "payload": "product_arity_2_to_4"},
+    {"opcode": 5, "name": "Proj", "arity": 1, "payload": "component_0_to_3"},
+    {"opcode": 6, "name": "Let", "arity": 2, "payload": "bound_slot_4bit"},
+    {"opcode": 7, "name": "Select", "arity": 3, "payload": "nonzero_mux"},
+    {"opcode": 8, "name": "ForRange", "arity": 4, "payload": "lo_hi_init_body"},
+    {"opcode": 9, "name": "WhileLoop", "arity": 4, "payload": "cond_init_step_variant"},
+    {"opcode": 10, "name": "CallOrgan", "arity": "0..4", "payload": "organ_id_zero_safe"}
+  ],
+  "alu_ops": [
+    {"opcode": 0, "name": "Add", "domain": "CheckedInt128"},
+    {"opcode": 1, "name": "Sub", "domain": "CheckedInt128"},
+    {"opcode": 2, "name": "Mul", "domain": "CheckedInt128"},
+    {"opcode": 3, "name": "Div", "domain": "TotalizedEuclideanDiv"},
+    {"opcode": 4, "name": "Mod", "domain": "TotalizedEuclideanMod_[0,|b|)"},
+    {"opcode": 5, "name": "BitAnd", "domain": "Int64Bitwise"},
+    {"opcode": 6, "name": "BitXor", "domain": "Int64Bitwise"},
+    {"opcode": 7, "name": "Shr", "domain": "TotalizedFloorShr"},
+    {"opcode": 8, "name": "Lt", "domain": "Bool01"},
+    {"opcode": 9, "name": "Le", "domain": "Bool01"},
+    {"opcode": 10, "name": "Eq", "domain": "Bool01"},
+    {"opcode": 11, "name": "Ne", "domain": "Bool01"}
+  ],
+  "frozen_search_hyperparameters": {
+    "max_nodes_default": 26,
+    "max_nodes_sensitivity_grid": [20, 26, 32],
+    "lambda_default": 32,
+    "lambda_sensitivity_grid": [0, 4, 16, 32, 64],
+    "runtime_tick_probe_N": 10000,
+    "tick_budget_default": 50000000
+  },
+  "scale_upper_bounds": {
+    "selected_large_scale_N_max": 1000000000000000000,
+    "selected_sqrt_scale_N_max": 1000000000000,
+    "int64_hardware_max": 9223372036854775807,
+    "quartic_safe_domain": {
+      "N_max": 10000000,
+      "p1_min": 1,
+      "p1_max": 1000000,
+      "p2_min": 0,
+      "p2_max": 1000000,
+      "p3_min": 0,
+      "p3_max": 1000000000000000000
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "innate_fixed_mechanisms": ["bottom_up_size_enumerator", "checked_i128_evaluator", "lean_verifier_gate", "first_order_pattern_unifier"],
+  "acquired_probes": {
+    "self_comp_closure": false,
+    "finite_diff_monotone": false,
+    "quotient_fiber_step": false,
+    "finite_orbit_cycle": false,
+    "bilinear_separation": false
+  },
+  "mutable_policy_state": {
+    "stage_id": 0,
+    "bottleneck_guidance_enabled": false,
+    "op_prior_weights": [10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10]
+  }
+}

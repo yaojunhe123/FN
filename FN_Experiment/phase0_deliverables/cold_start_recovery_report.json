@@ -1,0 +1,41 @@
+{
+  "cold_start_verifications": [
+    {"snapshot": "S00_initial", "all_passed": true, "gates": [
+      {"id": 1, "name": "Completeness (All White-Box Files)", "pass": true, "detail": "files=41"},
+      {"id": 2, "name": "Cold-Start Binary Restoration (.fngenome CoW + Kraft)", "pass": true, "detail": "cow_superblock=OK organs=0"},
+      {"id": 3, "name": "Cold Functional Replay (dlopen vs CheckedInt128 VM)", "pass": true, "detail": "differential_checks=0 mismatches=0"},
+      {"id": 4, "name": "Deterministic RNG & Event Stream Consistency", "pass": true, "detail": "events=0 (pristine)"},
+      {"id": 5, "name": "SHA-256 Integrity Check (All Files)", "pass": true, "detail": "verified_files=40"},
+      {"id": 6, "name": "Structural & Prefix-Free Kraft Proof Check", "pass": true, "detail": "active_bits=124 canary_tail=PASS"},
+      {"id": 7, "name": "Proof Certificate ast_sha256 Content Binding", "pass": true, "detail": "bound_organs=0"},
+      {"id": 8, "name": "Knowledge Provenance Traceability", "pass": true, "detail": "0 learned artifacts"},
+      {"id": 9, "name": "Quarantine & Future-Isolation Gate", "pass": true, "detail": "S00 verified zero priors & zero fixture contamination"},
+      {"id": 10, "name": "7-Layer Write-Once Immutability (across Superseded)", "pass": true, "detail": "N/A (baseline)"}
+    ]},
+    {"snapshot": "fixture_pre", "all_passed": true, "gates": [
+      {"id": 1, "name": "Completeness (All White-Box Files)", "pass": true, "detail": "files=41"},
+      {"id": 2, "name": "Cold-Start Binary Restoration (.fngenome CoW + Kraft)", "pass": true, "detail": "cow_superblock=OK organs=1"},
+      {"id": 3, "name": "Cold Functional Replay (dlopen vs CheckedInt128 VM)", "pass": true, "detail": "differential_checks=8 mismatches=0"},
+      {"id": 4, "name": "Deterministic RNG & Event Stream Consistency", "pass": true, "detail": "events logged"},
+      {"id": 5, "name": "SHA-256 Integrity Check (All Files)", "pass": true, "detail": "verified_files=40"},
+      {"id": 6, "name": "Structural & Prefix-Free Kraft Proof Check", "pass": true, "detail": "active_bits=368 canary_tail=PASS"},
+      {"id": 7, "name": "Proof Certificate ast_sha256 Content Binding", "pass": true, "detail": "bound_organs=1"},
+      {"id": 8, "name": "Knowledge Provenance Traceability", "pass": true, "detail": "provenance present"},
+      {"id": 9, "name": "Quarantine & Future-Isolation Gate", "pass": true, "detail": "stage isolated"},
+      {"id": 10, "name": "7-Layer Write-Once Immutability (across Superseded)", "pass": true, "detail": "N/A (baseline)"}
+    ]},
+    {"snapshot": "fixture_post", "all_passed": true, "gates": [
+      {"id": 1, "name": "Completeness (All White-Box Files)", "pass": true, "detail": "files=41"},
+      {"id": 2, "name": "Cold-Start Binary Restoration (.fngenome CoW + Kraft)", "pass": true, "detail": "cow_superblock=OK organs=2"},
+      {"id": 3, "name": "Cold Functional Replay (dlopen vs CheckedInt128 VM)", "pass": true, "detail": "differential_checks=15 mismatches=0"},
+      {"id": 4, "name": "Deterministic RNG & Event Stream Consistency", "pass": true, "detail": "events logged"},
+      {"id": 5, "name": "SHA-256 Integrity Check (All Files)", "pass": true, "detail": "verified_files=40"},
+      {"id": 6, "name": "Structural & Prefix-Free Kraft Proof Check", "pass": true, "detail": "active_bits=699 canary_tail=PASS"},
+      {"id": 7, "name": "Proof Certificate ast_sha256 Content Binding", "pass": true, "detail": "bound_organs=2"},
+      {"id": 8, "name": "Knowledge Provenance Traceability", "pass": true, "detail": "provenance present"},
+      {"id": 9, "name": "Quarantine & Future-Isolation Gate", "pass": true, "detail": "stage isolated"},
+      {"id": 10, "name": "7-Layer Write-Once Immutability (across Superseded)", "pass": true, "detail": "Organ#0 L2 SHA immutable (70a6ed0c15df...) despite Superseded in L5"}
+    ]}
+  ],
+  "overall_pass": true
+}

@@ -1,0 +1,5 @@
+{
+  "certificates": [
+    {"cert_id": "CERT_FIX_0", "subject": "organ#0", "ast_sha256": "f4b662d077bf49ceebcee0eb7e4a434e660b8b06fca0151e8d8d812efd4977da", "SemanticCert": true, "SafetyCert": true, "TerminationCert": true, "ResourceCert": false, "resource_tick_bound": 0, "lean_theorem": "FNFixture.loop_safe", "cert_sha256": "d8a6298001fe73b1e8d5156173239273d1b4e3fbdc77492a096fae61b78a402b"}
+  ]
+}

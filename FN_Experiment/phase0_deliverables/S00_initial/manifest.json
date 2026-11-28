@@ -1,0 +1,11 @@
+{
+  "schema_version": "FN-v2.3-Final",
+  "stage_name": "S00_initial",
+  "epoch": 0,
+  "state_canonical_sha256": "3e241f5b10a9384d0b748a59b12cec3072b085f28d42e7b61cc229b4779a022e",
+  "constitution_sha256": "b44c0f1738ea16efcafec0e4a575cb94a1ec8d949e67c845dc7cffd0daf6276c",
+  "num_organs": 0,
+  "num_laws": 0,
+  "num_routes": 0,
+  "num_events": 0
+}

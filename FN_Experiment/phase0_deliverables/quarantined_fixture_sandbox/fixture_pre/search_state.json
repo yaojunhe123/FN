@@ -1,0 +1,5 @@
+{
+  "stage": "fixture_pre",
+  "probe_mask": 0,
+  "max_nodes_frozen": 26
+}

@@ -1,0 +1,7 @@
+{
+  "sandbox_isolated": true,
+  "probes": [
+    {"probe_id": "CAP_T0_N10", "expected": 55, "actual": 55, "ticks": 44, "pass": true},
+    {"probe_id": "CAP_T0_N1000", "expected": 500500, "actual": 500500, "ticks": 4004, "pass": true}
+  ]
+}

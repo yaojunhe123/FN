@@ -1,0 +1,8 @@
+{
+  "nodes_summary": [
+    {"organ_id": 0, "name": "fixture_emp_loop", "ast_nodes": 7, "lifecycle": "Active"}
+  ],
+  "task_routing_table": [
+    {"task_idx": 0, "task_name": "FIXTURE_TASK_0", "active_organ_id": 0, "fallback_organ_id": -1, "updated_epoch": 1}
+  ]
+}

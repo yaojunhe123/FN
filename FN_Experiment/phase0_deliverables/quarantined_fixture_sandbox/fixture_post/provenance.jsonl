@@ -1,0 +1,4 @@
+{"kind": "organ", "id": 0, "origin": "quarantined_fixture", "event": "FIX_E00", "parents": "constitution"}
+{"kind": "quotient", "id": 0, "origin": "quarantined_fixture", "event": "FIX_E05", "parents": "FIX_E00"}
+{"kind": "organ", "id": 1, "origin": "quarantined_fixture", "event": "FIX_E07", "parents": "Organ#0+FIX_E06"}
+{"kind": "probe", "id": 1, "origin": "quarantined_fixture", "event": "FIX_E10", "parents": "FIX_E09"}

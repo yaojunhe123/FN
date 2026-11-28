@@ -1,0 +1,71 @@
+{
+  "schema_version": "FN-v2.3-Final",
+  "phase": "Phase_0_Infrastructure_Gate",
+  "files": [
+    {
+      "path": "FN_Experiment/constitution/grammar.json",
+      "sha256": "8bff47918b96d0563ffd11a858577cf9a5532fb29cb010702008f743ca396168",
+      "bytes": 2357
+    },
+    {
+      "path": "FN_Experiment/constitution/kraft_prefix_free_proof.lean",
+      "sha256": "9f2b6f81769b26261e816c3b23ff5fd127c9a0fada1ee60df3bc326dcb9a3495",
+      "bytes": 17817
+    },
+    {
+      "path": "FN_Experiment/constitution/primitive_semantics.lean",
+      "sha256": "2a4f2bd927f01c586088ff38e0ad20efbdd1b04ad6e725c891726edeb455f416",
+      "bytes": 7791
+    },
+    {
+      "path": "FN_Experiment/constitution/protocol_v2_3_final.json",
+      "sha256": "4625cbbe9faed7cf5b21a45fcc6f546a623b3dcc94b4153d3c190bb013c6bcc2",
+      "bytes": 2357
+    },
+    {
+      "path": "fn_phase0/include/bare_ast_vm.hpp",
+      "sha256": "ab27d218669955e6c33064a1a9f1c3ffa2a0487662f305244490f4b12eafbfd6",
+      "bytes": 38545
+    },
+    {
+      "path": "fn_phase0/include/event_log_and_replay.hpp",
+      "sha256": "e95ed6d6ffcb16073e03afc5610de360ec30fbc7313baccd1a4075af09accb5c",
+      "bytes": 10460
+    },
+    {
+      "path": "fn_phase0/include/fn_page_store.hpp",
+      "sha256": "4fd2dc27428f9014f69bfbd725cf27ed8505767857c1ed4c8c4d5264594c6aff",
+      "bytes": 7247
+    },
+    {
+      "path": "fn_phase0/include/kraft_codec.hpp",
+      "sha256": "faa9fa865411bc8fa5a67c28c983f729dd608dbbfb42c815c7bd51460841fa69",
+      "bytes": 15438
+    },
+    {
+      "path": "fn_phase0/include/sha256_util.hpp",
+      "sha256": "1a679454e54dc1d7b3f5d652c7a74d8ac699e819aed00510c16d3aa2a96cdbae",
+      "bytes": 5582
+    },
+    {
+      "path": "fn_phase0/include/whitebox_snapshot_engine.hpp",
+      "sha256": "b0ed48a8aad017e6c1d9274e1d1b157b2628f4f678c999526a2a3d6e83677256",
+      "bytes": 41229
+    },
+    {
+      "path": "fn_phase0/src/build_phase0_s00.cpp",
+      "sha256": "ddad19a7db74c41990bdeb879dc76da2b4232a063f425c49b8884431cb1c92fb",
+      "bytes": 1388
+    },
+    {
+      "path": "fn_phase0/src/verify_phase0_coldstart.cpp",
+      "sha256": "685d28d36e58bbf8272fc968320c1ef4a348a2cee5c0c91e8e0f68a6c0792f5c",
+      "bytes": 13480
+    },
+    {
+      "path": "fn_phase0/tests_quarantined/run_phase0_fixture_test.cpp",
+      "sha256": "441ed7f8e088ffcb59b1c2df147353f920279ca48b9701e395ace9c19d9f2bcc",
+      "bytes": 12376
+    }
+  ]
+}

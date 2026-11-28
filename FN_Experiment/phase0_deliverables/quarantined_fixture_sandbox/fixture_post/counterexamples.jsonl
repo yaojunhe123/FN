@@ -1,0 +1,1 @@
+{"event_id": "FIX_E03", "target": "ALG_FIX_H0", "predicate": "f(x)=x", "witness": "p0=3 -> 6 != 3", "reason": "Refuted H_bad"}
