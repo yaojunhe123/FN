@@ -1,0 +1,11 @@
+{"seq": 0, "event_id": "FIX_E00", "epoch": 1, "stage": "fixture_pre", "candidates_evaluated": 42, "vm_ticks_spent": 310, "lean_checks_run": 1, "mdl_active_before": 4, "mdl_active_after": 240}
+{"seq": 1, "event_id": "FIX_E01", "epoch": 2, "stage": "fixture_pre", "candidates_evaluated": 1, "vm_ticks_spent": 20, "lean_checks_run": 1, "mdl_active_before": 240, "mdl_active_after": 240}
+{"seq": 2, "event_id": "FIX_E02", "epoch": 3, "stage": "fixture_mid", "candidates_evaluated": 16, "vm_ticks_spent": 48, "lean_checks_run": 0, "mdl_active_before": 240, "mdl_active_after": 240}
+{"seq": 3, "event_id": "FIX_E03", "epoch": 4, "stage": "fixture_mid", "candidates_evaluated": 3, "vm_ticks_spent": 12, "lean_checks_run": 0, "mdl_active_before": 240, "mdl_active_after": 240}
+{"seq": 4, "event_id": "FIX_E04", "epoch": 5, "stage": "fixture_mid", "candidates_evaluated": 1, "vm_ticks_spent": 4, "lean_checks_run": 0, "mdl_active_before": 240, "mdl_active_after": 240}
+{"seq": 5, "event_id": "FIX_E05", "epoch": 6, "stage": "fixture_mid", "candidates_evaluated": 12, "vm_ticks_spent": 64, "lean_checks_run": 0, "mdl_active_before": 240, "mdl_active_after": 240}
+{"seq": 6, "event_id": "FIX_E06", "epoch": 7, "stage": "fixture_mid", "candidates_evaluated": 24, "vm_ticks_spent": 96, "lean_checks_run": 1, "mdl_active_before": 240, "mdl_active_after": 582}
+{"seq": 7, "event_id": "FIX_E07", "epoch": 8, "stage": "fixture_mid", "candidates_evaluated": 32, "vm_ticks_spent": 110, "lean_checks_run": 1, "mdl_active_before": 582, "mdl_active_after": 786}
+{"seq": 8, "event_id": "FIX_E08", "epoch": 9, "stage": "fixture_post", "candidates_evaluated": 1, "vm_ticks_spent": 16, "lean_checks_run": 1, "mdl_active_before": 786, "mdl_active_after": 786}
+{"seq": 9, "event_id": "FIX_E09", "epoch": 10, "stage": "fixture_post", "candidates_evaluated": 1, "vm_ticks_spent": 8, "lean_checks_run": 0, "mdl_active_before": 786, "mdl_active_after": 558}
+{"seq": 10, "event_id": "FIX_E10", "epoch": 11, "stage": "fixture_post", "candidates_evaluated": 8, "vm_ticks_spent": 66, "lean_checks_run": 0, "mdl_active_before": 558, "mdl_active_after": 1112}

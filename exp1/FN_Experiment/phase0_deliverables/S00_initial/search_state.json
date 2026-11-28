@@ -1,5 +1,10 @@
 {
   "stage": "S00_initial",
-  "probe_mask": 0,
+  "splitmix64_seed": "11400714819323198485",
+  "splitmix64_state": "11400714819323198485",
+  "enumerator_cursor": 0,
+  "evaluated_candidates": 0,
+  "explored_hashes_count": 0,
+  "pending_hashes_count": 0,
   "max_nodes_frozen": 26
 }

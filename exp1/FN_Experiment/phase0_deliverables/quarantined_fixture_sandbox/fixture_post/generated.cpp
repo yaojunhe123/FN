@@ -1,3 +1,4 @@
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <array>
@@ -68,7 +69,9 @@ static RTVal organ_0(RTVal p0, const int64_t* arr, int32_t n, bool& ok) {
   RTVal t2 = RTVal::scalar(static_cast<__int128>(0LL));
   RTVal t3 = t2;
   RTVal t3_si = s[2], t3_ss = s[3];
+  uint64_t t3_guard = 0;
   for (__int128 t3_i = t0.lanes[0]; t3_i <= t1.lanes[0]; ++t3_i) {
+    if (++t3_guard > 50000000ULL) { ok = false; s[2] = t3_si; s[3] = t3_ss; return RTVal::scalar(0); }
     s[2] = RTVal::scalar(t3_i);
     s[3] = t3;
     RTVal t4 = s[3];
@@ -102,6 +105,55 @@ static RTVal organ_1(RTVal p0, const int64_t* arr, int32_t n, bool& ok) {
   return t6;
 }
 
+static RTVal organ_10000(RTVal p0, const int64_t* arr, int32_t n, bool& ok) {
+  std::array<RTVal, 16> s{};
+  s[0] = p0;
+  s[15] = RTVal::scalar(static_cast<__int128>(n));
+  RTVal t0 = RTVal::scalar(static_cast<__int128>(2LL));
+  __int128 t1_idx = t0.lanes[0];
+  RTVal t1 = RTVal::scalar((arr && t1_idx >= 0 && t1_idx < n) ? static_cast<__int128>(arr[static_cast<size_t>(t1_idx)]) : 0);
+  RTVal t2 = RTVal::scalar(static_cast<__int128>(2LL));
+  RTVal t3 = RTVal::scalar(static_cast<__int128>(1LL));
+  __int128 t4_idx = t3.lanes[0];
+  RTVal t4 = RTVal::scalar((arr && t4_idx >= 0 && t4_idx < n) ? static_cast<__int128>(arr[static_cast<size_t>(t4_idx)]) : 0);
+  __int128 t5_x = 0;
+  if (!rt_mul(t2.lanes[0], t4.lanes[0], t5_x)) { ok = false; return RTVal::scalar(0); }
+  RTVal t5 = RTVal::scalar(t5_x);
+  __int128 t6_x = 0;
+  if (!rt_sub(t1.lanes[0], t5.lanes[0], t6_x)) { ok = false; return RTVal::scalar(0); }
+  RTVal t6 = RTVal::scalar(t6_x);
+  RTVal t7 = RTVal::scalar(static_cast<__int128>(0LL));
+  __int128 t8_idx = t7.lanes[0];
+  RTVal t8 = RTVal::scalar((arr && t8_idx >= 0 && t8_idx < n) ? static_cast<__int128>(arr[static_cast<size_t>(t8_idx)]) : 0);
+  __int128 t9_x = 0;
+  if (!rt_add(t6.lanes[0], t8.lanes[0], t9_x)) { ok = false; return RTVal::scalar(0); }
+  RTVal t9 = RTVal::scalar(t9_x);
+  return t9;
+}
+
+static RTVal organ_10001(RTVal p0, RTVal p1, RTVal p2, RTVal p3, const int64_t* arr, int32_t n, bool& ok) {
+  std::array<RTVal, 16> s{};
+  s[0] = p0;
+  s[1] = p1;
+  s[2] = p2;
+  s[3] = p3;
+  s[15] = RTVal::scalar(static_cast<__int128>(n));
+  RTVal t0 = s[0];
+  RTVal t1 = RTVal::scalar(static_cast<__int128>(16LL));
+  __int128 t2_x = 0;
+  if (!rt_mul(t0.lanes[0], t1.lanes[0], t2_x)) { ok = false; return RTVal::scalar(0); }
+  RTVal t2 = RTVal::scalar(t2_x);
+  RTVal t3 = s[3];
+  RTVal t4 = RTVal::scalar(static_cast<__int128>(4LL));
+  __int128 t5_x = 0;
+  if (!rt_mul(t3.lanes[0], t4.lanes[0], t5_x)) { ok = false; return RTVal::scalar(0); }
+  RTVal t5 = RTVal::scalar(t5_x);
+  __int128 t6_x = 0;
+  if (!rt_sub(t2.lanes[0], t5.lanes[0], t6_x)) { ok = false; return RTVal::scalar(0); }
+  RTVal t6 = RTVal::scalar(t6_x);
+  return t6;
+}
+
 extern "C" int64_t fn_eval_organ(uint32_t organ_id, const int64_t* params, const int64_t* arr, int32_t n, int32_t* status_out) {
   bool ok = true;
   RTVal res = RTVal::scalar(0);
@@ -110,6 +162,8 @@ extern "C" int64_t fn_eval_organ(uint32_t organ_id, const int64_t* params, const
   switch (organ_id) {
     case 0: res = organ_0(ps[0], arr, n, ok); break;
     case 1: res = organ_1(ps[0], arr, n, ok); break;
+    case 10000: res = organ_10000(ps[0], arr, n, ok); break;
+    case 10001: res = organ_10001(ps[0], ps[1], ps[2], ps[3], arr, n, ok); break;
     default: if (status_out) *status_out = 4; return 0;
   }
   if (!ok) { if (status_out) *status_out = 1; return 0; }

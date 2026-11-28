@@ -1,7 +1,14 @@
 {
   "sandbox_isolated": true,
+  "dimensions_count": 8,
   "probes": [
-    {"probe_id": "CAP_T0_N10", "expected": 55, "actual": 55, "ticks": 7, "pass": true},
-    {"probe_id": "CAP_T0_N1000", "expected": 500500, "actual": 500500, "ticks": 7, "pass": true}
+    {"dimension": "D1_SmallScaleExactness", "probe_id": "CAP_D1_T0_N10", "expected": 55, "actual": 55, "ticks": 7, "pass": true},
+    {"dimension": "D2_ScaleComplexityBound", "probe_id": "CAP_D2_T0_N10000_FAST", "expected": 50005000, "actual": 50005000, "ticks": 7, "pass": true},
+    {"dimension": "D3_BoundaryZeroSafety", "probe_id": "CAP_D3_T0_N0", "expected": 0, "actual": 0, "ticks": 7, "pass": true},
+    {"dimension": "D4_LegacyOrganRetention", "probe_id": "CAP_D4_FALLBACK_N10", "expected": 55, "actual": 55, "ticks": 44, "pass": true},
+    {"dimension": "D5_AlgebraicRewriteSoundness", "probe_id": "CAP_D5_LAW_APPLIED", "expected": 1, "actual": 1, "ticks": 10, "pass": true},
+    {"dimension": "D6_LearnerOrganExecution", "probe_id": "CAP_D6_DIAGNOSTIC_EXTRACTOR", "expected": 1, "actual": 1, "ticks": 52, "pass": true},
+    {"dimension": "D7_WriteOnceIntegrity", "probe_id": "CAP_D7_IMMUTABLE_HISTORY", "expected": 1, "actual": 1, "ticks": 0, "pass": true},
+    {"dimension": "D8_MetaSearchDeterminism", "probe_id": "CAP_D8_SPLITMIX64_REPLAY", "expected": 1, "actual": 1, "ticks": 66, "pass": true}
   ]
 }

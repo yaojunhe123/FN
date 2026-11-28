@@ -1,3 +1,4 @@
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <array>
@@ -68,7 +69,9 @@ static RTVal organ_0(RTVal p0, const int64_t* arr, int32_t n, bool& ok) {
   RTVal t2 = RTVal::scalar(static_cast<__int128>(0LL));
   RTVal t3 = t2;
   RTVal t3_si = s[2], t3_ss = s[3];
+  uint64_t t3_guard = 0;
   for (__int128 t3_i = t0.lanes[0]; t3_i <= t1.lanes[0]; ++t3_i) {
+    if (++t3_guard > 50000000ULL) { ok = false; s[2] = t3_si; s[3] = t3_ss; return RTVal::scalar(0); }
     s[2] = RTVal::scalar(t3_i);
     s[3] = t3;
     RTVal t4 = s[3];

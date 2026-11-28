@@ -1,17 +1,20 @@
 {
+  "independent_cold_process_disk_only": true,
   "all_events_replayed": true,
+  "intermediate_fixture_pre_strict_equals": true,
+  "final_fixture_post_strict_equals": true,
   "event_count": 11,
   "steps": [
-    {"seq": 0, "id": "FIX_E00", "type": "OrganCommitted", "prev_ok": true, "post_ok": true, "kraft_ok": true, "post_sha256": "65926f55a3b03f764e20ed701d854c3715677414dd4046a2e2b070fdc90a9ec4"},
-    {"seq": 1, "id": "FIX_E01", "type": "ProofAccepted", "prev_ok": true, "post_ok": true, "kraft_ok": true, "post_sha256": "86f503df9e63b7dca8f8c12ce275c0530abec73df06b749b4cbb4fa3b5447174"},
-    {"seq": 2, "id": "FIX_E02", "type": "HypothesisCreated", "prev_ok": true, "post_ok": true, "kraft_ok": true, "post_sha256": "f1f7323e2f66d2e116eef2847a5d6ec568ca14eb8bdd42f2e9f4b4d5dc49ebe4"},
-    {"seq": 3, "id": "FIX_E03", "type": "CounterexampleFound", "prev_ok": true, "post_ok": true, "kraft_ok": true, "post_sha256": "5d7123d61a99721064d28b1fe91df8ef2c7c2243f2a33b3866fccbc4780fc850"},
-    {"seq": 4, "id": "FIX_E04", "type": "StructureRejected", "prev_ok": true, "post_ok": true, "kraft_ok": true, "post_sha256": "c3a837f53227953a66fd98345ade87364e9df0e6e6f3617437b2f48dc14b9869"},
-    {"seq": 5, "id": "FIX_E05", "type": "QuotientCreated", "prev_ok": true, "post_ok": true, "kraft_ok": true, "post_sha256": "6003d5d60a3425c2814c96111d784db1c1d4046b0267c8e6387cebeeb3da0f25"},
-    {"seq": 6, "id": "FIX_E06", "type": "ClosureDiscovered", "prev_ok": true, "post_ok": true, "kraft_ok": true, "post_sha256": "3ed2080633c7214c49f38b1b1edd7b7520ad27af60ce9c0e8ff1de16bfc8484b"},
-    {"seq": 7, "id": "FIX_E07", "type": "OperatorSynthesized", "prev_ok": true, "post_ok": true, "kraft_ok": true, "post_sha256": "3b477244cf9e7cd24174b6213f127fc029d274251a94bba0f6400953613a470b"},
-    {"seq": 8, "id": "FIX_E08", "type": "ProofAccepted", "prev_ok": true, "post_ok": true, "kraft_ok": true, "post_sha256": "92a8dbc0c25cc08077711a433f8c960e2bd7ebc913666e08fd05b6ded575de31"},
-    {"seq": 9, "id": "FIX_E09", "type": "StructureSuperseded", "prev_ok": true, "post_ok": true, "kraft_ok": true, "post_sha256": "0ca1363913b1855945e888abcb4c8045b847bc217df143f45a0d54ac337499ff"},
-    {"seq": 10, "id": "FIX_E10", "type": "LearningPolicyChanged", "prev_ok": true, "post_ok": true, "kraft_ok": true, "post_sha256": "b6625085445685beb7a845cfaac6e70a01280eafad75b7065ba72a646620635e"}
+    {"seq": 0, "id": "FIX_E00", "type": "OrganCommitted", "prev_ok": true, "post_ok": true, "kraft_ok": true, "post_sha256": "9b8df4079b694b02c3db75f9d8097cbd331f68b8f28ff885660b836fce9eefcf"},
+    {"seq": 1, "id": "FIX_E01", "type": "ProofAccepted", "prev_ok": true, "post_ok": true, "kraft_ok": true, "post_sha256": "c58821c7e4f5da534f4eec1568a4515fb343d044b7e6f82da2fd4518371857b0"},
+    {"seq": 2, "id": "FIX_E02", "type": "HypothesisCreated", "prev_ok": true, "post_ok": true, "kraft_ok": true, "post_sha256": "fd91ad5969bd7ba57d778d22ce688ea5c757fba2bf5ac17379604bca4f51b385"},
+    {"seq": 3, "id": "FIX_E03", "type": "CounterexampleFound", "prev_ok": true, "post_ok": true, "kraft_ok": true, "post_sha256": "8be5ac547f90c53c2b2bf5262db800903cc63201b058dbbdc6b8c718e9acd38c"},
+    {"seq": 4, "id": "FIX_E04", "type": "StructureRejected", "prev_ok": true, "post_ok": true, "kraft_ok": true, "post_sha256": "becb2e41453540b77f98933d0fcc6f15d6653b4f0022aad59461dee1b67e4777"},
+    {"seq": 5, "id": "FIX_E05", "type": "QuotientCreated", "prev_ok": true, "post_ok": true, "kraft_ok": true, "post_sha256": "f3aa57ffb6e9ea09ba866d142e9b2855e44daafd1cb1772ab55de2424a32a041"},
+    {"seq": 6, "id": "FIX_E06", "type": "ClosureDiscovered", "prev_ok": true, "post_ok": true, "kraft_ok": true, "post_sha256": "da7cea39a1240696d045881d629610b36c2ee1d63f570558d310ba214f72b489"},
+    {"seq": 7, "id": "FIX_E07", "type": "OperatorSynthesized", "prev_ok": true, "post_ok": true, "kraft_ok": true, "post_sha256": "ccf363948b5d326a4448f508dd30153c29bac06dd67c05fb5e601d63daf1bf5e"},
+    {"seq": 8, "id": "FIX_E08", "type": "ProofAccepted", "prev_ok": true, "post_ok": true, "kraft_ok": true, "post_sha256": "acbd94854e573cece4e6e643d7196fd874fead49dd155a6e6786f912c61e05f7"},
+    {"seq": 9, "id": "FIX_E09", "type": "StructureSuperseded", "prev_ok": true, "post_ok": true, "kraft_ok": true, "post_sha256": "671aa65856171a53bff1ee4e8240bba726da696dccbcfb81f4e689d4f26f2a12"},
+    {"seq": 10, "id": "FIX_E10", "type": "LearningPolicyChanged", "prev_ok": true, "post_ok": true, "kraft_ok": true, "post_sha256": "075e552b8cbbee93a60c983ee9520e581f982fbe18ad8946d44cf2e6a5fb3792"}
   ]
 }

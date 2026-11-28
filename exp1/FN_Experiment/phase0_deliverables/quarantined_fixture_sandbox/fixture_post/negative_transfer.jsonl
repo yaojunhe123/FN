@@ -1,0 +1,1 @@
+{"event_id": "FIX_E03", "epoch": 4, "candidate_id": "ALG_FIX_H0", "probe_id": "PROBE_P3", "expected": 6, "observed": 3, "ticks_before": 12, "ticks_after": 12, "action": "Refuted_Counterexample"}

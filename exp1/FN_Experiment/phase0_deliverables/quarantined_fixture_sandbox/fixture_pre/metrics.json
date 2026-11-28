@@ -1,9 +1,10 @@
 {
-  "l_active_bits": 368,
-  "l_archive_bits": 368,
-  "l_constitution_bits": 261840,
+  "l_active_bits": 240,
+  "l_archive_bits": 6053,
+  "l_constitution_bits": 522080,
   "l_laws_bits": 0,
-  "l_learner_bits": 120,
+  "l_learner_bits": 316,
+  "full_state_lossless_eq_ok": true,
   "kraft_roundtrip_ok": true,
   "prefix_free_canary_ok": true,
   "compiled_shared_lib": true

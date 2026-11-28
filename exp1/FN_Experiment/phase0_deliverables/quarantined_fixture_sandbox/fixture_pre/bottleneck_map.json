@@ -1,3 +1,5 @@
 {
-  "bottlenecks": []
+  "bottlenecks": [
+    {"organ_id": 0, "name": "fixture_emp_loop", "lifecycle": "Active", "ticks_at_p100": 404, "ast_nodes": 7}
+  ]
 }

@@ -1,12 +1,12 @@
 {
   "innate_fixed_mechanisms": ["bottom_up_size_enumerator", "checked_i128_evaluator", "lean_verifier_gate", "first_order_pattern_unifier"],
-  "acquired_probes": {
-    "self_comp_closure": false,
-    "finite_diff_monotone": true,
-    "quotient_fiber_step": false,
-    "finite_orbit_cycle": false,
-    "bilinear_separation": false
-  },
+  "executable_learner_organs": [
+    {"id": 0, "label": "fixture_arr_second_diff_extractor", "role": "DiagnosticFeatureExtractor", "state": "Active", "birth_epoch": 11, "birth_event_id": "FIX_E10", "ast_sha256": "938ef91b7e6804475fbc9ec90514ead9a668d4ee7d5a694cf944bec9a7cc7f47", "ast_expr": "((A[2] - (2 * A[1])) + A[0])"},
+    {"id": 1, "label": "fixture_curvature_complexity_scorer", "role": "CandidateScoringPolicy", "state": "Active", "birth_epoch": 11, "birth_event_id": "FIX_E10", "ast_sha256": "9ec74a6a2091b404d229cdc121871dc5ac500271895d26d40187a359abd94c53", "ast_expr": "((v0 * 16) - (v3 * 4))"}
+  ],
+  "topology_edges": [
+    {"from": 0, "to": 1, "channel": "curvature_feature_to_score"}
+  ],
   "mutable_policy_state": {
     "stage_id": 3,
     "bottleneck_guidance_enabled": true,

@@ -1,3 +1,5 @@
 {
-  "bottleneck_guidance_enabled": true
+  "bottleneck_guidance_enabled": true,
+  "active_learner_organs": 2,
+  "op_prior_weight_sum": 110
 }

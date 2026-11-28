@@ -1,4 +1,5 @@
 {
-  "explored_modules": [],
-  "unexplored_modules": []
+  "explored_algebras": [],
+  "quotient_spaces": [],
+  "active_laws": 0
 }

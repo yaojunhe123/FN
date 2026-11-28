@@ -1,0 +1,10 @@
+{
+  "tests": [
+    {"id": "F1_AppendPrefixImmutability", "name": "Multi-Epoch Append Prefix-Page Byte Identity", "pass": true, "detail": "identical_prefix_pages=4"},
+    {"id": "F2_TornEOFTailRecovery", "name": "Recovery After Uncommitted Partial 1733B Tail Write", "pass": true, "detail": "cleanly recovered epoch=11"},
+    {"id": "F3_SuperblockRollbackFallback", "name": "Corrupted Newer Superblock Falls Back to Prior Valid Slot", "pass": true, "detail": "recovered_tx_seq=1 expected=1"},
+    {"id": "F4_DataBitFlipRejection", "name": "Silent Bit-Flip in Committed Data Page Rejected by CRC32+SHA", "pass": true, "detail": "corruption cleanly rejected"},
+    {"id": "F5_UnlimitedChainedDirectory", "name": "1500-Entry Chained CoW Directory (>1018 Cap) Lossless", "pass": true, "detail": "status_entries=1500 route_entries=1500"}
+  ],
+  "overall_pass": true
+}

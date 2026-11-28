@@ -1,21 +1,26 @@
 {
   "schema_version": "FN-v2.3-Final",
-  "phase": "Phase_0_Infrastructure_Gate",
+  "phase": "Phase_0_Infrastructure_Gate_Remediated",
   "files": [
     {
+      "path": "FN_Experiment/constitution/environment_manifest.json",
+      "sha256": "f152d159c59787b97155dc84448a21b5d7f1dab185bc2efd4a74c909bae647f0",
+      "bytes": 558
+    },
+    {
       "path": "FN_Experiment/constitution/grammar.json",
-      "sha256": "8bff47918b96d0563ffd11a858577cf9a5532fb29cb010702008f743ca396168",
-      "bytes": 2357
+      "sha256": "4da8eaca61a85716b5ce9b96c624cd210d4e7b09cadafe78908402a6d3023ce7",
+      "bytes": 2315
     },
     {
       "path": "FN_Experiment/constitution/kraft_prefix_free_proof.lean",
-      "sha256": "9f2b6f81769b26261e816c3b23ff5fd127c9a0fada1ee60df3bc326dcb9a3495",
-      "bytes": 17817
+      "sha256": "ac6f3127c6c94a9f9609f504b086fb3297daec99bb59fa966a460b0928565653",
+      "bytes": 37848
     },
     {
       "path": "FN_Experiment/constitution/primitive_semantics.lean",
-      "sha256": "2a4f2bd927f01c586088ff38e0ad20efbdd1b04ad6e725c891726edeb455f416",
-      "bytes": 7791
+      "sha256": "af928bc4e900900d72bf672f704468159929a9ac65c80d204756c1ab2059f749",
+      "bytes": 19067
     },
     {
       "path": "FN_Experiment/constitution/protocol_v2_3_final.json",
@@ -23,24 +28,29 @@
       "bytes": 2357
     },
     {
+      "path": "fn_phase0/audit_phase0_provenance.py",
+      "sha256": "c0073764ced2ae9629a9d33de6b9836bd5d1b5cb2fb75ff6d0f019d433c594c4",
+      "bytes": 12071
+    },
+    {
       "path": "fn_phase0/include/bare_ast_vm.hpp",
-      "sha256": "ab27d218669955e6c33064a1a9f1c3ffa2a0487662f305244490f4b12eafbfd6",
-      "bytes": 38545
+      "sha256": "6bedf2e66d0205f568d602462e5142177f8d279851238b87fb0b614067cfbede",
+      "bytes": 41337
     },
     {
       "path": "fn_phase0/include/event_log_and_replay.hpp",
-      "sha256": "e95ed6d6ffcb16073e03afc5610de360ec30fbc7313baccd1a4075af09accb5c",
-      "bytes": 10460
+      "sha256": "12632cf673008b4ffe86b3c7ecf5b772afe093092bfb21c0b8e754a72aa85387",
+      "bytes": 24357
     },
     {
       "path": "fn_phase0/include/fn_page_store.hpp",
-      "sha256": "4fd2dc27428f9014f69bfbd725cf27ed8505767857c1ed4c8c4d5264594c6aff",
-      "bytes": 7247
+      "sha256": "1625226772be7cfd38bc09126788e8922ae27fc74645d796497afe167877b63d",
+      "bytes": 28893
     },
     {
       "path": "fn_phase0/include/kraft_codec.hpp",
-      "sha256": "faa9fa865411bc8fa5a67c28c983f729dd608dbbfb42c815c7bd51460841fa69",
-      "bytes": 15438
+      "sha256": "6afae4d7822689a2ee6371b4cd674abfb1bc951f7f5f1148f1babd4863d55ad8",
+      "bytes": 41965
     },
     {
       "path": "fn_phase0/include/sha256_util.hpp",
@@ -49,8 +59,13 @@
     },
     {
       "path": "fn_phase0/include/whitebox_snapshot_engine.hpp",
-      "sha256": "b0ed48a8aad017e6c1d9274e1d1b157b2628f4f678c999526a2a3d6e83677256",
-      "bytes": 41229
+      "sha256": "a3c19629234a13d2171156fbb912e4ce920e3c911f56d3793e212285f1dbd119",
+      "bytes": 57209
+    },
+    {
+      "path": "fn_phase0/run_phase0_only.py",
+      "sha256": "28f72cbccb923cc63d1de629e0c76eacb423886a104296cdfde800663f9ba114",
+      "bytes": 13701
     },
     {
       "path": "fn_phase0/src/build_phase0_s00.cpp",
@@ -58,14 +73,19 @@
       "bytes": 1388
     },
     {
+      "path": "fn_phase0/src/replay_events_cold.cpp",
+      "sha256": "90b43a6220a8b22c4d62371eb3d5a9aef94b622677fc64b9bccc62b777c5a217",
+      "bytes": 6547
+    },
+    {
       "path": "fn_phase0/src/verify_phase0_coldstart.cpp",
-      "sha256": "685d28d36e58bbf8272fc968320c1ef4a348a2cee5c0c91e8e0f68a6c0792f5c",
-      "bytes": 13480
+      "sha256": "7ca8fb681585c930b24e700dc44ce56aaab50aa38ec93fcde4ec8ec821eaee07",
+      "bytes": 33259
     },
     {
       "path": "fn_phase0/tests_quarantined/run_phase0_fixture_test.cpp",
-      "sha256": "441ed7f8e088ffcb59b1c2df147353f920279ca48b9701e395ace9c19d9f2bcc",
-      "bytes": 12376
+      "sha256": "da2539c9c2e75c69eadf065dc06881d1839a0a0fffecc464a526eeababff3de7",
+      "bytes": 15549
     }
   ]
 }

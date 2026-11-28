@@ -1,5 +1,10 @@
 {
   "stage": "fixture_post",
-  "probe_mask": 34,
+  "splitmix64_seed": "14727398570297873639",
+  "splitmix64_state": "13699396756335703439",
+  "enumerator_cursor": 8,
+  "evaluated_candidates": 8,
+  "explored_hashes_count": 8,
+  "pending_hashes_count": 0,
   "max_nodes_frozen": 26
 }

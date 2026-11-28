@@ -1,0 +1,11 @@
+{
+  "schema_version": "FN-v2.3-Final-EnvFreeze",
+  "os_platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+  "kernel_release": "6.6.87.2-microsoft-standard-WSL2",
+  "machine": "x86_64",
+  "cxx_compiler": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+  "cxx_flags_release": "-std=c++20 -O3 -mavx2 -mfma -Wall -Wextra -Werror",
+  "lean_version": "Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)",
+  "python_version": "3.12.3",
+  "build_script": "fn_phase0/run_phase0_only.py"
+}

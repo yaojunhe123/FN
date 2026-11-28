@@ -1,5 +1,5 @@
 {
   "learned_laws": [
-    {"id": 0, "name": "fixture_synthetic_law_0", "active": true, "num_holes": 1, "guard": "(0 <= v0)", "pattern": "?H0", "replacement": "((v0 * (v0 + 1)) / 2)", "lean_theorem": "FNFixture.synthetic_equivalence"}
+    {"id": 0, "name": "fixture_synthetic_law_0", "active": true, "num_holes": 1, "guard": "(0 <= v0)", "pattern": "?H0", "replacement": "((v0 * (v0 + 1)) / 2)", "lean_theorem": "FNConstitutional.for_loop_sum_10_exact"}
   ]
 }

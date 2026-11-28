@@ -1,3 +1,9 @@
 {
-  "hypotheses_count": 3
+  "hypotheses_count": 3,
+  "nodes": [
+    {"id": "ALG_FIX_H0", "kind": "LinearScaleConjecture", "status": "proposed", "event": "FIX_E02"},
+    {"id": "ALG_FIX_H0_REJ", "kind": "LinearScaleConjecture", "status": "refuted_counterexample", "event": "FIX_E04"},
+    {"id": "ALG_FIX_SYM", "kind": "SymmetricBilinear", "status": "accepted", "event": "FIX_E06"}
+  ],
+  "counterexamples_count": 1
 }

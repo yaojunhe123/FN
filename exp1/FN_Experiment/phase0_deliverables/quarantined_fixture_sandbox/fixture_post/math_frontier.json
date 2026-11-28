@@ -1,4 +1,5 @@
 {
-  "explored_modules": [],
-  "unexplored_modules": []
+  "explored_algebras": ["ALG_FIX_H0:proposed", "ALG_FIX_H0_REJ:refuted_counterexample", "ALG_FIX_SYM:accepted"],
+  "quotient_spaces": ["QUOT_FIX_0"],
+  "active_laws": 1
 }

@@ -1,13 +1,13 @@
 {
-  "schema_version": "FN-v2.3-Final-Phase0",
+  "schema_version": "FN-v2.3-Final-Phase0-Remediated",
   "total_violations": 0,
   "surfaces": {
-    "S1_constitution_definition": {
-      "files": 5,
+    "S1_cleanroom_constitution_no_answer_leak": {
+      "files": 6,
       "violations": []
     },
     "S2_production_source_code": {
-      "files": 8,
+      "files": 7,
       "violations": []
     },
     "S3_initial_seed_S00": {
@@ -15,27 +15,31 @@
       "violations": []
     },
     "S4_fixture_quarantine": {
-      "files": 8,
+      "files": 9,
       "violations": []
     },
     "S5_bare_lean_purity": {
-      "files": 2,
+      "files": 3,
       "violations": []
     },
     "S6_unproved_claim_hygiene": {
-      "files": 7,
+      "files": 9,
       "violations": []
     },
     "S7_hardware_abstraction": {
-      "files": 8,
+      "files": 9,
       "violations": []
     },
     "S8_cold_replay_and_writeonce": {
-      "files": 1,
+      "files": 2,
       "violations": []
     },
     "S9_proprietary_ip_redaction": {
-      "files": 152,
+      "files": 163,
+      "violations": []
+    },
+    "S10_held_out_referee_cow_faults_and_freeze": {
+      "files": 5,
       "violations": []
     }
   }

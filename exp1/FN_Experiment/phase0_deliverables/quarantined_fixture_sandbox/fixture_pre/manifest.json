@@ -2,10 +2,13 @@
   "schema_version": "FN-v2.3-Final",
   "stage_name": "fixture_pre",
   "epoch": 2,
-  "state_canonical_sha256": "86f503df9e63b7dca8f8c12ce275c0530abec73df06b749b4cbb4fa3b5447174",
-  "constitution_sha256": "b44c0f1738ea16efcafec0e4a575cb94a1ec8d949e67c845dc7cffd0daf6276c",
+  "state_canonical_sha256": "c58821c7e4f5da534f4eec1568a4515fb343d044b7e6f82da2fd4518371857b0",
+  "constitution_sha256": "01c8ad51b1a7403255fba22d4c506b1398c241333bd969c628bf265a64f64503",
   "num_organs": 1,
+  "num_learner_organs": 0,
   "num_laws": 0,
   "num_routes": 1,
-  "num_events": 2
+  "num_events": 2,
+  "num_budget_entries": 2,
+  "num_negative_transfers": 0
 }

@@ -146,7 +146,11 @@ struct OrganPayload {
     uint64_t    code_bits{0};
 
     bool operator==(const OrganPayload& o) const {
-        return id == o.id && ast == o.ast && birth_epoch == o.birth_epoch;
+        return id == o.id && name == o.name && ast == o.ast &&
+               birth_epoch == o.birth_epoch && birth_stage == o.birth_stage &&
+               birth_event_id == o.birth_event_id && origin == o.origin &&
+               ast_sha256 == o.ast_sha256 && payload_sha256 == o.payload_sha256 &&
+               code_bits == o.code_bits;
     }
 };
 
@@ -176,6 +180,16 @@ struct ProofCertRecord {
     bool        cpp_diff_verified{false};
     uint32_t    issued_epoch{0};
     std::string cert_sha256;
+
+    bool operator==(const ProofCertRecord& o) const {
+        return cert_id == o.cert_id && subject_type == o.subject_type && subject_id == o.subject_id &&
+               ast_sha256 == o.ast_sha256 && semantic_cert == o.semantic_cert &&
+               safety_cert == o.safety_cert && termination_cert == o.termination_cert &&
+               resource_cert == o.resource_cert && resource_tick_bound == o.resource_tick_bound &&
+               domain_guard == o.domain_guard && lean_theorem == o.lean_theorem &&
+               lean_verified == o.lean_verified && cpp_diff_verified == o.cpp_diff_verified &&
+               issued_epoch == o.issued_epoch && cert_sha256 == o.cert_sha256;
+    }
 };
 
 // ============================================================================
@@ -188,6 +202,12 @@ struct LineageEdge {
     int32_t     child_organ_id{0};
     std::string relation{"born"};
     uint32_t    epoch{0};
+
+    bool operator==(const LineageEdge& o) const {
+        return seq_no == o.seq_no && event_id == o.event_id &&
+               parent_organ_id == o.parent_organ_id && child_organ_id == o.child_organ_id &&
+               relation == o.relation && epoch == o.epoch;
+    }
 };
 
 // ============================================================================
@@ -201,7 +221,8 @@ struct ActiveStatusEntry {
     std::string    updated_by_event_id;
 
     bool operator==(const ActiveStatusEntry& o) const {
-        return organ_id == o.organ_id && state == o.state && superseded_by == o.superseded_by;
+        return organ_id == o.organ_id && state == o.state && superseded_by == o.superseded_by &&
+               updated_epoch == o.updated_epoch && updated_by_event_id == o.updated_by_event_id;
     }
 };
 
@@ -217,7 +238,9 @@ struct TaskRouteEntry {
     std::string updated_by_event_id;
 
     bool operator==(const TaskRouteEntry& o) const {
-        return task_idx == o.task_idx && active_organ_id == o.active_organ_id;
+        return task_idx == o.task_idx && task_name == o.task_name &&
+               active_organ_id == o.active_organ_id && fallback_organ_id == o.fallback_organ_id &&
+               updated_epoch == o.updated_epoch && updated_by_event_id == o.updated_by_event_id;
     }
 };
 
@@ -310,10 +333,10 @@ inline ExecStatus eval_alu2(AluOp op, __int128 a, __int128 b, __int128& out) noe
             if (!checked_ediv_emod(a, b, q, r)) return ExecStatus::TrapOverflow;
             out = r; return ExecStatus::Ok;
         case AluOp::BitAnd:
-            out = static_cast<__int128>(static_cast<int64_t>(a) & static_cast<int64_t>(b));
+            out = static_cast<__int128>(static_cast<unsigned __int128>(a) & static_cast<unsigned __int128>(b));
             return ExecStatus::Ok;
         case AluOp::BitXor:
-            out = static_cast<__int128>(static_cast<int64_t>(a) ^ static_cast<int64_t>(b));
+            out = static_cast<__int128>(static_cast<unsigned __int128>(a) ^ static_cast<unsigned __int128>(b));
             return ExecStatus::Ok;
         case AluOp::Shr:
             out = total_shr(a, b); return ExecStatus::Ok;
@@ -688,7 +711,8 @@ inline std::string format_ast_expr(const AstProgram& prog, int32_t idx, int dept
 }
 
 inline void emit_cpp_runtime_preamble(std::ostringstream& os) {
-    os << R"(#include <cstdint>
+    os << R"(#include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <array>
 
@@ -789,8 +813,8 @@ inline std::string emit_cpp_node(
                 case AluOp::Mul: stmts << indent << "if (!rt_mul(" << va << ".lanes[0], " << vb << ".lanes[0], " << v << "_x)) { ok = false; return RTVal::scalar(0); }\n"; break;
                 case AluOp::Div: stmts << indent << v << "_x = rt_ediv(" << va << ".lanes[0], " << vb << ".lanes[0], ok); if (!ok) return RTVal::scalar(0);\n"; break;
                 case AluOp::Mod: stmts << indent << v << "_x = rt_emod(" << va << ".lanes[0], " << vb << ".lanes[0], ok); if (!ok) return RTVal::scalar(0);\n"; break;
-                case AluOp::BitAnd: stmts << indent << v << "_x = static_cast<__int128>(static_cast<int64_t>(" << va << ".lanes[0]) & static_cast<int64_t>(" << vb << ".lanes[0]));\n"; break;
-                case AluOp::BitXor: stmts << indent << v << "_x = static_cast<__int128>(static_cast<int64_t>(" << va << ".lanes[0]) ^ static_cast<int64_t>(" << vb << ".lanes[0]));\n"; break;
+                case AluOp::BitAnd: stmts << indent << v << "_x = static_cast<__int128>(static_cast<unsigned __int128>(" << va << ".lanes[0]) & static_cast<unsigned __int128>(" << vb << ".lanes[0]));\n"; break;
+                case AluOp::BitXor: stmts << indent << v << "_x = static_cast<__int128>(static_cast<unsigned __int128>(" << va << ".lanes[0]) ^ static_cast<unsigned __int128>(" << vb << ".lanes[0]));\n"; break;
                 case AluOp::Shr: stmts << indent << v << "_x = rt_shr(" << va << ".lanes[0], " << vb << ".lanes[0]);\n"; break;
                 case AluOp::Lt: stmts << indent << v << "_x = (" << va << ".lanes[0] < " << vb << ".lanes[0]) ? 1 : 0;\n"; break;
                 case AluOp::Le: stmts << indent << v << "_x = (" << va << ".lanes[0] <= " << vb << ".lanes[0]) ? 1 : 0;\n"; break;
@@ -849,7 +873,9 @@ inline std::string emit_cpp_node(
             std::string v = fresh();
             stmts << indent << "RTVal " << v << " = " << vinit << ";\n";
             stmts << indent << "RTVal " << v << "_si = s[" << static_cast<int>(si) << "], " << v << "_ss = s[" << static_cast<int>(ss) << "];\n";
+            stmts << indent << "uint64_t " << v << "_guard = 0;\n";
             stmts << indent << "for (__int128 " << v << "_i = " << vlo << ".lanes[0]; " << v << "_i <= " << vhi << ".lanes[0]; ++" << v << "_i) {\n";
+            stmts << indent << "  if (++" << v << "_guard > 50000000ULL) { ok = false; s[" << static_cast<int>(si) << "] = " << v << "_si; s[" << static_cast<int>(ss) << "] = " << v << "_ss; return RTVal::scalar(0); }\n";
             stmts << indent << "  s[" << static_cast<int>(si) << "] = RTVal::scalar(" << v << "_i);\n";
             stmts << indent << "  s[" << static_cast<int>(ss) << "] = " << v << ";\n";
             std::string bv = emit_cpp_node(prog, nd.ch[3], tmp_counter, indent + "  ", stmts);
@@ -870,8 +896,18 @@ inline std::string emit_cpp_node(
             stmts << indent << "  s[" << static_cast<int>(ss) << "] = " << v << ";\n";
             std::string cv = emit_cpp_node(prog, nd.ch[0], tmp_counter, indent + "  ", stmts);
             stmts << indent << "  if (" << cv << ".lanes[0] == 0) break;\n";
-            std::string nv = emit_cpp_node(prog, nd.ch[2], tmp_counter, indent + "  ", stmts);
-            stmts << indent << "  " << v << " = " << nv << ";\n";
+            if (nd.ch[3] >= 0) {
+                std::string vb = emit_cpp_node(prog, nd.ch[3], tmp_counter, indent + "  ", stmts);
+                stmts << indent << "  if (" << vb << ".lanes[0] < 0) { ok = false; s[" << static_cast<int>(ss) << "] = " << v << "_ss; return RTVal::scalar(0); }\n";
+                std::string nv = emit_cpp_node(prog, nd.ch[2], tmp_counter, indent + "  ", stmts);
+                stmts << indent << "  s[" << static_cast<int>(ss) << "] = " << nv << ";\n";
+                std::string va = emit_cpp_node(prog, nd.ch[3], tmp_counter, indent + "  ", stmts);
+                stmts << indent << "  if (!(" << va << ".lanes[0] < " << vb << ".lanes[0])) { ok = false; s[" << static_cast<int>(ss) << "] = " << v << "_ss; return RTVal::scalar(0); }\n";
+                stmts << indent << "  " << v << " = " << nv << ";\n";
+            } else {
+                std::string nv = emit_cpp_node(prog, nd.ch[2], tmp_counter, indent + "  ", stmts);
+                stmts << indent << "  " << v << " = " << nv << ";\n";
+            }
             stmts << indent << "}\n";
             stmts << indent << "s[" << static_cast<int>(ss) << "] = " << v << "_ss;\n";
             return v;

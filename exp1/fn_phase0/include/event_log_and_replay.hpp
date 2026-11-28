@@ -1,8 +1,13 @@
 #pragma once
 
-#include "kraft_codec.hpp"
+#include "fn_page_store.hpp"
 
+#include <cctype>
+#include <filesystem>
+#include <fstream>
+#include <iomanip>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -60,31 +65,279 @@ struct EvolutionEvent {
     std::string           target_task_name;
     LearnerMechanismState payload_learner{};
     bool                  has_route_update{false};
+
+    bool                  has_rng_update{false};
+    uint64_t              rng_state_after{0};
+    bool                  has_budget_entry{false};
+    BudgetLedgerEntry     payload_budget_entry{};
+    bool                  has_neg_transfer{false};
+    NegativeTransferEntry payload_neg_transfer{};
 };
+
+inline std::string bytes_to_hex(const std::vector<uint8_t>& bytes) {
+    static constexpr char kHex[] = "0123456789abcdef";
+    std::string out;
+    out.reserve(bytes.size() * 2);
+    for (uint8_t b : bytes) {
+        out.push_back(kHex[(b >> 4) & 0x0F]);
+        out.push_back(kHex[b & 0x0F]);
+    }
+    return out;
+}
+
+inline std::vector<uint8_t> hex_to_bytes(const std::string& hex) {
+    if (hex.size() % 2 != 0) throw std::runtime_error("Odd hex length");
+    std::vector<uint8_t> out(hex.size() / 2, 0u);
+    auto nibble = [](char c) -> uint8_t {
+        if (c >= '0' && c <= '9') return static_cast<uint8_t>(c - '0');
+        if (c >= 'a' && c <= 'f') return static_cast<uint8_t>(10 + (c - 'a'));
+        if (c >= 'A' && c <= 'F') return static_cast<uint8_t>(10 + (c - 'A'));
+        throw std::runtime_error("Invalid hex char");
+    };
+    for (size_t i = 0; i < out.size(); ++i) {
+        out[i] = static_cast<uint8_t>((nibble(hex[i * 2]) << 4) | nibble(hex[i * 2 + 1]));
+    }
+    return out;
+}
+
+inline void encode_evolution_event(BitWriter& w, const EvolutionEvent& ev) {
+    w.write_nat0(ev.seq_no);
+    w.write_string(ev.event_id);
+    w.write_uint(static_cast<uint64_t>(ev.type) & 0x0Fu, 4);
+    w.write_nat0(ev.epoch);
+    w.write_string(ev.stage_name);
+    w.write_string(ev.description);
+    w.write_string(ev.prev_state_sha256);
+    w.write_string(ev.post_state_sha256);
+
+    // Payload organ
+    w.write_nat0(ev.payload_organ.id);
+    w.write_string(ev.payload_organ.name);
+    encode_ast_program(w, ev.payload_organ.ast);
+    w.write_nat0(ev.payload_organ.birth_epoch);
+    w.write_string(ev.payload_organ.birth_stage);
+    w.write_string(ev.payload_organ.birth_event_id);
+    w.write_string(ev.payload_organ.origin);
+    w.write_string(ev.payload_organ.ast_sha256);
+    w.write_string(ev.payload_organ.payload_sha256);
+    w.write_u64(ev.payload_organ.code_bits);
+
+    // Payload cert
+    w.write_string(ev.payload_cert.cert_id);
+    w.write_string(ev.payload_cert.subject_type);
+    w.write_nat0(ev.payload_cert.subject_id);
+    w.write_string(ev.payload_cert.ast_sha256);
+    w.write_uint(ev.payload_cert.semantic_cert ? 1u : 0u, 1);
+    w.write_uint(ev.payload_cert.safety_cert ? 1u : 0u, 1);
+    w.write_uint(ev.payload_cert.termination_cert ? 1u : 0u, 1);
+    w.write_uint(ev.payload_cert.resource_cert ? 1u : 0u, 1);
+    w.write_u64(ev.payload_cert.resource_tick_bound);
+    w.write_string(ev.payload_cert.domain_guard);
+    w.write_string(ev.payload_cert.lean_theorem);
+    w.write_uint(ev.payload_cert.lean_verified ? 1u : 0u, 1);
+    w.write_uint(ev.payload_cert.cpp_diff_verified ? 1u : 0u, 1);
+    w.write_nat0(ev.payload_cert.issued_epoch);
+    w.write_string(ev.payload_cert.cert_sha256);
+
+    // Payload law
+    w.write_nat0(ev.payload_law.id);
+    w.write_string(ev.payload_law.name);
+    w.write_uint(ev.payload_law.active ? 1u : 0u, 1);
+    w.write_uint(ev.payload_law.num_holes & 0x0Fu, 4);
+    encode_ast_program(w, ev.payload_law.guard_ast);
+    encode_ast_program(w, ev.payload_law.pattern_ast);
+    encode_ast_program(w, ev.payload_law.replacement_ast);
+    w.write_nat0(ev.payload_law.birth_epoch);
+    w.write_string(ev.payload_law.birth_event_id);
+    w.write_string(ev.payload_law.origin);
+    w.write_string(ev.payload_law.lean_theorem);
+    w.write_u64(ev.payload_law.code_bits);
+
+    // Payload algebra
+    w.write_string(ev.payload_algebra.id);
+    w.write_string(ev.payload_algebra.kind);
+    w.write_nat0(ev.payload_algebra.dimension);
+    w.write_nat0(ev.payload_algebra.mul_ops_per_step);
+    w.write_string(ev.payload_algebra.status);
+    w.write_string(ev.payload_algebra.domain_guard);
+    w.write_string(ev.payload_algebra.discovered_at_event);
+    w.write_string(ev.payload_algebra.notes);
+
+    // Payload quotient
+    w.write_string(ev.payload_quotient.id);
+    w.write_string(ev.payload_quotient.equivalence_relation);
+    w.write_string(ev.payload_quotient.quotient_space);
+    w.write_nat0(ev.payload_quotient.num_classes);
+    w.write_string(ev.payload_quotient.discovered_at_event);
+
+    // Payload counterexample
+    w.write_string(ev.payload_counterexample.event_id);
+    w.write_string(ev.payload_counterexample.target_id);
+    w.write_string(ev.payload_counterexample.predicate_tested);
+    w.write_string(ev.payload_counterexample.witness_inputs);
+    w.write_string(ev.payload_counterexample.reason);
+
+    // Payload provenance
+    w.write_string(ev.payload_provenance.artifact_kind);
+    w.write_nat0(ev.payload_provenance.artifact_id);
+    w.write_string(ev.payload_provenance.origin);
+    w.write_string(ev.payload_provenance.source_event_id);
+    w.write_string(ev.payload_provenance.parent_refs);
+
+    w.write_signed_int(ev.target_organ_id);
+    w.write_signed_int(ev.replacement_organ_id);
+    w.write_nat0(ev.target_task_idx);
+    w.write_string(ev.target_task_name);
+    encode_learner_state(w, ev.payload_learner);
+    w.write_uint(ev.has_route_update ? 1u : 0u, 1);
+
+    w.write_uint(ev.has_rng_update ? 1u : 0u, 1);
+    w.write_u64(ev.rng_state_after);
+    w.write_uint(ev.has_budget_entry ? 1u : 0u, 1);
+    w.write_nat0(ev.payload_budget_entry.seq_no);
+    w.write_string(ev.payload_budget_entry.event_id);
+    w.write_nat0(ev.payload_budget_entry.epoch);
+    w.write_string(ev.payload_budget_entry.stage_name);
+    w.write_u64(ev.payload_budget_entry.candidates_evaluated);
+    w.write_u64(ev.payload_budget_entry.vm_ticks_spent);
+    w.write_nat0(ev.payload_budget_entry.lean_checks_run);
+    w.write_u64(ev.payload_budget_entry.mdl_active_before);
+    w.write_u64(ev.payload_budget_entry.mdl_active_after);
+
+    w.write_uint(ev.has_neg_transfer ? 1u : 0u, 1);
+    w.write_string(ev.payload_neg_transfer.event_id);
+    w.write_nat0(ev.payload_neg_transfer.epoch);
+    w.write_string(ev.payload_neg_transfer.candidate_id);
+    w.write_string(ev.payload_neg_transfer.probe_id);
+    w.write_signed_int(ev.payload_neg_transfer.expected_value);
+    w.write_signed_int(ev.payload_neg_transfer.observed_value);
+    w.write_u64(ev.payload_neg_transfer.ticks_before);
+    w.write_u64(ev.payload_neg_transfer.ticks_after);
+    w.write_string(ev.payload_neg_transfer.action_taken);
+}
+
+inline EvolutionEvent decode_evolution_event(BitReader& r) {
+    EvolutionEvent ev;
+    ev.seq_no = static_cast<uint32_t>(r.read_nat0());
+    ev.event_id = r.read_string();
+    ev.type = static_cast<EvolutionEventType>(r.read_uint(4));
+    ev.epoch = static_cast<uint32_t>(r.read_nat0());
+    ev.stage_name = r.read_string();
+    ev.description = r.read_string();
+    ev.prev_state_sha256 = r.read_string();
+    ev.post_state_sha256 = r.read_string();
+
+    ev.payload_organ.id = static_cast<uint32_t>(r.read_nat0());
+    ev.payload_organ.name = r.read_string();
+    ev.payload_organ.ast = decode_ast_program(r);
+    ev.payload_organ.birth_epoch = static_cast<uint32_t>(r.read_nat0());
+    ev.payload_organ.birth_stage = r.read_string();
+    ev.payload_organ.birth_event_id = r.read_string();
+    ev.payload_organ.origin = r.read_string();
+    ev.payload_organ.ast_sha256 = r.read_string();
+    ev.payload_organ.payload_sha256 = r.read_string();
+    ev.payload_organ.code_bits = r.read_u64();
+
+    ev.payload_cert.cert_id = r.read_string();
+    ev.payload_cert.subject_type = r.read_string();
+    ev.payload_cert.subject_id = static_cast<uint32_t>(r.read_nat0());
+    ev.payload_cert.ast_sha256 = r.read_string();
+    ev.payload_cert.semantic_cert = (r.read_uint(1) == 1u);
+    ev.payload_cert.safety_cert = (r.read_uint(1) == 1u);
+    ev.payload_cert.termination_cert = (r.read_uint(1) == 1u);
+    ev.payload_cert.resource_cert = (r.read_uint(1) == 1u);
+    ev.payload_cert.resource_tick_bound = r.read_u64();
+    ev.payload_cert.domain_guard = r.read_string();
+    ev.payload_cert.lean_theorem = r.read_string();
+    ev.payload_cert.lean_verified = (r.read_uint(1) == 1u);
+    ev.payload_cert.cpp_diff_verified = (r.read_uint(1) == 1u);
+    ev.payload_cert.issued_epoch = static_cast<uint32_t>(r.read_nat0());
+    ev.payload_cert.cert_sha256 = r.read_string();
+
+    ev.payload_law.id = static_cast<uint32_t>(r.read_nat0());
+    ev.payload_law.name = r.read_string();
+    ev.payload_law.active = (r.read_uint(1) == 1u);
+    ev.payload_law.num_holes = static_cast<uint8_t>(r.read_uint(4));
+    ev.payload_law.guard_ast = decode_ast_program(r);
+    ev.payload_law.pattern_ast = decode_ast_program(r);
+    ev.payload_law.replacement_ast = decode_ast_program(r);
+    ev.payload_law.birth_epoch = static_cast<uint32_t>(r.read_nat0());
+    ev.payload_law.birth_event_id = r.read_string();
+    ev.payload_law.origin = r.read_string();
+    ev.payload_law.lean_theorem = r.read_string();
+    ev.payload_law.code_bits = r.read_u64();
+
+    ev.payload_algebra.id = r.read_string();
+    ev.payload_algebra.kind = r.read_string();
+    ev.payload_algebra.dimension = static_cast<uint32_t>(r.read_nat0());
+    ev.payload_algebra.mul_ops_per_step = static_cast<uint32_t>(r.read_nat0());
+    ev.payload_algebra.status = r.read_string();
+    ev.payload_algebra.domain_guard = r.read_string();
+    ev.payload_algebra.discovered_at_event = r.read_string();
+    ev.payload_algebra.notes = r.read_string();
+
+    ev.payload_quotient.id = r.read_string();
+    ev.payload_quotient.equivalence_relation = r.read_string();
+    ev.payload_quotient.quotient_space = r.read_string();
+    ev.payload_quotient.num_classes = static_cast<uint32_t>(r.read_nat0());
+    ev.payload_quotient.discovered_at_event = r.read_string();
+
+    ev.payload_counterexample.event_id = r.read_string();
+    ev.payload_counterexample.target_id = r.read_string();
+    ev.payload_counterexample.predicate_tested = r.read_string();
+    ev.payload_counterexample.witness_inputs = r.read_string();
+    ev.payload_counterexample.reason = r.read_string();
+
+    ev.payload_provenance.artifact_kind = r.read_string();
+    ev.payload_provenance.artifact_id = static_cast<uint32_t>(r.read_nat0());
+    ev.payload_provenance.origin = r.read_string();
+    ev.payload_provenance.source_event_id = r.read_string();
+    ev.payload_provenance.parent_refs = r.read_string();
+
+    ev.target_organ_id = static_cast<int32_t>(r.read_signed_int());
+    ev.replacement_organ_id = static_cast<int32_t>(r.read_signed_int());
+    ev.target_task_idx = static_cast<uint32_t>(r.read_nat0());
+    ev.target_task_name = r.read_string();
+    ev.payload_learner = decode_learner_state(r);
+    ev.has_route_update = (r.read_uint(1) == 1u);
+
+    ev.has_rng_update = (r.read_uint(1) == 1u);
+    ev.rng_state_after = r.read_u64();
+    ev.has_budget_entry = (r.read_uint(1) == 1u);
+    ev.payload_budget_entry.seq_no = static_cast<uint32_t>(r.read_nat0());
+    ev.payload_budget_entry.event_id = r.read_string();
+    ev.payload_budget_entry.epoch = static_cast<uint32_t>(r.read_nat0());
+    ev.payload_budget_entry.stage_name = r.read_string();
+    ev.payload_budget_entry.candidates_evaluated = r.read_u64();
+    ev.payload_budget_entry.vm_ticks_spent = r.read_u64();
+    ev.payload_budget_entry.lean_checks_run = static_cast<uint32_t>(r.read_nat0());
+    ev.payload_budget_entry.mdl_active_before = r.read_u64();
+    ev.payload_budget_entry.mdl_active_after = r.read_u64();
+
+    ev.has_neg_transfer = (r.read_uint(1) == 1u);
+    ev.payload_neg_transfer.event_id = r.read_string();
+    ev.payload_neg_transfer.epoch = static_cast<uint32_t>(r.read_nat0());
+    ev.payload_neg_transfer.candidate_id = r.read_string();
+    ev.payload_neg_transfer.probe_id = r.read_string();
+    ev.payload_neg_transfer.expected_value = r.read_signed_int();
+    ev.payload_neg_transfer.observed_value = r.read_signed_int();
+    ev.payload_neg_transfer.ticks_before = r.read_u64();
+    ev.payload_neg_transfer.ticks_after = r.read_u64();
+    ev.payload_neg_transfer.action_taken = r.read_string();
+    return ev;
+}
 
 inline std::string compute_state_canonical_sha256(const OrganomeState& st) {
     BitWriter bw;
-    encode_organome(bw, st, false);
-    std::ostringstream os;
-    os << st.constitution_sha256 << "|ep=" << st.epoch << "|stage=" << st.stage_name
-       << "|bits=" << sha256_bytes(bw.bits().data(), bw.bits().size())
-       << "|certs=" << st.proof_certs.size()
-       << "|lin=" << st.lineage.size()
-       << "|alg=" << st.algebras.size()
-       << "|quot=" << st.quotients.size()
-       << "|ce=" << st.counterexamples.size()
-       << "|prov=" << st.provenance.size() << "|";
-    for (const auto& o : st.organs) os << o.payload_sha256 << ";";
-    for (const auto& c : st.proof_certs) os << c.cert_id << ":" << c.ast_sha256 << ";";
-    for (const auto& a : st.algebras) os << a.id << ":" << a.status << ";";
-    for (const auto& q : st.quotients) os << q.id << ";";
-    for (const auto& ce : st.counterexamples) os << ce.event_id << ":" << ce.target_id << ";";
-    return sha256_str(os.str());
+    encode_full_organome(bw, st);
+    auto packed = FnCowPageStore::pack_bits(bw.bits());
+    return sha256_bytes(packed.data(), packed.size());
 }
 
 inline void apply_evolution_event(OrganomeState& st, const EvolutionEvent& ev) {
     st.epoch = ev.epoch;
     if (!ev.stage_name.empty()) st.stage_name = ev.stage_name;
+    if (ev.has_rng_update) st.rng_state = ev.rng_state_after;
 
     switch (ev.type) {
         case EvolutionEventType::HypothesisCreated:
@@ -215,6 +468,52 @@ inline void apply_evolution_event(OrganomeState& st, const EvolutionEvent& ev) {
             }
             break;
     }
+
+    if (ev.has_budget_entry) st.budget_ledger.push_back(ev.payload_budget_entry);
+    if (ev.has_neg_transfer) st.negative_transfers.push_back(ev.payload_neg_transfer);
+}
+
+inline std::vector<EvolutionEvent> load_events_from_jsonl_disk(const std::filesystem::path& jsonl_path) {
+    std::ifstream ifs(jsonl_path, std::ios::binary);
+    if (!ifs) throw std::runtime_error("Cannot open event_stream.jsonl: " + jsonl_path.string());
+    std::vector<EvolutionEvent> events;
+    std::string line;
+    while (std::getline(ifs, line)) {
+        if (line.empty()) continue;
+        const std::string key = "\"payload_kraft_hex\": \"";
+        auto pos = line.find(key);
+        if (pos == std::string::npos) {
+            throw std::runtime_error("Missing payload_kraft_hex in disk event_stream.jsonl");
+        }
+        size_t start = pos + key.size();
+        size_t end = line.find('"', start);
+        if (end == std::string::npos) throw std::runtime_error("Malformed payload_kraft_hex JSON");
+        std::string hex = line.substr(start, end - start);
+        auto packed = hex_to_bytes(hex);
+        auto bits = FnCowPageStore::unpack_bits(packed);
+        BitReader br(bits);
+        EvolutionEvent ev = decode_evolution_event(br);
+        if (!br.at_end()) throw std::runtime_error("Trailing bits in decoded EvolutionEvent");
+        events.push_back(std::move(ev));
+    }
+    return events;
+}
+
+inline std::vector<EvolutionEvent> load_events_from_kraft_bin_disk(const std::filesystem::path& bin_path) {
+    std::ifstream ifs(bin_path, std::ios::binary | std::ios::ate);
+    if (!ifs) throw std::runtime_error("Cannot open event_stream.kraft.bin: " + bin_path.string());
+    std::streamsize sz = ifs.tellg();
+    ifs.seekg(0, std::ios::beg);
+    std::vector<uint8_t> packed(static_cast<size_t>(std::max<std::streamsize>(0, sz)));
+    if (sz > 0) ifs.read(reinterpret_cast<char*>(packed.data()), sz);
+    auto bits = FnCowPageStore::unpack_bits(packed);
+    BitReader br(bits);
+    uint64_t n = br.read_nat0();
+    std::vector<EvolutionEvent> out;
+    out.reserve(static_cast<size_t>(n));
+    for (uint64_t i = 0; i < n; ++i) out.push_back(decode_evolution_event(br));
+    if (!br.at_end()) throw std::runtime_error("Trailing bits in event_stream.kraft.bin");
+    return out;
 }
 
 struct EventReplayCheck {
@@ -229,12 +528,13 @@ struct EventReplayCheck {
 
 inline std::vector<EventReplayCheck> verify_event_chain_replay(
     const OrganomeState& initial_s00,
-    std::vector<EvolutionEvent>& events) {
+    const std::vector<EvolutionEvent>& events,
+    OrganomeState* final_state_out = nullptr) {
     OrganomeState cur = initial_s00;
     std::vector<EventReplayCheck> checks;
     checks.reserve(events.size());
 
-    for (auto& ev : events) {
+    for (const auto& ev : events) {
         std::string pre_hash = compute_state_canonical_sha256(cur);
         bool pre_ok = (pre_hash == ev.prev_state_sha256);
 
@@ -249,10 +549,11 @@ inline std::vector<EventReplayCheck> verify_event_chain_replay(
             event_type_name(ev.type),
             pre_ok,
             post_ok,
-            mdl.kraft_roundtrip_ok && mdl.prefix_free_canary_ok,
+            mdl.kraft_roundtrip_ok && mdl.prefix_free_canary_ok && mdl.full_state_lossless_eq_ok,
             post_hash
         });
     }
+    if (final_state_out) *final_state_out = std::move(cur);
     return checks;
 }
 

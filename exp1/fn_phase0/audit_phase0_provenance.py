@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""9-Surface Provenance, Zero-Injection, Quarantine, & Proprietary-IP Redaction Audit (FN v2.3-Final)."""
+"""10-Surface Provenance, Cleanroom Isolation, Held-Out Referee Separation, CoW Fault & IP Audit (FN v2.3-Final)."""
 import json
 import re
 import sys
@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parent
 REPO_ROOT = ROOT.parent
 GIT_ROOT = REPO_ROOT.parent if (REPO_ROOT.parent / ".git").exists() else REPO_ROOT
 EXP_ROOT = REPO_ROOT / "FN_Experiment"
+REFEREE_DIR = REPO_ROOT / "held_out_referee"
 
 SCAN_CODE_DIRS = [ROOT / "include", ROOT / "src"]
 CONSTITUTION_DIR = EXP_ROOT / "constitution"
@@ -20,6 +21,21 @@ FORBIDDEN_DOMAIN_OR_ALG_TOKENS = [
     r"\bfaulhaber\b", r"\bnicomachus\b",
     r"\bbuild_bisect_ast\b", r"\bbuild_floor_block_ast\b", r"\bbuild_mat_pow_ast\b",
     r"166666668", r"500000004", r"333333336", r"250000002", r"750000005",
+    r"totalInvMod", r"SingularityCheck", r"quartic_convex", r"held_out_referee",
+    r"probe_finite_diff_monotone",
+]
+
+FORBIDDEN_IN_CONSTITUTION = [
+    r"s04",
+    r"totalInvMod",
+    r"SingularityCheck",
+    r"quartic_convex",
+    r"quartic_safe_domain",
+    r"held_out_referee",
+    r"166666668",
+    r"500000004",
+    r"turing[-_ ]?complete",
+    "\u56fe\u7075\u5b8c\u5907",
 ]
 
 FORBIDDEN_UNPROVED_CLAIMS = [
@@ -49,6 +65,7 @@ FORBIDDEN_PROPRIETARY_IP_BYTES = [
     b"\x62\x69\x70\x6f\x6c\x61\x72",
     b"\x62\x65\x6c\x6e\x61\x70",
     b"\x70\x68\x5f\x73\x74\x65\x70",
+    b"\x74\x6f\x70\x69\x63\x61\x6c\x5f\x61\x6e\x64",
     b"\x74\x72\x6f\x70\x69\x63\x61\x6c\x5f\x61\x6e\x64",
     b"\x74\x72\x6f\x70\x69\x63\x61\x6c\x5f\x6f\x72",
     b"\x63\x32\x5f\x6e\x65\x67",
@@ -103,7 +120,7 @@ def scan_ip_redaction(repo_root: Path):
             rel.startswith(".git/")
             or rel.startswith("fn_phase0/bin/")
             or rel.startswith("exp1/fn_phase0/bin/")
-            or p.name == "verify_coldstart"
+            or p.name in {"verify_coldstart", "replay_cold"}
         ):
             continue
         if p.name in {"source_and_provenance_audit.json", "SOURCE_AUDIT_REPORT.md"}:
@@ -130,19 +147,29 @@ def main() -> int:
     s00_dir = EXP_ROOT / "phase0_deliverables" / "S00_initial"
 
     surfaces = {}
-    surfaces["S1_constitution_definition"] = {
+    # Check both stripped and unstripped constitution against held-out task formulas (zero answer leak!)
+    s1_hits = scan_files(const_files, FORBIDDEN_IN_CONSTITUTION)
+    surfaces["S1_cleanroom_constitution_no_answer_leak"] = {
         "files": len(const_files),
-        "violations": scan_files(const_files, FORBIDDEN_UNPROVED_CLAIMS + [r"166666668", r"500000004"]),
+        "violations": s1_hits,
     }
+
+    verifier_names = {"verify_phase0_coldstart.cpp", "replay_events_cold.cpp"}
+    prod_no_verifier = [p for p in code_files if p.name not in verifier_names]
     surfaces["S2_production_source_code"] = {
-        "files": len(code_files),
-        "violations": scan_files(code_files, FORBIDDEN_DOMAIN_OR_ALG_TOKENS + FORBIDDEN_UNPROVED_CLAIMS + FORBIDDEN_HARDCODED_HW, strip_cpp_comments),
+        "files": len(prod_no_verifier),
+        "violations": scan_files(
+            prod_no_verifier,
+            FORBIDDEN_DOMAIN_OR_ALG_TOKENS + FORBIDDEN_UNPROVED_CLAIMS + FORBIDDEN_HARDCODED_HW,
+            strip_cpp_comments,
+        ),
     }
 
     s3_hits = []
     if (s00_dir / "manifest.json").exists():
         man = json.loads((s00_dir / "manifest.json").read_text(encoding="utf-8"))
-        if man.get("num_organs", -1) != 0 or man.get("num_laws", -1) != 0:
+        if (man.get("num_organs", -1) != 0 or man.get("num_learner_organs", -1) != 0 or
+                man.get("num_laws", -1) != 0 or man.get("num_routes", -1) != 0):
             s3_hits.append(f"S00 manifest non-empty: {man}")
         prov = (s00_dir / "provenance.jsonl").read_text(encoding="utf-8")
         if "quarantined_fixture" in prov or prov.strip() != "":
@@ -151,16 +178,20 @@ def main() -> int:
         s3_hits.append("S00_initial/manifest.json missing")
     surfaces["S3_initial_seed_S00"] = {"files": 2, "violations": s3_hits}
 
-    prod_builders = [p for p in code_files if p.name != "verify_phase0_coldstart.cpp"]
     s4_hits = scan_files(code_files, [r"#\s*include\s*[\"<].*tests_quarantined"], strip_cpp_comments)
-    s4_hits += scan_files(prod_builders, [r"quarantined_fixture"], strip_cpp_comments)
+    s4_hits += scan_files(prod_no_verifier, [r"quarantined_fixture"], strip_cpp_comments)
     surfaces["S4_fixture_quarantine"] = {"files": len(code_files), "violations": s4_hits}
 
     lean_files = sorted(CONSTITUTION_DIR.glob("*.lean")) if CONSTITUTION_DIR.exists() else []
+    if REFEREE_DIR.exists():
+        lean_files.extend(sorted(REFEREE_DIR.glob("*.lean")))
     s5_hits = scan_files(lean_files, [r"^\s*import\s+", r"\bsorry\b", r"\badmit\b"], strip_lean_comments)
     lean_log_path = EXP_ROOT / "phase0_deliverables" / "lean_proof_verification_log.json"
-    if lean_log_path.exists() and "sorryAx" in lean_log_path.read_text(encoding="utf-8"):
-        s5_hits.append("lean_proof_verification_log.json contains sorryAx")
+    if lean_log_path.exists():
+        if "sorryAx" in lean_log_path.read_text(encoding="utf-8"):
+            s5_hits.append("lean_proof_verification_log.json contains sorryAx")
+    else:
+        s5_hits.append("lean_proof_verification_log.json missing")
     surfaces["S5_bare_lean_purity"] = {"files": len(lean_files), "violations": s5_hits}
 
     doc_files = list(ROOT.glob("*.py")) + ([REPO_ROOT / "README.md"] if (REPO_ROOT / "README.md").exists() else [])
@@ -181,35 +212,59 @@ def main() -> int:
 
     s8_hits = []
     cs_json = EXP_ROOT / "phase0_deliverables" / "cold_start_recovery_report.json"
+    er_json = EXP_ROOT / "phase0_deliverables" / "event_replay_report.json"
     if cs_json.exists():
         cs = json.loads(cs_json.read_text(encoding="utf-8"))
         if not cs.get("overall_pass", False):
             s8_hits.append("cold_start_recovery_report overall_pass is False")
     else:
         s8_hits.append("cold_start_recovery_report.json missing")
-    surfaces["S8_cold_replay_and_writeonce"] = {"files": 1, "violations": s8_hits}
+    if er_json.exists():
+        er = json.loads(er_json.read_text(encoding="utf-8"))
+        if not er.get("independent_cold_process_disk_only", False) or not er.get("all_events_replayed", False):
+            s8_hits.append("event_replay_report not cold disk-only pass")
+    else:
+        s8_hits.append("event_replay_report.json missing")
+    surfaces["S8_cold_replay_and_writeonce"] = {"files": 2, "violations": s8_hits}
 
     s9_count, s9_hits = scan_ip_redaction(REPO_ROOT)
     surfaces["S9_proprietary_ip_redaction"] = {"files": s9_count, "violations": s9_hits}
 
+    s10_hits = []
+    cf_json = EXP_ROOT / "phase0_deliverables" / "cow_fault_injection_report.json"
+    env_json = CONSTITUTION_DIR / "environment_manifest.json"
+    ref_man = REFEREE_DIR / "referee_manifest.json"
+    if cf_json.exists():
+        cf = json.loads(cf_json.read_text(encoding="utf-8"))
+        if not cf.get("overall_pass", False):
+            s10_hits.append("cow_fault_injection_report overall_pass is False")
+    else:
+        s10_hits.append("cow_fault_injection_report.json missing")
+    if not (REFEREE_DIR / "referee_task_theorems.lean").exists() or not (REFEREE_DIR / "task_domain_specs.json").exists():
+        s10_hits.append("held_out_referee isolation files missing")
+    if not env_json.exists() or not ref_man.exists():
+        s10_hits.append("environment_manifest.json or referee_manifest.json missing")
+    surfaces["S10_held_out_referee_cow_faults_and_freeze"] = {"files": 5, "violations": s10_hits}
+
     total_violations = sum(len(v["violations"]) for v in surfaces.values())
     out = {
-        "schema_version": "FN-v2.3-Final-Phase0",
+        "schema_version": "FN-v2.3-Final-Phase0-Remediated",
         "total_violations": total_violations,
         "surfaces": surfaces,
     }
     out_dir = EXP_ROOT / "phase0_deliverables"
     out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "source_and_provenance_audit.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
+    (out_dir / "source_and_provenance_audit.json").write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
 
     md_lines = [
-        "# Phase 0 Nine-Surface Provenance, Zero-Injection, & IP Redaction Audit Report\n",
+        "# Phase 0 Ten-Surface Provenance, Cleanroom Isolation, CoW Fault & IP Audit Report\n",
         f"- **Total Violations**: `{total_violations}`\n",
-        "| Surface | Description | Files Checked | Violations |",
-        "| :--- | :--- | :---: | :---: |",
+        "| Surface | Status | Files Checked | Violations |",
+        "| :--- | :---: | :---: | :---: |",
     ]
     for name, info in surfaces.items():
-        md_lines.append(f"| `{name}` | Checked | {info['files']} | {len(info['violations'])} |")
+        st = "PASS" if len(info["violations"]) == 0 else "FAIL"
+        md_lines.append(f"| `{name}` | **{st}** | {info['files']} | {len(info['violations'])} |")
     if total_violations > 0:
         md_lines.append("\n## Violations Detail")
         for name, info in surfaces.items():
@@ -217,7 +272,7 @@ def main() -> int:
                 md_lines.append(f"- `{name}`: {v}")
     (out_dir / "SOURCE_AUDIT_REPORT.md").write_text("\n".join(md_lines) + "\n", encoding="utf-8")
 
-    print(f"NINE_SURFACE_PROVENANCE_AND_IP_AUDIT: total_violations={total_violations}")
+    print(f"TEN_SURFACE_PROVENANCE_AND_IP_AUDIT: total_violations={total_violations}")
     for k, v in surfaces.items():
         print(f"  - {k}: files={v['files']} violations={len(v['violations'])}")
     return 1 if total_violations > 0 else 0

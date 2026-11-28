@@ -1,5 +1,7 @@
 {
   "structure_chain_organs": 0,
   "knowledge_chain_laws": 0,
-  "capability_chain_state_hash": "3e241f5b10a9384d0b748a59b12cec3072b085f28d42e7b61cc229b4779a022e"
+  "capability_chain_state_hash": "a0decf0cf817e0af8c990aa077373add7decb29ccc95cba73c179819e02e459f",
+  "event_linked_chains": [
+  ]
 }

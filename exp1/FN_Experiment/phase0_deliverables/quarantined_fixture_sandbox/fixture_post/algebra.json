@@ -1,7 +1,7 @@
 {
   "algebraic_objects": [
-    {"id": "ALG_FIX_H0", "kind": "LinearScaleConjecture", "dimension": 1, "mul_ops_per_step": 1, "status": "accepted", "domain_guard": "all", "event": "FIX_E02"},
-    {"id": "ALG_FIX_H0_REJ", "kind": "LinearScaleConjecture", "dimension": 1, "mul_ops_per_step": 1, "status": "refuted_counterexample", "domain_guard": "p0=3", "event": "FIX_E04"},
-    {"id": "ALG_FIX_SYM", "kind": "SymmetricBilinear", "dimension": 1, "mul_ops_per_step": 1, "status": "accepted", "domain_guard": "0<=p0<=1e9", "event": "FIX_E06"}
+    {"id": "ALG_FIX_H0", "kind": "LinearScaleConjecture", "dimension": 1, "mul_ops_per_step": 1, "status": "proposed", "domain_guard": "all", "event": "FIX_E02", "notes": "Fixture hypothesis"},
+    {"id": "ALG_FIX_H0_REJ", "kind": "LinearScaleConjecture", "dimension": 1, "mul_ops_per_step": 1, "status": "refuted_counterexample", "domain_guard": "p0=3", "event": "FIX_E04", "notes": "Rejected"},
+    {"id": "ALG_FIX_SYM", "kind": "SymmetricBilinear", "dimension": 1, "mul_ops_per_step": 1, "status": "accepted", "domain_guard": "0<=p0<=1e9", "event": "FIX_E06", "notes": "Valid closure"}
   ]
 }

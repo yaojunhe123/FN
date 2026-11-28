@@ -1,8 +1,10 @@
 {
   "cow_pages": [
-    {"page_id": 0, "role": "Superblock_ActiveSlot", "mutability": "atomic_alternating_cow", "entries": 1, "crc32": 898725040},
-    {"page_id": 2, "role": "ActiveStatusIndex_CoW", "mutability": "versioned_cow_update", "entries": 1, "crc32": 516909075},
-    {"page_id": 3, "role": "TaskRoutingTable_CoW", "mutability": "atomic_versioned_cow", "entries": 1, "crc32": 717919025}
+    {"page_id": 0, "role": "Superblock_Tx4", "mutability": "atomic_alternating_cow", "entries": 1, "crc32": 3153914528},
+    {"page_id": 12, "role": "WriteOnceOrganDir_CoW", "mutability": "append_only_organ_dir", "entries": 1, "crc32": 2582139429},
+    {"page_id": 13, "role": "ActiveStatusIndex_CoW", "mutability": "versioned_cow_update", "entries": 1, "crc32": 4015250998},
+    {"page_id": 14, "role": "TaskRoutingTable_CoW", "mutability": "versioned_cow_update", "entries": 1, "crc32": 3679855892},
+    {"page_id": 15, "role": "FullKraftStateBlob", "mutability": "append_only_snapshot_data", "entries": 765, "crc32": 1396825484}
   ],
   "write_once_organ_payload_slots": [
     {"organ_id": 0, "birth_epoch": 1, "payload_sha256": "70a6ed0c15df5ebc7311cac97b04cee1a6f7a09b915060f72bcd2cdbd85455e7", "mutability": "WriteOnceImmutable"}

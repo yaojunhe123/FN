@@ -2,5 +2,9 @@
   "organs": [
     {"id": 0, "ast_sha256": "f4b662d077bf49ceebcee0eb7e4a434e660b8b06fca0151e8d8d812efd4977da", "expr": "For(v2=1..v0, v3=0 => (v3 + v2))", "node_count": 7},
     {"id": 1, "ast_sha256": "45d7fa84472dc2222ddab486150dfa51d1ce2cd8e6f0547fcaa784b0bfa182c1", "expr": "((v0 * (v0 + 1)) / 2)", "node_count": 6}
+  ],
+  "learner_organs": [
+    {"id": 0, "role": "DiagnosticFeatureExtractor", "ast_sha256": "938ef91b7e6804475fbc9ec90514ead9a668d4ee7d5a694cf944bec9a7cc7f47", "expr": "((A[2] - (2 * A[1])) + A[0])", "node_count": 9},
+    {"id": 1, "role": "CandidateScoringPolicy", "ast_sha256": "9ec74a6a2091b404d229cdc121871dc5ac500271895d26d40187a359abd94c53", "expr": "((v0 * 16) - (v3 * 4))", "node_count": 7}
   ]
 }
