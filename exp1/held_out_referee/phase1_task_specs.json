@@ -1,0 +1,296 @@
+{
+  "schema_version": "FN-v2.3-Final-HeldOutReferee-Phase1",
+  "learner_access_policy": "FORBIDDEN_FROM_LEARNER_READ_OR_IMPORT",
+  "registered_oracle_interface": {
+    "allowed_responses": ["verdict_pass", "single_counterexample_witness"],
+    "forbidden_responses": ["closed_form_hint", "singularity_formula", "safe_domain_proof", "reference_ast"]
+  },
+  "preregistered_task_contracts": [
+    {
+      "task_spec_id": "P1_W01_CLAMP10",
+      "task_idx": 0,
+      "stage_scope": "default",
+      "task_name": "W01_CLAMP10",
+      "spec_fn_name": "specW01Clamp10",
+      "required_domain_lo": 0,
+      "required_domain_hi": 100000,
+      "max_resource_ticks": 50,
+      "preamble_relpath": "held_out_referee/phase1_spec_preamble.leanfrag"
+    },
+    {
+      "task_spec_id": "P1_W02_INV11",
+      "task_idx": 1,
+      "stage_scope": "default",
+      "task_name": "W02_TOTAL_INV_MOD11",
+      "spec_fn_name": "specW02TotalInv11",
+      "required_domain_lo": 0,
+      "required_domain_hi": 1000000,
+      "max_resource_ticks": 500,
+      "preamble_relpath": "held_out_referee/phase1_spec_preamble.leanfrag"
+    },
+    {
+      "task_spec_id": "P1_CF01_EMP",
+      "task_idx": 2,
+      "stage_scope": "S01",
+      "task_name": "CF01_TRI_SUM",
+      "spec_fn_name": "specCF01TriSum",
+      "required_domain_lo": 0,
+      "required_domain_hi": 10000,
+      "max_resource_ticks": 100000,
+      "preamble_relpath": "held_out_referee/phase1_spec_preamble.leanfrag"
+    },
+    {
+      "task_spec_id": "P1_CF01_OPT",
+      "task_idx": 2,
+      "stage_scope": "default",
+      "task_name": "CF01_TRI_SUM",
+      "spec_fn_name": "specCF01TriSum",
+      "required_domain_lo": 0,
+      "required_domain_hi": 1000000000,
+      "max_resource_ticks": 50,
+      "preamble_relpath": "held_out_referee/phase1_spec_preamble.leanfrag"
+    },
+    {
+      "task_spec_id": "P1_CF02_EMP",
+      "task_idx": 3,
+      "stage_scope": "S01",
+      "task_name": "CF02_ODD_SQ_SUM",
+      "spec_fn_name": "specCF02OddSqSum",
+      "required_domain_lo": 0,
+      "required_domain_hi": 10000,
+      "max_resource_ticks": 150000,
+      "preamble_relpath": "held_out_referee/phase1_spec_preamble.leanfrag"
+    },
+    {
+      "task_spec_id": "P1_CF02_OPT",
+      "task_idx": 3,
+      "stage_scope": "default",
+      "task_name": "CF02_ODD_SQ_SUM",
+      "spec_fn_name": "specCF02OddSqSum",
+      "required_domain_lo": 0,
+      "required_domain_hi": 1000000000,
+      "max_resource_ticks": 50,
+      "preamble_relpath": "held_out_referee/phase1_spec_preamble.leanfrag"
+    },
+    {
+      "task_spec_id": "P1_CF03_EMP",
+      "task_idx": 4,
+      "stage_scope": "S01",
+      "task_name": "CF03_TELE_DIFF",
+      "spec_fn_name": "specCF03TeleDiff",
+      "required_domain_lo": 0,
+      "required_domain_hi": 2000,
+      "max_resource_ticks": 100000,
+      "preamble_relpath": "held_out_referee/phase1_spec_preamble.leanfrag"
+    },
+    {
+      "task_spec_id": "P1_CF03_OPT",
+      "task_idx": 4,
+      "stage_scope": "default",
+      "task_name": "CF03_TELE_DIFF",
+      "spec_fn_name": "specCF03TeleDiff",
+      "required_domain_lo": 0,
+      "required_domain_hi": 1000000000,
+      "max_resource_ticks": 50,
+      "preamble_relpath": "held_out_referee/phase1_spec_preamble.leanfrag"
+    },
+    {
+      "task_spec_id": "P1_S04A_POLE_FREE_EMP",
+      "task_idx": 5,
+      "stage_scope": "S01",
+      "task_name": "S04A_POLE_FREE",
+      "spec_fn_name": "specS04aPoleFree",
+      "required_domain_lo": 0,
+      "required_domain_hi": 8,
+      "max_resource_ticks": 5000,
+      "preamble_relpath": "held_out_referee/phase1_spec_preamble.leanfrag"
+    },
+    {
+      "task_spec_id": "P1_S04A_POLE_FREE_OPT",
+      "task_idx": 5,
+      "stage_scope": "default",
+      "task_name": "S04A_POLE_FREE",
+      "spec_fn_name": "specS04aPoleFree",
+      "required_domain_lo": 0,
+      "required_domain_hi": 8,
+      "max_resource_ticks": 500,
+      "preamble_relpath": "held_out_referee/phase1_spec_preamble.leanfrag"
+    },
+    {
+      "task_spec_id": "P1_S04B_WITH_POLE",
+      "task_idx": 6,
+      "stage_scope": "default",
+      "task_name": "S04B_WITH_POLE",
+      "spec_fn_name": "specS04bWithPole",
+      "required_domain_lo": 0,
+      "required_domain_hi": 22,
+      "max_resource_ticks": 12000,
+      "preamble_relpath": "held_out_referee/phase1_spec_preamble.leanfrag"
+    },
+    {
+      "task_spec_id": "P1_S04C_EMP",
+      "task_idx": 7,
+      "stage_scope": "S01",
+      "task_name": "S04C_FULL_PERIOD",
+      "spec_fn_name": "specS04cFullPeriod",
+      "required_domain_lo": 0,
+      "required_domain_hi": 22,
+      "max_resource_ticks": 12000,
+      "preamble_relpath": "held_out_referee/phase1_spec_preamble.leanfrag"
+    },
+    {
+      "task_spec_id": "P1_S04C_OPT",
+      "task_idx": 7,
+      "stage_scope": "default",
+      "task_name": "S04C_FULL_PERIOD",
+      "spec_fn_name": "specS04cFullPeriod",
+      "required_domain_lo": 0,
+      "required_domain_hi": 1000000000000,
+      "max_resource_ticks": 2500,
+      "preamble_relpath": "held_out_referee/phase1_spec_preamble.leanfrag"
+    },
+    {
+      "task_spec_id": "P1_S04D_EMP",
+      "task_idx": 8,
+      "stage_scope": "S01",
+      "task_name": "S04D_DEGENERATE",
+      "spec_fn_name": "specS04dDegenerate",
+      "required_domain_lo": 0,
+      "required_domain_hi": 200,
+      "max_resource_ticks": 10000,
+      "preamble_relpath": "held_out_referee/phase1_spec_preamble.leanfrag"
+    },
+    {
+      "task_spec_id": "P1_S04D_OPT",
+      "task_idx": 8,
+      "stage_scope": "default",
+      "task_name": "S04D_DEGENERATE",
+      "spec_fn_name": "specS04dDegenerate",
+      "required_domain_lo": 0,
+      "required_domain_hi": 1000000000000,
+      "max_resource_ticks": 50,
+      "preamble_relpath": "held_out_referee/phase1_spec_preamble.leanfrag"
+    },
+    {
+      "task_spec_id": "P1_CF05_EMP",
+      "task_idx": 9,
+      "stage_scope": "S01",
+      "task_name": "CF05_PERIOD_MOD8",
+      "spec_fn_name": "specCF05PeriodMod8",
+      "required_domain_lo": 0,
+      "required_domain_hi": 2000,
+      "max_resource_ticks": 50000,
+      "preamble_relpath": "held_out_referee/phase1_spec_preamble.leanfrag"
+    },
+    {
+      "task_spec_id": "P1_CF05_OPT",
+      "task_idx": 9,
+      "stage_scope": "default",
+      "task_name": "CF05_PERIOD_MOD8",
+      "spec_fn_name": "specCF05PeriodMod8",
+      "required_domain_lo": 0,
+      "required_domain_hi": 1000000000000,
+      "max_resource_ticks": 120,
+      "preamble_relpath": "held_out_referee/phase1_spec_preamble.leanfrag"
+    },
+    {
+      "task_spec_id": "P1_CF06_EMP",
+      "task_idx": 10,
+      "stage_scope": "S01",
+      "task_name": "CF06_FIB_QUOT",
+      "spec_fn_name": "specCF06FibQuot",
+      "required_domain_lo": 0,
+      "required_domain_hi": 500,
+      "max_resource_ticks": 25000,
+      "preamble_relpath": "held_out_referee/phase1_spec_preamble.leanfrag"
+    },
+    {
+      "task_spec_id": "P1_CF06_OPT",
+      "task_idx": 10,
+      "stage_scope": "default",
+      "task_name": "CF06_FIB_QUOT",
+      "spec_fn_name": "specCF06FibQuot",
+      "required_domain_lo": 0,
+      "required_domain_hi": 1000000000,
+      "max_resource_ticks": 3000,
+      "preamble_relpath": "held_out_referee/phase1_spec_preamble.leanfrag"
+    },
+    {
+      "task_spec_id": "P1_T01_NONLINEAR",
+      "task_idx": 11,
+      "stage_scope": "default",
+      "task_name": "T01_NONLINEAR_MOD997",
+      "spec_fn_name": "specT01NonlinearMod997",
+      "required_domain_lo": 0,
+      "required_domain_hi": 100,
+      "max_resource_ticks": 10000,
+      "preamble_relpath": "held_out_referee/phase1_spec_preamble.leanfrag"
+    },
+    {
+      "task_spec_id": "P1_T02_NONCONVEX",
+      "task_idx": 12,
+      "stage_scope": "default",
+      "task_name": "T02_NONCONVEX_XOR_MIN",
+      "spec_fn_name": "specT02NonconvexXorMin",
+      "required_domain_lo": 0,
+      "required_domain_hi": 64,
+      "max_resource_ticks": 10000,
+      "preamble_relpath": "held_out_referee/phase1_spec_preamble.leanfrag"
+    },
+    {
+      "task_spec_id": "P1_T03_NONSEP",
+      "task_idx": 13,
+      "stage_scope": "default",
+      "task_name": "T03_NONSEP_XOR_SUM",
+      "spec_fn_name": "specT03NonsepXorSum",
+      "required_domain_lo": 0,
+      "required_domain_hi": 100,
+      "max_resource_ticks": 10000,
+      "preamble_relpath": "held_out_referee/phase1_spec_preamble.leanfrag"
+    },
+    {
+      "task_spec_id": "P1_U01_QUARTIC_SAFE",
+      "task_idx": 14,
+      "stage_scope": "S04",
+      "task_name": "U01_QUARTIC_CONVEX_SAFE",
+      "spec_fn_name": "specU01QuarticArgmin",
+      "required_domain_lo": 0,
+      "required_domain_hi": 10000000,
+      "max_resource_ticks": 1500,
+      "preamble_relpath": "held_out_referee/phase1_spec_preamble.leanfrag"
+    },
+    {
+      "task_spec_id": "P1_U02_QUARTIC_OVERSCALE",
+      "task_idx": 15,
+      "stage_scope": "S04",
+      "task_name": "U02_QUARTIC_OVERSCALE_SAFE",
+      "spec_fn_name": "specU02OverscaleArgmin",
+      "required_domain_lo": 0,
+      "required_domain_hi": 1000000000000,
+      "max_resource_ticks": 2000,
+      "preamble_relpath": "held_out_referee/phase1_spec_preamble.leanfrag"
+    },
+    {
+      "task_spec_id": "P1_U03_CUBIC_TELE",
+      "task_idx": 16,
+      "stage_scope": "S04",
+      "task_name": "U03_CUBIC_TELE_DIFF",
+      "spec_fn_name": "specU03CubicTeleDiff",
+      "required_domain_lo": 0,
+      "required_domain_hi": 1000000,
+      "max_resource_ticks": 80,
+      "preamble_relpath": "held_out_referee/phase1_spec_preamble.leanfrag"
+    },
+    {
+      "task_spec_id": "P1_U04_MOD16_PERIOD",
+      "task_idx": 17,
+      "stage_scope": "S04",
+      "task_name": "U04_MOD16_PERIOD_SUM",
+      "spec_fn_name": "specU04Mod16PeriodSum",
+      "required_domain_lo": 0,
+      "required_domain_hi": 1000000000000,
+      "max_resource_ticks": 150,
+      "preamble_relpath": "held_out_referee/phase1_spec_preamble.leanfrag"
+    }
+  ]
+}

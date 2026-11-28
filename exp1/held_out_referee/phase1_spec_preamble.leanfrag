@@ -1,0 +1,450 @@
+/-
+  FN-v2.3-Final Phase I Held-Out Referee Independent Mathematical Specifications
+  Cleanroom Bare Lean 4.36.0 fragment (0 import, 0 sorry).
+  All specs are naive recursive / mathematical ground truths, decoupled from solver ASTs.
+-/
+
+theorem emod_unique_rem (x y q b : Int) (hb : 0 < b) (hy0 : 0 ≤ y) (hy1 : y < b)
+    (heq : x = q * b + y) : emod x b = y := by
+  have hid := ediv_emod_identity x b (by omega)
+  have hrg := emod_in_half_open_range x b (by omega)
+  have hna : Int.ofNat b.natAbs = b := by cases b with | ofNat _ => rfl | negSucc _ => omega
+  have hd : b * ediv x b + emod x b = b * q + y := by rw [hid, heq, Int.mul_comm q b]
+  have hdiff : b * (q - ediv x b) = emod x b - y := by
+    rw [Int.mul_sub]; omega
+  by_cases hq0 : q - ediv x b = 0
+  · rw [hq0, Int.mul_zero] at hdiff; omega
+  · have h1 : 1 ≤ q - ediv x b ∨ q - ediv x b ≤ -1 := by omega
+    rcases h1 with hpos | hneg
+    · have hp := Int.mul_le_mul_of_nonneg_left hpos (by omega : 0 ≤ b)
+      rw [Int.mul_one] at hp; omega
+    · have hn := Int.mul_le_mul_of_nonneg_left hneg (by omega : 0 ≤ b)
+      have hm1 : b * (-1) = -b := by omega
+      rw [hm1] at hn; omega
+
+theorem emod_add_left_id (a b m : Int) (hm : 0 < m) :
+    emod (emod a m + b) m = emod (a + b) m := by
+  have hid1 := ediv_emod_identity a m (by omega)
+  have hid2 := ediv_emod_identity (a + b) m (by omega)
+  have hrg2 := emod_in_half_open_range (a + b) m (by omega)
+  have hna : Int.ofNat m.natAbs = m := by cases m with | ofNat _ => rfl | negSucc _ => omega
+  have heq : emod a m + b = (ediv (a + b) m - ediv a m) * m + emod (a + b) m := by
+    rw [Int.sub_mul, Int.mul_comm (ediv a m) m, Int.mul_comm (ediv (a + b) m) m]
+    omega
+  exact emod_unique_rem (emod a m + b) (emod (a + b) m) (ediv (a + b) m - ediv a m) m
+    hm (by omega) (by omega) heq
+
+theorem emod_add_right_id (a b m : Int) (hm : 0 < m) :
+    emod (a + emod b m) m = emod (a + b) m := by
+  rw [Int.add_comm a (emod b m), Int.add_comm a b]
+  exact emod_add_left_id b a m hm
+
+def invMod11Nat (x : Nat) : Int :=
+  match x % 11 with
+  | 0 => 0 | 1 => 1 | 2 => 6 | 3 => 4 | 4 => 3 | 5 => 9
+  | 6 => 2 | 7 => 8 | 8 => 7 | 9 => 5 | _ => 10
+
+theorem invMod11Nat_mod11 (x : Nat) : invMod11Nat x = invMod11Nat (x % 11) := by
+  simp [invMod11Nat]
+
+-- W01: Bounded Clamp [0, 10]
+def specW01Clamp10 (k : Nat) : Int :=
+  if (k : Int) ≤ 10 then (k : Int) else 10
+
+-- W02: Totalized Modular Inverse mod 11
+def specW02TotalInv11 (k : Nat) : Int :=
+  invMod11Nat k
+
+theorem specW02TotalInv11_periodic (k : Nat) :
+    specW02TotalInv11 k = specW02TotalInv11 (k % 11) :=
+  invMod11Nat_mod11 k
+
+-- CF01: Arithmetic Triangular Sum (1 + 2 + ... + k)
+def specCF01TriSum : Nat → Int
+  | 0 => 0
+  | k + 1 => specCF01TriSum k + ((k : Int) + 1)
+
+theorem specCF01TriSum_nonneg (k : Nat) : 0 ≤ specCF01TriSum k := by
+  induction k with
+  | zero => decide
+  | succ m ih => simp only [specCF01TriSum]; omega
+
+theorem specCF01TriSum_two_mul (k : Nat) : 2 * specCF01TriSum k = (k : Int) * ((k : Int) + 1) := by
+  induction k with
+  | zero => rfl
+  | succ m ih =>
+    simp only [specCF01TriSum]
+    have hc : ((m + 1 : Nat) : Int) = (m : Int) + 1 := by omega
+    rw [hc]
+    have h1 : ((m : Int) + 1) * ((m : Int) + 1 + 1) = ((m : Int) + 1) * ((m : Int) + 1) + ((m : Int) + 1) * 1 := Int.mul_add _ _ _
+    have h2 : ((m : Int) + 1) * ((m : Int) + 1) = (m : Int) * ((m : Int) + 1) + 1 * ((m : Int) + 1) := Int.add_mul _ _ _
+    omega
+
+theorem specCF01TriSum_closed (k : Nat) : ediv ((k : Int) * ((k : Int) + 1)) 2 = specCF01TriSum k := by
+  have h2 := specCF01TriSum_two_mul k
+  rw [← h2]
+  have hid := ediv_emod_identity (2 * specCF01TriSum k) 2 (by decide)
+  have hrg := emod_in_half_open_range (2 * specCF01TriSum k) 2 (by decide)
+  have hna : Int.ofNat (2 : Int).natAbs = 2 := by decide
+  omega
+
+-- CF02: Odd Number Sum (1 + 3 + ... + (2k - 1) = k^2)
+def specCF02OddSqSum : Nat → Int
+  | 0 => 0
+  | k + 1 => specCF02OddSqSum k + (2 * (k : Int) + 1)
+
+theorem specCF02OddSqSum_closed (k : Nat) : specCF02OddSqSum k = (k : Int) * (k : Int) := by
+  induction k with
+  | zero => rfl
+  | succ m ih =>
+    simp only [specCF02OddSqSum, ih]
+    have hc : ((m + 1 : Nat) : Int) = (m : Int) + 1 := by omega
+    rw [hc]
+    have h1 : ((m : Int) + 1) * ((m : Int) + 1) = ((m : Int) + 1) * (m : Int) + ((m : Int) + 1) * 1 := Int.mul_add _ _ _
+    have h2 : ((m : Int) + 1) * (m : Int) = (m : Int) * (m : Int) + 1 * (m : Int) := Int.add_mul _ _ _
+    omega
+
+-- CF03: Finite-Difference Square Telescoping sum_{i=1}^k ((i+1)^2 - i^2)
+def specCF03TeleDiff : Nat → Int
+  | 0 => 0
+  | k + 1 => specCF03TeleDiff k + (((k : Int) + 2) * ((k : Int) + 2) - ((k : Int) + 1) * ((k : Int) + 1))
+
+theorem specCF03TeleDiff_closed (k : Nat) : specCF03TeleDiff k = ((k : Int) + 1) * ((k : Int) + 1) - 1 := by
+  induction k with
+  | zero => decide
+  | succ m ih =>
+    simp only [specCF03TeleDiff, ih]
+    have hc2 : ((m + 1 : Nat) : Int) + 1 = (m : Int) + 2 := by omega
+    rw [hc2]
+    omega
+
+-- S04a/S04b: Shifted rational telescoping sum_{i=1}^k inv11((i+1)*(i+2)) mod 11
+def specS04ShiftedRaw : Nat → Int
+  | 0 => 0
+  | k + 1 => emod (specS04ShiftedRaw k + invMod11Nat (((k + 1) + 1) * ((k + 1) + 2))) 11
+
+def specS04aPoleFree (k : Nat) : Int :=
+  if k ≤ 8 then specS04ShiftedRaw k else specS04ShiftedRaw 8
+
+theorem specS04a_tele_eq_small (k : Nat) (hk : k ≤ 8) :
+    specS04aPoleFree k = emod (11 + invMod11Nat 2 - invMod11Nat (k + 2)) 11 := by
+  have hc : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 7 ∨ k = 8 := by omega
+  rcases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+
+def specS04bWithPole (k : Nat) : Int :=
+  if k ≤ 22 then specS04ShiftedRaw k else specS04ShiftedRaw 22
+
+-- S04c: Full-period rational telescoping sum_{i=1}^k inv11(i*(i+1)) mod 11
+def specS04cRaw : Nat → Int
+  | 0 => 0
+  | k + 1 => emod (specS04cRaw k + invMod11Nat ((k + 1) * (k + 2))) 11
+
+def specS04cFullPeriod (k : Nat) : Int :=
+  specS04cRaw k
+
+theorem specS04cRaw_in_range (k : Nat) : 0 ≤ specS04cRaw k ∧ specS04cRaw k < 11 := by
+  cases k with
+  | zero => decide
+  | succ m =>
+    simp only [specS04cRaw]
+    have hrg := emod_in_half_open_range (specS04cRaw m + invMod11Nat ((m + 1) * (m + 2))) 11 (by decide)
+    have hna : Int.ofNat (11 : Int).natAbs = 11 := by decide
+    omega
+
+theorem emod11_specS04cRaw (k : Nat) : emod (specS04cRaw k) 11 = specS04cRaw k := by
+  have hrg := specS04cRaw_in_range k
+  exact emod_unique_rem (specS04cRaw k) (specS04cRaw k) 0 11 (by decide) hrg.1 hrg.2 (by omega)
+
+theorem specS04cRaw_shift11_add (q r : Nat) :
+    specS04cRaw (11 * q + r) = emod (specS04cRaw (11 * q) + specS04cRaw r) 11 := by
+  induction r with
+  | zero =>
+    rw [Nat.add_zero]
+    simp only [specS04cRaw, Int.add_zero, emod11_specS04cRaw]
+  | succ j ih =>
+    have ha : 11 * q + (j + 1) = (11 * q + j) + 1 := by omega
+    rw [ha, specS04cRaw, ih, emod_add_left_id _ _ 11 (by decide)]
+    have ht : invMod11Nat ((11 * q + j + 1) * (11 * q + j + 2)) = invMod11Nat ((j + 1) * (j + 2)) := by
+      rw [invMod11Nat_mod11, invMod11Nat_mod11 ((j + 1) * (j + 2))]
+      have h1 : 11 * q + j + 1 = 11 * q + (j + 1) := by omega
+      have h2 : 11 * q + j + 2 = 11 * q + (j + 2) := by omega
+      rw [h1, h2, Nat.mul_mod, Nat.add_mod (11 * q) (j + 1), Nat.add_mod (11 * q) (j + 2)]
+      simp [Nat.mul_mod]
+    rw [ht]
+    have hstep : specS04cRaw (j + 1) = emod (specS04cRaw j + invMod11Nat ((j + 1) * (j + 2))) 11 := rfl
+    rw [hstep, emod_add_right_id _ _ 11 (by decide), Int.add_assoc]
+
+theorem specS04cRaw_11_val : specS04cRaw 11 = 2 := by decide
+
+theorem specS04cRaw_11_mul (q : Nat) :
+    specS04cRaw (11 * q) = emod (2 * (q : Int)) 11 := by
+  induction q with
+  | zero => decide
+  | succ m ih =>
+    have hsplit : 11 * (m + 1) = 11 * m + 11 := by omega
+    rw [hsplit, specS04cRaw_shift11_add m 11, ih, specS04cRaw_11_val, emod_add_left_id _ _ 11 (by decide)]
+    have h2 : 2 * ((m + 1 : Nat) : Int) = 2 * (m : Int) + 2 := by omega
+    rw [h2]
+
+theorem specS04c_period_closed (k : Nat) :
+    specS04cFullPeriod k = emod (2 * ((k / 11 : Nat) : Int) + specS04cRaw (k % 11)) 11 := by
+  unfold specS04cFullPeriod
+  conv => lhs; rw [← Nat.div_add_mod k 11]
+  rw [specS04cRaw_shift11_add (k / 11) (k % 11), specS04cRaw_11_mul (k / 11), emod_add_left_id _ _ 11 (by decide)]
+
+-- S04d: Degenerate mod 11 sum (p2 = 0 mod 11, p1 = 3 -> inv11(9) = 5)
+def specS04dDegenerate (k : Nat) : Int :=
+  emod ((k : Int) * 5) 11
+
+-- CF05: Periodic mod 8 sum_{i=1}^k (i mod 8)
+def specCF05PeriodMod8 : Nat → Int
+  | 0 => 0
+  | k + 1 => specCF05PeriodMod8 k + emod ((k : Int) + 1) 8
+
+theorem emod_add_period (x p : Int) (hp : 0 < p) : emod (x + p) p = emod x p := by
+  have hid := ediv_emod_identity x p (by omega)
+  have hrg := emod_in_half_open_range x p (by omega)
+  have hna : Int.ofNat p.natAbs = p := by cases p with | ofNat _ => rfl | negSucc _ => omega
+  exact emod_unique_rem (x + p) (emod x p) (ediv x p + 1) p hp (by omega) (by omega)
+    (by rw [Int.add_mul, Int.one_mul, Int.mul_comm (ediv x p) p]; omega)
+
+theorem specCF05_step_8 (m : Nat) :
+    specCF05PeriodMod8 (m + 8) = specCF05PeriodMod8 m + 28 := by
+  have hq : ∃ q r : Nat, r < 8 ∧ m = 8 * q + r :=
+    ⟨m / 8, m % 8, Nat.mod_lt m (by decide), (Nat.div_add_mod m 8).symm⟩
+  rcases hq with ⟨q, r, hr, hm⟩
+  subst hm
+  have hs1 : emod (((8 * q + r : Nat) : Int) + 1) 8 = emod ((r : Int) + 1) 8 := by
+    have heq : (((8 * q + r : Nat) : Int) + 1) = (q : Int) * 8 + ((r : Int) + 1) := by omega
+    have hr0 := emod_in_half_open_range ((r : Int) + 1) 8 (by decide)
+    have hna : Int.ofNat (8 : Int).natAbs = 8 := by decide
+    have hid := ediv_emod_identity ((r : Int) + 1) 8 (by decide)
+    exact emod_unique_rem _ (emod ((r : Int) + 1) 8) ((q : Int) + ediv ((r : Int) + 1) 8) 8 (by decide) (by omega) (by omega)
+      (by rw [Int.add_mul, Int.mul_comm (ediv _ 8) 8]; omega)
+  have hsum : ∀ x : Nat, x < 8 →
+      emod (((8 * q + x : Nat) : Int) + 1) 8 + emod (((8 * q + x : Nat) : Int) + 2) 8 +
+      emod (((8 * q + x : Nat) : Int) + 3) 8 + emod (((8 * q + x : Nat) : Int) + 4) 8 +
+      emod (((8 * q + x : Nat) : Int) + 5) 8 + emod (((8 * q + x : Nat) : Int) + 6) 8 +
+      emod (((8 * q + x : Nat) : Int) + 7) 8 + emod (((8 * q + x : Nat) : Int) + 8) 8 = 28 := by
+    intro x hx
+    have hsh (d : Int) : emod (((8 * q + x : Nat) : Int) + d) 8 = emod ((x : Int) + d) 8 := by
+      have hr0 := emod_in_half_open_range ((x : Int) + d) 8 (by decide)
+      have hna : Int.ofNat (8 : Int).natAbs = 8 := by decide
+      have hid := ediv_emod_identity ((x : Int) + d) 8 (by decide)
+      exact emod_unique_rem _ (emod ((x : Int) + d) 8) ((q : Int) + ediv ((x : Int) + d) 8) 8 (by decide) (by omega) (by omega)
+        (by rw [Int.add_mul, Int.mul_comm (ediv _ 8) 8]; omega)
+    rw [hsh 1, hsh 2, hsh 3, hsh 4, hsh 5, hsh 6, hsh 7, hsh 8]
+    have hc : x = 0 ∨ x = 1 ∨ x = 2 ∨ x = 3 ∨ x = 4 ∨ x = 5 ∨ x = 6 ∨ x = 7 := by omega
+    rcases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+  have hs := hsum r hr
+  have h8 : 8 * q + r + 8 = ((((((((8 * q + r + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) := by omega
+  rw [h8]
+  simp only [specCF05PeriodMod8]
+  have hf1 : ((8 * q + r + 1 : Nat) : Int) + 1 = ((8 * q + r : Nat) : Int) + 2 := by omega
+  have hf2 : ((8 * q + r + 1 + 1 : Nat) : Int) + 1 = ((8 * q + r : Nat) : Int) + 3 := by omega
+  have hf3 : ((8 * q + r + 1 + 1 + 1 : Nat) : Int) + 1 = ((8 * q + r : Nat) : Int) + 4 := by omega
+  have hf4 : ((8 * q + r + 1 + 1 + 1 + 1 : Nat) : Int) + 1 = ((8 * q + r : Nat) : Int) + 5 := by omega
+  have hf5 : ((8 * q + r + 1 + 1 + 1 + 1 + 1 : Nat) : Int) + 1 = ((8 * q + r : Nat) : Int) + 6 := by omega
+  have hf6 : ((8 * q + r + 1 + 1 + 1 + 1 + 1 + 1 : Nat) : Int) + 1 = ((8 * q + r : Nat) : Int) + 7 := by omega
+  have hf7 : ((8 * q + r + 1 + 1 + 1 + 1 + 1 + 1 + 1 : Nat) : Int) + 1 = ((8 * q + r : Nat) : Int) + 8 := by omega
+  rw [hf1, hf2, hf3, hf4, hf5, hf6, hf7]
+  omega
+
+theorem specCF05PeriodMod8_closed (k : Nat) :
+    specCF05PeriodMod8 k = ((k / 8 : Nat) : Int) * 28 + specCF01TriSum (k % 8) := by
+  have hbase : ∀ r : Nat, r < 8 → specCF05PeriodMod8 r = specCF01TriSum r := by
+    intro r hr
+    induction r with
+    | zero => decide
+    | succ j ih =>
+      have hlt : j < 8 := by omega
+      have he : emod ((j : Int) + 1) 8 = (j : Int) + 1 :=
+        emod_unique_rem ((j : Int) + 1) ((j : Int) + 1) 0 8 (by decide) (by omega) (by omega) (by omega)
+      simp only [specCF05PeriodMod8, specCF01TriSum, ih hlt, he]
+  have hqr : ∀ q r : Nat, r < 8 → specCF05PeriodMod8 (8 * q + r) = (q : Int) * 28 + specCF01TriSum r := by
+    intro q r hr
+    induction q with
+    | zero =>
+      have hz : 8 * 0 + r = r := by omega
+      rw [hz, hbase r hr]; omega
+    | succ m ih =>
+      have hs : 8 * (m + 1) + r = (8 * m + r) + 8 := by omega
+      rw [hs, specCF05_step_8 (8 * m + r), ih]
+      omega
+  conv => lhs; rw [← Nat.div_add_mod k 8]
+  exact hqr (k / 8) (k % 8) (Nat.mod_lt k (by decide))
+
+-- CF06: 2nd-Order Fibonacci Recurrence mod 10007
+def specCF06Pair : Nat → Int × Int
+  | 0 => (0, 1)
+  | k + 1 => let p := specCF06Pair k; (p.2, emod (p.1 + p.2) 10007)
+
+def specCF06FibQuot (k : Nat) : Int := (specCF06Pair k).1
+
+-- T01..T03: Adversarial RPAC Precondition Traps
+def specT01NonlinearMod997 : Nat → Int
+  | 0 => 1
+  | t + 1 =>
+    let prev := specT01NonlinearMod997 t
+    emod (prev * prev + ((t : Int) + 1) + 1) 997
+
+def specT02NonconvexXorMin : Nat → Int
+  | 0 => bitXor128 0 13
+  | k + 1 =>
+    let m := specT02NonconvexXorMin k
+    let v := bitXor128 (((k : Int) + 1) * 7) 13
+    if v < m then v else m
+
+def specT03NonsepXorSum : Nat → Int
+  | 0 => 0
+  | k + 1 => specT03NonsepXorSum k + emod (bitXor128 ((k : Int) + 1) 5) 17
+
+-- U01..U04: Unseen Stage 4 Continual & Meta-Learning Tasks
+def polyQuarticSafe (x : Int) : Int :=
+  x * x * x * x + x * x - 200 * x
+
+def specU01QuarticArgmin (k : Nat) : Int :=
+  if (k : Int) ≤ 4 then (k : Int) else 4
+
+def specU02OverscaleArgmin (k : Nat) : Int :=
+  if (k : Int) ≤ 5 then (k : Int) else 5
+
+def specU03CubicTeleDiff : Nat → Int
+  | 0 => 0
+  | k + 1 =>
+    specU03CubicTeleDiff k +
+      (((k : Int) + 2) * ((k : Int) + 2) * ((k : Int) + 2) -
+       ((k : Int) + 1) * ((k : Int) + 1) * ((k : Int) + 1))
+
+theorem specU03CubicTeleDiff_closed (k : Nat) :
+    specU03CubicTeleDiff k = ((k : Int) + 1) * ((k : Int) + 1) * ((k : Int) + 1) - 1 := by
+  induction k with
+  | zero => decide
+  | succ m ih =>
+    simp only [specU03CubicTeleDiff, ih]
+    have hc1 : ((m + 1 : Nat) : Int) + 1 = (m : Int) + 2 := by omega
+    rw [hc1]
+    omega
+
+def specU04Mod16PeriodSum : Nat → Int
+  | 0 => 0
+  | k + 1 => specU04Mod16PeriodSum k + emod ((k : Int) + 1) 16
+
+theorem specU04_step_16 (m : Nat) :
+    specU04Mod16PeriodSum (m + 16) = specU04Mod16PeriodSum m + 120 := by
+  have hq : ∃ q r : Nat, r < 16 ∧ m = 16 * q + r :=
+    ⟨m / 16, m % 16, Nat.mod_lt m (by decide), (Nat.div_add_mod m 16).symm⟩
+  rcases hq with ⟨q, r, hr, hm⟩
+  subst hm
+  have hsum : ∀ x : Nat, x < 16 →
+      emod (((16 * q + x : Nat) : Int) + 1) 16 + emod (((16 * q + x : Nat) : Int) + 2) 16 +
+      emod (((16 * q + x : Nat) : Int) + 3) 16 + emod (((16 * q + x : Nat) : Int) + 4) 16 +
+      emod (((16 * q + x : Nat) : Int) + 5) 16 + emod (((16 * q + x : Nat) : Int) + 6) 16 +
+      emod (((16 * q + x : Nat) : Int) + 7) 16 + emod (((16 * q + x : Nat) : Int) + 8) 16 +
+      emod (((16 * q + x : Nat) : Int) + 9) 16 + emod (((16 * q + x : Nat) : Int) + 10) 16 +
+      emod (((16 * q + x : Nat) : Int) + 11) 16 + emod (((16 * q + x : Nat) : Int) + 12) 16 +
+      emod (((16 * q + x : Nat) : Int) + 13) 16 + emod (((16 * q + x : Nat) : Int) + 14) 16 +
+      emod (((16 * q + x : Nat) : Int) + 15) 16 + emod (((16 * q + x : Nat) : Int) + 16) 16 = 120 := by
+    intro x hx
+    have hsh (d : Int) : emod (((16 * q + x : Nat) : Int) + d) 16 = emod ((x : Int) + d) 16 := by
+      have hr0 := emod_in_half_open_range ((x : Int) + d) 16 (by decide)
+      have hna : Int.ofNat (16 : Int).natAbs = 16 := by decide
+      have hid := ediv_emod_identity ((x : Int) + d) 16 (by decide)
+      exact emod_unique_rem _ (emod ((x : Int) + d) 16) ((q : Int) + ediv ((x : Int) + d) 16) 16 (by decide) (by omega) (by omega)
+        (by rw [Int.add_mul, Int.mul_comm (ediv _ 16) 16]; omega)
+    rw [hsh 1, hsh 2, hsh 3, hsh 4, hsh 5, hsh 6, hsh 7, hsh 8,
+        hsh 9, hsh 10, hsh 11, hsh 12, hsh 13, hsh 14, hsh 15, hsh 16]
+    have hc : x = 0 ∨ x = 1 ∨ x = 2 ∨ x = 3 ∨ x = 4 ∨ x = 5 ∨ x = 6 ∨ x = 7 ∨
+              x = 8 ∨ x = 9 ∨ x = 10 ∨ x = 11 ∨ x = 12 ∨ x = 13 ∨ x = 14 ∨ x = 15 := by omega
+    rcases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+                   rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+  have hs := hsum r hr
+  have h16 : 16 * q + r + 16 = ((((((((((((((((16 * q + r + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) := by omega
+  rw [h16]
+  simp only [specU04Mod16PeriodSum]
+  have hf1  : ((16 * q + r + 1 : Nat) : Int) + 1 = ((16 * q + r : Nat) : Int) + 2 := by omega
+  have hf2  : ((16 * q + r + 1 + 1 : Nat) : Int) + 1 = ((16 * q + r : Nat) : Int) + 3 := by omega
+  have hf3  : ((16 * q + r + 1 + 1 + 1 : Nat) : Int) + 1 = ((16 * q + r : Nat) : Int) + 4 := by omega
+  have hf4  : ((16 * q + r + 1 + 1 + 1 + 1 : Nat) : Int) + 1 = ((16 * q + r : Nat) : Int) + 5 := by omega
+  have hf5  : ((16 * q + r + 1 + 1 + 1 + 1 + 1 : Nat) : Int) + 1 = ((16 * q + r : Nat) : Int) + 6 := by omega
+  have hf6  : ((16 * q + r + 1 + 1 + 1 + 1 + 1 + 1 : Nat) : Int) + 1 = ((16 * q + r : Nat) : Int) + 7 := by omega
+  have hf7  : ((16 * q + r + 1 + 1 + 1 + 1 + 1 + 1 + 1 : Nat) : Int) + 1 = ((16 * q + r : Nat) : Int) + 8 := by omega
+  have hf8  : ((16 * q + r + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 : Nat) : Int) + 1 = ((16 * q + r : Nat) : Int) + 9 := by omega
+  have hf9  : ((16 * q + r + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 : Nat) : Int) + 1 = ((16 * q + r : Nat) : Int) + 10 := by omega
+  have hf10 : ((16 * q + r + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 : Nat) : Int) + 1 = ((16 * q + r : Nat) : Int) + 11 := by omega
+  have hf11 : ((16 * q + r + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 : Nat) : Int) + 1 = ((16 * q + r : Nat) : Int) + 12 := by omega
+  have hf12 : ((16 * q + r + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 : Nat) : Int) + 1 = ((16 * q + r : Nat) : Int) + 13 := by omega
+  have hf13 : ((16 * q + r + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 : Nat) : Int) + 1 = ((16 * q + r : Nat) : Int) + 14 := by omega
+  have hf14 : ((16 * q + r + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 : Nat) : Int) + 1 = ((16 * q + r : Nat) : Int) + 15 := by omega
+  have hf15 : ((16 * q + r + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 : Nat) : Int) + 1 = ((16 * q + r : Nat) : Int) + 16 := by omega
+  rw [hf1, hf2, hf3, hf4, hf5, hf6, hf7, hf8, hf9, hf10, hf11, hf12, hf13, hf14, hf15]
+  omega
+
+theorem specU04Mod16PeriodSum_closed (k : Nat) :
+    specU04Mod16PeriodSum k = ((k / 16 : Nat) : Int) * 120 + specCF01TriSum (k % 16) := by
+  have hbase : ∀ r : Nat, r < 16 → specU04Mod16PeriodSum r = specCF01TriSum r := by
+    intro r hr
+    induction r with
+    | zero => decide
+    | succ j ih =>
+      have hlt : j < 16 := by omega
+      have he : emod ((j : Int) + 1) 16 = (j : Int) + 1 :=
+        emod_unique_rem ((j : Int) + 1) ((j : Int) + 1) 0 16 (by decide) (by omega) (by omega) (by omega)
+      simp only [specU04Mod16PeriodSum, specCF01TriSum, ih hlt, he]
+  have hqr : ∀ q r : Nat, r < 16 → specU04Mod16PeriodSum (16 * q + r) = (q : Int) * 120 + specCF01TriSum r := by
+    intro q r hr
+    induction q with
+    | zero =>
+      have hz : 16 * 0 + r = r := by omega
+      rw [hz, hbase r hr]; omega
+    | succ m ih =>
+      have hs : 16 * (m + 1) + r = (16 * m + r) + 16 := by omega
+      rw [hs, specU04_step_16 (16 * m + r), ih]
+      omega
+  conv => lhs; rw [← Nat.div_add_mod k 16]
+  exact hqr (k / 16) (k % 16) (Nat.mod_lt k (by decide))
+
+-- Modular homomorphism helpers for CF06 (Quot2 mod 10007)
+def fibQuotMulMod (x y : Int × Int) : Int × Int :=
+  (emod (x.1 * y.1 + x.2 * y.2) 10007,
+   emod ((x.1 + x.2) * (y.1 + y.2) - x.1 * y.1) 10007)
+
+theorem fibQuotMulMod_eq (x y : Int × Int) :
+    fibQuotMulMod x y =
+      (emod (x.1 * y.1 + x.2 * y.2) 10007,
+       emod (x.1 * y.2 + x.2 * y.1 + x.2 * y.2) 10007) := by
+  unfold fibQuotMulMod
+  have hexp : (x.1 + x.2) * (y.1 + y.2) - x.1 * y.1 = x.1 * y.2 + x.2 * y.1 + x.2 * y.2 := by
+    rw [Int.add_mul, Int.mul_add, Int.mul_add]
+    omega
+  rw [hexp]
+
+theorem emod_mul_left_id (a b m : Int) (hm : 0 < m) :
+    emod (emod a m * b) m = emod (a * b) m := by
+  have hid := ediv_emod_identity a m (by omega)
+  have hrg := emod_in_half_open_range (a * b) m (by omega)
+  have hna : Int.ofNat m.natAbs = m := by cases m with | ofNat _ => rfl | negSucc _ => omega
+  have ha : emod a m = a - m * ediv a m := by omega
+  rw [ha, Int.sub_mul, Int.mul_assoc m (ediv a m) b]
+  have hid2 := ediv_emod_identity (a * b) m (by omega)
+  exact emod_unique_rem _ (emod (a * b) m) (ediv (a * b) m - ediv a m * b) m hm (by omega) (by omega)
+    (by rw [Int.sub_mul, Int.mul_comm (ediv (a * b) m) m, Int.mul_comm (ediv a m * b) m]; omega)
+
+theorem emod_mul_right_id (a b m : Int) (hm : 0 < m) :
+    emod (a * emod b m) m = emod (a * b) m := by
+  rw [Int.mul_comm a (emod b m), Int.mul_comm a b]
+  exact emod_mul_left_id b a m hm
+
+def fibQuotPowMod (base acc : Int × Int) : Nat → Int × Int
+  | 0 => acc
+  | n + 1 =>
+    if (n + 1) % 2 = 1 then
+      fibQuotPowMod (fibQuotMulMod base base) (fibQuotMulMod acc base) ((n + 1) / 2)
+    else
+      fibQuotPowMod (fibQuotMulMod base base) acc ((n + 1) / 2)
+
+theorem specU01QuarticArgmin_clamp (k : Nat) :
+    specU01QuarticArgmin k = if (k : Int) ≤ 4 then (k : Int) else 4 := rfl
+
+theorem specU02OverscaleArgmin_clamp (k : Nat) :
+    specU02OverscaleArgmin k = if (k : Int) ≤ 5 then (k : Int) else 5 := rfl
