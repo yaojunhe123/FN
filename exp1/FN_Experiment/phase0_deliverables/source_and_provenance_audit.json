@@ -23,7 +23,7 @@
       "violations": []
     },
     "S6_unproved_claim_hygiene": {
-      "files": 6,
+      "files": 7,
       "violations": []
     },
     "S7_hardware_abstraction": {
@@ -35,7 +35,7 @@
       "violations": []
     },
     "S9_proprietary_ip_redaction": {
-      "files": 151,
+      "files": 152,
       "violations": []
     }
   }

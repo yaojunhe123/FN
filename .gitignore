@@ -1,4 +1,5 @@
-fn_phase0/bin/
+**/fn_phase0/bin/
+**/verify_coldstart
 __pycache__/
 *.pyc
 *.olean

@@ -9,7 +9,7 @@
 | `S3_initial_seed_S00` | Checked | 2 | 0 |
 | `S4_fixture_quarantine` | Checked | 8 | 0 |
 | `S5_bare_lean_purity` | Checked | 2 | 0 |
-| `S6_unproved_claim_hygiene` | Checked | 6 | 0 |
+| `S6_unproved_claim_hygiene` | Checked | 7 | 0 |
 | `S7_hardware_abstraction` | Checked | 8 | 0 |
 | `S8_cold_replay_and_writeonce` | Checked | 1 | 0 |
-| `S9_proprietary_ip_redaction` | Checked | 151 | 0 |
+| `S9_proprietary_ip_redaction` | Checked | 152 | 0 |

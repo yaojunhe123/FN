@@ -7,6 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 REPO_ROOT = ROOT.parent
+GIT_ROOT = REPO_ROOT.parent if (REPO_ROOT.parent / ".git").exists() else REPO_ROOT
 EXP_ROOT = REPO_ROOT / "FN_Experiment"
 
 SCAN_CODE_DIRS = [ROOT / "include", ROOT / "src"]
@@ -84,18 +85,26 @@ def scan_files(paths, patterns, stripper=None):
         for pat in patterns:
             for m in re.finditer(pat, text, re.IGNORECASE | re.MULTILINE):
                 line_no = text[: m.start()].count("\n") + 1
-                hits.append(f"{p.relative_to(REPO_ROOT).as_posix()}:{line_no}: matched /{pat}/ -> {m.group(0)!r}")
+                hits.append(f"{p.relative_to(GIT_ROOT).as_posix()}:{line_no}: matched /{pat}/ -> {m.group(0)!r}")
     return hits
 
 
 def scan_ip_redaction(repo_root: Path):
     hits = []
     checked = 0
-    for p in sorted(repo_root.rglob("*")):
+    targets = list(repo_root.rglob("*"))
+    if GIT_ROOT != repo_root:
+        targets.extend(p for p in GIT_ROOT.iterdir() if p.is_file())
+    for p in sorted(set(targets)):
         if not p.is_file():
             continue
-        rel = p.relative_to(repo_root).as_posix()
-        if rel.startswith(".git/") or rel.startswith("fn_phase0/bin/"):
+        rel = p.relative_to(GIT_ROOT).as_posix()
+        if (
+            rel.startswith(".git/")
+            or rel.startswith("fn_phase0/bin/")
+            or rel.startswith("exp1/fn_phase0/bin/")
+            or p.name == "verify_coldstart"
+        ):
             continue
         if p.name in {"source_and_provenance_audit.json", "SOURCE_AUDIT_REPORT.md"}:
             continue
@@ -155,6 +164,8 @@ def main() -> int:
     surfaces["S5_bare_lean_purity"] = {"files": len(lean_files), "violations": s5_hits}
 
     doc_files = list(ROOT.glob("*.py")) + ([REPO_ROOT / "README.md"] if (REPO_ROOT / "README.md").exists() else [])
+    if GIT_ROOT != REPO_ROOT and (GIT_ROOT / "README.md").exists():
+        doc_files.append(GIT_ROOT / "README.md")
     if (EXP_ROOT / "phase0_deliverables").exists():
         doc_files += list((EXP_ROOT / "phase0_deliverables").glob("*.md"))
     doc_files = [p for p in doc_files if p.name != "audit_phase0_provenance.py"]
