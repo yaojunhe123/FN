@@ -1,16 +1,14 @@
 {
   "schema_version": "FN-v2.3-Final",
   "stage_name": "fixture_post",
-  "epoch": 13,
-  "dsl_tier": "Core11",
-  "constitution_sha256": "a6a648476898c9ab2d5b15802aedf2c539c5986cc651dbea5589e04b2610d0b8",
-  "state_canonical_sha256": "9dd4a0527d43bc89d48fc30cb90263bdd16d384d5c269a5eaf27ba818b9db453",
+  "epoch": 11,
+  "state_canonical_sha256": "722afa9d7a7868fff7decdfc4e736073c5ff1765ab2c4974bc728c9bf5078f42",
+  "constitution_sha256": "b8b44e5d6904b3eb3fb389b71b6bcc4ed1de6b7df9348bee089f6bdc706c596e",
   "num_organs": 2,
+  "num_learner_organs": 4,
   "num_laws": 1,
-  "num_algebras": 1,
-  "num_quotients": 0,
-  "num_certs": 2,
-  "num_cross_domain_merges": 0,
-  "num_transfer_bindings": 0,
-  "whitebox_files_expected": 41
+  "num_routes": 1,
+  "num_events": 11,
+  "num_budget_entries": 11,
+  "num_negative_transfers": 1
 }

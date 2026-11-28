@@ -1,4 +1,7 @@
-compiler=g++ C++20
-lean=4.36.0
-dsl_tier=Core11
-cow_store=append_only_v2
+{
+  "os": "Linux 6.6.87.2-microsoft-standard-WSL2",
+  "arch": "x86_64",
+  "lean_version": "4.36.0",
+  "cxx_standard": "c++20",
+  "kraft_codec": "lossless_full_state_1to1_lean_aligned"
+}

@@ -1,5 +1,5 @@
 {
   "certificates": [
-    {"organ_id": 0, "target_ast_sha256": "a08ad28ee34dd5b1c2cece771b1d3b4f46c3b88b221678ff78914f7f2c643dc4", "semantic": "LeanProved", "safety": "LeanProved", "termination": "LeanProved", "resource": "ScopedCheck", "lean_theorem": "FNConstitutional.ediv_emod_identity", "max_nodes_checked": 26, "max_ticks_bound": 5000}
+    {"cert_id": "CERT_FIX_0", "subject": "organ#0", "ast_sha256": "f4b662d077bf49ceebcee0eb7e4a434e660b8b06fca0151e8d8d812efd4977da", "SemanticCert": true, "SafetyCert": true, "TerminationCert": true, "ResourceCert": false, "resource_tick_bound": 100000, "domain_guard": "0<=p0<=10000", "lean_theorem": "FNFixtureSpec.organ0_universal_domain_proof", "cert_sha256": "82002bec549360c3fc6182e4315e8c1faf03246e567e11052c50a7621964ac67"}
   ]
 }

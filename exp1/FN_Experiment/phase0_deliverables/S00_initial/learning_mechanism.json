@@ -1,7 +1,12 @@
 {
-  "learner_stage": 0,
-  "probe_mask": 0,
-  "total_steps": 0,
-  "mdl_bits_budget": 0,
-  "active_policy": "phase0_frozen_zero_prior"
+  "innate_fixed_mechanisms": ["bottom_up_size_enumerator", "checked_i128_evaluator", "lean_verifier_gate", "first_order_pattern_unifier"],
+  "executable_learner_organs": [
+  ],
+  "topology_edges": [
+  ],
+  "mutable_policy_state": {
+    "stage_id": 0,
+    "bottleneck_guidance_enabled": false,
+    "op_prior_weights": [10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10]
+  }
 }

@@ -1,1 +1,1 @@
-{"seq":0,"kind":"organ","id":0,"origin":"quarantined_fixture","sha256":"a08ad28ee34dd5b1c2cece771b1d3b4f46c3b88b221678ff78914f7f2c643dc4"}
+{"kind": "organ", "id": 0, "origin": "quarantined_fixture", "event": "FIX_E00", "parents": "constitution"}

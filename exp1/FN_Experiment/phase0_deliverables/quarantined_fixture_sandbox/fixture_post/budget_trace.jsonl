@@ -1,1 +1,11 @@
-{"epoch":13,"active_bits":9788,"archive_bits":1625,"total_bits":11413}
+{"seq": 0, "event_id": "FIX_E00", "epoch": 1, "stage": "fixture_pre", "candidates_evaluated": 42, "vm_ticks_spent": 310, "lean_checks_run": 0, "mdl_active_before": 122, "mdl_active_after": 122}
+{"seq": 1, "event_id": "FIX_E01", "epoch": 2, "stage": "fixture_pre", "candidates_evaluated": 1, "vm_ticks_spent": 20, "lean_checks_run": 1, "mdl_active_before": 122, "mdl_active_after": 361}
+{"seq": 2, "event_id": "FIX_E02", "epoch": 3, "stage": "fixture_mid", "candidates_evaluated": 16, "vm_ticks_spent": 48, "lean_checks_run": 0, "mdl_active_before": 361, "mdl_active_after": 361}
+{"seq": 3, "event_id": "FIX_E03", "epoch": 4, "stage": "fixture_mid", "candidates_evaluated": 3, "vm_ticks_spent": 12, "lean_checks_run": 0, "mdl_active_before": 361, "mdl_active_after": 361}
+{"seq": 4, "event_id": "FIX_E04", "epoch": 5, "stage": "fixture_mid", "candidates_evaluated": 1, "vm_ticks_spent": 4, "lean_checks_run": 0, "mdl_active_before": 361, "mdl_active_after": 361}
+{"seq": 5, "event_id": "FIX_E05", "epoch": 6, "stage": "fixture_mid", "candidates_evaluated": 12, "vm_ticks_spent": 64, "lean_checks_run": 0, "mdl_active_before": 361, "mdl_active_after": 564}
+{"seq": 6, "event_id": "FIX_E06", "epoch": 7, "stage": "fixture_mid", "candidates_evaluated": 24, "vm_ticks_spent": 96, "lean_checks_run": 1, "mdl_active_before": 564, "mdl_active_after": 1100}
+{"seq": 7, "event_id": "FIX_E07", "epoch": 8, "stage": "fixture_mid", "candidates_evaluated": 32, "vm_ticks_spent": 110, "lean_checks_run": 0, "mdl_active_before": 1100, "mdl_active_after": 1100}
+{"seq": 8, "event_id": "FIX_E08", "epoch": 9, "stage": "fixture_post", "candidates_evaluated": 1, "vm_ticks_spent": 16, "lean_checks_run": 1, "mdl_active_before": 1100, "mdl_active_after": 1304}
+{"seq": 9, "event_id": "FIX_E09", "epoch": 10, "stage": "fixture_post", "candidates_evaluated": 1, "vm_ticks_spent": 8, "lean_checks_run": 0, "mdl_active_before": 1304, "mdl_active_after": 1074}
+{"seq": 10, "event_id": "FIX_E10", "epoch": 11, "stage": "fixture_post", "candidates_evaluated": 10, "vm_ticks_spent": 129, "lean_checks_run": 0, "mdl_active_before": 1074, "mdl_active_after": 2441}

@@ -1,7 +1,19 @@
 {
-  "learner_stage": 2,
-  "probe_mask": 7,
-  "total_steps": 13,
-  "mdl_bits_budget": 8192,
-  "active_policy": "phase0_fixture_policy"
+  "innate_fixed_mechanisms": ["bottom_up_size_enumerator", "checked_i128_evaluator", "lean_verifier_gate", "first_order_pattern_unifier"],
+  "executable_learner_organs": [
+    {"id": 0, "label": "fixture_arr_second_diff_extractor", "role": "DiagnosticFeatureExtractor", "state": "Active", "birth_epoch": 11, "birth_event_id": "FIX_E10", "ast_sha256": "938ef91b7e6804475fbc9ec90514ead9a668d4ee7d5a694cf944bec9a7cc7f47", "ast_expr": "((A[2] - (2 * A[1])) + A[0])"},
+    {"id": 1, "label": "fixture_macro_shift_wrapper", "role": "SubtermGeneratorMacro", "state": "Active", "birth_epoch": 11, "birth_event_id": "FIX_E10", "ast_sha256": "3c4031ce61c8d80b7922441c3834a95a89e0c257e89bd5b8f78bf7063ad632fd", "ast_expr": "(?H0 >> 1)"},
+    {"id": 2, "label": "fixture_c1_pruning_filter", "role": "PruningFilter", "state": "Active", "birth_epoch": 11, "birth_event_id": "FIX_E10", "ast_sha256": "abe994f9a00724e7e057fa620ca89a61772d83b116092575299507186d7a356b", "ast_expr": "((v0 != 0) ? (v2 != 1) : 1)"},
+    {"id": 3, "label": "fixture_curvature_complexity_scorer", "role": "CandidateScoringPolicy", "state": "Active", "birth_epoch": 11, "birth_event_id": "FIX_E10", "ast_sha256": "09de41efbab16c9ebad8678c3bf3f0528f7846929c56b2f7b60022b19a327726", "ast_expr": "((v0 * 16) - (v3 * 2))"}
+  ],
+  "topology_edges": [
+    {"from": 0, "to": 1, "channel": "feature_to_macro"},
+    {"from": 0, "to": 2, "channel": "feature_to_filter"},
+    {"from": 0, "to": 3, "channel": "feature_to_score"}
+  ],
+  "mutable_policy_state": {
+    "stage_id": 3,
+    "bottleneck_guidance_enabled": true,
+    "op_prior_weights": [10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10]
+  }
 }

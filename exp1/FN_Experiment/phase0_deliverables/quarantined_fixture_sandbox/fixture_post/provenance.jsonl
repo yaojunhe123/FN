@@ -1,2 +1,4 @@
-{"seq":0,"kind":"organ","id":0,"origin":"quarantined_fixture","sha256":"a08ad28ee34dd5b1c2cece771b1d3b4f46c3b88b221678ff78914f7f2c643dc4"}
-{"seq":1,"kind":"organ","id":1,"origin":"quarantined_fixture","sha256":"09a80ef5c0a7d6561d32536fba8975d63a2c3358e1a25d4ef6470c46f13b8842"}
+{"kind": "organ", "id": 0, "origin": "quarantined_fixture", "event": "FIX_E00", "parents": "constitution"}
+{"kind": "quotient", "id": 0, "origin": "quarantined_fixture", "event": "FIX_E05", "parents": "FIX_E00"}
+{"kind": "organ", "id": 1, "origin": "quarantined_fixture", "event": "FIX_E07", "parents": "Organ#0+FIX_E06"}
+{"kind": "learner_organ", "id": 0, "origin": "quarantined_fixture", "event": "FIX_E10", "parents": "FIX_E09"}

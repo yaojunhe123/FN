@@ -1,6 +1,5 @@
 {
-  "frontier_size": 2,
-  "hypotheses_tested": 45,
-  "algebras_count": 1,
-  "quotients_count": 0
+  "explored_algebras": ["ALG_FIX_H0:proposed", "ALG_FIX_H0_REJ:refuted_counterexample", "ALG_FIX_SYM:accepted"],
+  "quotient_spaces": ["QUOT_FIX_0"],
+  "active_laws": 1
 }

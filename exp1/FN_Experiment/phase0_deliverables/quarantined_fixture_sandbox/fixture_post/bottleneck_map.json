@@ -1,4 +1,6 @@
 {
-  "counterexamples_count": 1,
-  "superseded_organs": 1
+  "bottlenecks": [
+    {"organ_id": 0, "name": "fixture_emp_loop", "lifecycle": "Superseded", "ticks_at_p100": 404, "ast_nodes": 7},
+    {"organ_id": 1, "name": "fixture_fast_closed", "lifecycle": "Active", "ticks_at_p100": 7, "ast_nodes": 6}
+  ]
 }

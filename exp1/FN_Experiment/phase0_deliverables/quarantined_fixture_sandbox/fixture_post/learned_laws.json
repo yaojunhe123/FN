@@ -1,5 +1,5 @@
 {
-  "laws": [
-    {"id": 0, "name": "fixture_synthetic_law_0", "active": true, "num_holes": 1, "origin": "quarantined_fixture", "lean_theorem": "FNConstitutional.ediv_emod_identity", "guard_sha256": "3cb3ccd2cf4434a9869d0ec693103c37ff252e6c7c228b5d13d80316b0f271ef", "pattern_sha256": "4b300e043872627c1660d9114f6136e03876da44fe7ecc3e6386b258f810d186", "replacement_sha256": "09a80ef5c0a7d6561d32536fba8975d63a2c3358e1a25d4ef6470c46f13b8842"}
+  "learned_laws": [
+    {"id": 0, "name": "fixture_synthetic_law_0", "active": true, "num_holes": 1, "guard": "(0 <= v0)", "pattern": "?H0", "replacement": "((v0 * (v0 + 1)) / 2)", "lean_theorem": "FNConstitutional.for_loop_sum_10_exact"}
   ]
 }

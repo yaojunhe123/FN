@@ -1,7 +1,9 @@
 {
-  "hypotheses": [
-    {"kind": "law", "id": 0, "name": "fixture_synthetic_law_0", "status": "Verified"},
-    {"kind": "algebra", "id": 0, "name": "TriangularPrefixSumMonoid", "status": "Verified"}
+  "hypotheses_count": 3,
+  "nodes": [
+    {"id": "ALG_FIX_H0", "kind": "LinearScaleConjecture", "status": "proposed", "event": "FIX_E02"},
+    {"id": "ALG_FIX_H0_REJ", "kind": "LinearScaleConjecture", "status": "refuted_counterexample", "event": "FIX_E04"},
+    {"id": "ALG_FIX_SYM", "kind": "SymmetricBilinear", "status": "accepted", "event": "FIX_E06"}
   ],
-  "frontier_items": ["cand_closed_form", "cand_loop_sum"]
+  "counterexamples_count": 1
 }

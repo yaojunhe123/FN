@@ -1,7 +1,10 @@
 {
-  "frontier_size": 2,
-  "hypotheses_tested": 45,
-  "active_max_nodes": 26,
-  "active_lambda": 32,
-  "frontier_items": ["cand_closed_form", "cand_loop_sum"]
+  "stage": "fixture_pre",
+  "splitmix64_seed": "11400714819323198485",
+  "splitmix64_state": "11400714819323198485",
+  "enumerator_cursor": 0,
+  "evaluated_candidates": 0,
+  "explored_hashes_count": 0,
+  "pending_hashes_count": 0,
+  "max_nodes_frozen": 26
 }

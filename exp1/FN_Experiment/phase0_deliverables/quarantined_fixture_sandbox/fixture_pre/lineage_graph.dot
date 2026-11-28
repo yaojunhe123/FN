@@ -1,3 +1,3 @@
-digraph Lineage {
-  organ_0 [label="fixture_slow_loop_0 e1 Ossified"];
+digraph OrganDep {
+  O0 [label="#0 fixture_emp_loop"];
 }

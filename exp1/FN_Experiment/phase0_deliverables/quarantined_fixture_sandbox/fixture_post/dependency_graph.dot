@@ -1,4 +1,6 @@
-digraph Dependencies {
-  organ_0 [label="fixture_slow_loop_0 (Int128)", style=dashed];
-  organ_1 [label="fixture_closed_sum_1 (Int128)", style=solid];
+digraph OrganDep {
+  O0 [label="#0 fixture_emp_loop"];
+  O1 [label="#1 fixture_fast_closed"];
+  O0 -> O1 [label="born_quarantined"];
+  O0 -> O1 [label="superseded_by"];
 }

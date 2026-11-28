@@ -1,5 +1,5 @@
 {
-  "routing": [
-    {"task_id": 0, "organ_id": 0, "epoch": 4}
+  "routes": [
+    {"task_idx": 0, "active": 0, "fallback": -1, "updated_by_event": "FIX_E01"}
   ]
 }

@@ -1,8 +1,15 @@
 {
-  "l_constitution_bits": 268968,
-  "l_active_bits": 4764,
-  "l_archive_bits": 0,
-  "l_total_bits": 4764,
+  "l_active_organs_bits": 229,
+  "l_active_routes_bits": 24,
+  "l_active_laws_algebras_bits": 0,
+  "l_active_learner_bits": 115,
+  "l_active_bits": 361,
+  "l_archive_bits": 6231,
+  "l_constitution_bits": 624800,
+  "l_laws_bits": 0,
+  "l_learner_bits": 316,
+  "full_state_lossless_eq_ok": true,
   "kraft_roundtrip_ok": true,
-  "prefix_free_canary_ok": true
+  "prefix_free_canary_ok": true,
+  "compiled_shared_lib": true
 }

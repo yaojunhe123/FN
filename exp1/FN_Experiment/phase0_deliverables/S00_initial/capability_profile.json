@@ -1,22 +1,16 @@
 {
-  "schema_version": "10axis_v2_honest",
-  "phase_scope": "Phase_0_Infrastructure_Only",
-  "axes": [
-    {"axis": 0, "name": "VM_4Carrier_Core_Smoke", "kind": "phase0_kernel_probe", "status": "PASS", "score": 1.0},
-    {"axis": 1, "name": "ExactRat_Arithmetic_Probe", "kind": "phase0_kernel_probe", "status": "PASS", "score": 1.0},
-    {"axis": 2, "name": "IntervalQ64_Overflow_Boundary_Probe", "kind": "phase0_kernel_probe", "status": "PASS", "score": 1.0},
-    {"axis": 3, "name": "Certificate_AST_Binding_Probe", "kind": "phase0_kernel_probe", "status": "PASS", "score": 1.0},
-    {"axis": 4, "name": "Autonomous_Law_Induction", "kind": "phase1_learning_probe", "status": "NOT_IMPLEMENTED_IN_PHASE0", "score": null},
-    {"axis": 5, "name": "Autonomous_Quotient_Discovery", "kind": "phase1_learning_probe", "status": "NOT_IMPLEMENTED_IN_PHASE0", "score": null},
-    {"axis": 6, "name": "Autonomous_Invariant_Discovery", "kind": "phase1_learning_probe", "status": "NOT_IMPLEMENTED_IN_PHASE0", "score": null},
-    {"axis": 7, "name": "Autonomous_CrossDomain_MetaMerge", "kind": "phase1_learning_probe", "status": "NOT_IMPLEMENTED_IN_PHASE0", "score": null},
-    {"axis": 8, "name": "LongHorizon_SelfBootstrapping", "kind": "phase1_learning_probe", "status": "NOT_IMPLEMENTED_IN_PHASE0", "score": null},
-    {"axis": 9, "name": "Learning_Mechanism_Self_Evolution", "kind": "phase1_learning_probe", "status": "NOT_IMPLEMENTED_IN_PHASE0", "score": null}
-  ],
-  "phase0_probes_passed": 4,
-  "phase0_probes_total": 4,
-  "phase1_axes_not_implemented": 6,
-  "recorded_state_laws_count": 0,
-  "recorded_state_algebras_count": 0,
-  "recorded_state_quotients_count": 0
+  "sandbox_isolated": true,
+  "profile_category": "PHASE0_ENGINEERING_HARNESS_READINESS_ONLY",
+  "scientific_learning_claim": "NONE_SYNTHETIC_FIXTURE_ONLY",
+  "dimensions_count": 8,
+  "probes": [
+    {"dimension": "ENG_P1_SmallScaleExactness", "probe_id": "ENG_T0_N10", "expected": 55, "actual": 0, "ticks": 0, "pass": false},
+    {"dimension": "ENG_P2_ScaleComplexityBound", "probe_id": "ENG_T0_N10000_FAST", "expected": 50005000, "actual": 0, "ticks": 0, "pass": false},
+    {"dimension": "ENG_P3_BoundaryZeroSafety", "probe_id": "ENG_T0_N0", "expected": 0, "actual": 0, "ticks": 0, "pass": false},
+    {"dimension": "ENG_P4_FallbackOrganRetention", "probe_id": "ENG_FALLBACK_N10", "expected": 55, "actual": 0, "ticks": 0, "pass": false},
+    {"dimension": "ENG_P5_RewriteLawEquivalence", "probe_id": "ENG_LAW_SUBST_MULTIPOINT", "expected": 1, "actual": 0, "ticks": 0, "pass": false},
+    {"dimension": "ENG_P6_WiredLearnerExecution", "probe_id": "ENG_GRAPH_4ROLE_EXEC", "expected": 1, "actual": 0, "ticks": 0, "pass": false},
+    {"dimension": "ENG_P7_WriteOnceAndCertIntegrity", "probe_id": "ENG_IMMUTABLE_HISTORY", "expected": 1, "actual": 0, "ticks": 0, "pass": false},
+    {"dimension": "ENG_P8_SearchReplayDeterminism", "probe_id": "ENG_SPLITMIX64_REPLAY", "expected": 1, "actual": 0, "ticks": 0, "pass": false}
+  ]
 }

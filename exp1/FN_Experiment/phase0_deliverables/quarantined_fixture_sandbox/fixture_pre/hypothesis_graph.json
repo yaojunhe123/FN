@@ -1,5 +1,6 @@
 {
-  "hypotheses": [
+  "hypotheses_count": 0,
+  "nodes": [
   ],
-  "frontier_items": ["cand_closed_form", "cand_loop_sum"]
+  "counterexamples_count": 0
 }

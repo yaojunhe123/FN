@@ -2,15 +2,13 @@
   "schema_version": "FN-v2.3-Final",
   "stage_name": "S00_initial",
   "epoch": 0,
-  "dsl_tier": "Core11",
-  "constitution_sha256": "a6a648476898c9ab2d5b15802aedf2c539c5986cc651dbea5589e04b2610d0b8",
-  "state_canonical_sha256": "b5a983f52da7cddde1afd71b1e0c95d517d7057a3f0560b9865bff3e0760b503",
+  "state_canonical_sha256": "7c5a257b8eedf0466af95a74cc9b0bc1093552c063a8c5e723da5b33fe4c5952",
+  "constitution_sha256": "b8b44e5d6904b3eb3fb389b71b6bcc4ed1de6b7df9348bee089f6bdc706c596e",
   "num_organs": 0,
+  "num_learner_organs": 0,
   "num_laws": 0,
-  "num_algebras": 0,
-  "num_quotients": 0,
-  "num_certs": 0,
-  "num_cross_domain_merges": 0,
-  "num_transfer_bindings": 0,
-  "whitebox_files_expected": 41
+  "num_routes": 0,
+  "num_events": 0,
+  "num_budget_entries": 0,
+  "num_negative_transfers": 0
 }

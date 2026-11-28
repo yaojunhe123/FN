@@ -1,5 +1,6 @@
 {
-  "mdl_bits_budget": 0,
-  "active_bits": 4764,
-  "archive_bits": 0
+  "bottleneck_guidance_enabled": false,
+  "active_learner_organs": 0,
+  "active_topology_edges": 0,
+  "op_prior_weight_sum": 110
 }

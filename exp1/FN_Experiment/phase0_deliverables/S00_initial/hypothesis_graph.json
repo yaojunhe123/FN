@@ -1,5 +1,6 @@
 {
-  "hypotheses": [
+  "hypotheses_count": 0,
+  "nodes": [
   ],
-  "frontier_items": []
+  "counterexamples_count": 0
 }

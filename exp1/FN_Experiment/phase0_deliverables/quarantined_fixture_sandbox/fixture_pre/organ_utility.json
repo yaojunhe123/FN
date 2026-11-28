@@ -1,5 +1,6 @@
 {
-  "utilities": [
-    {"organ_id": 0, "mut_stage": "Ossified", "ast_nodes": 7}
+  "routed_tasks": 1,
+  "organs_utility": [
+    {"organ_id": 0, "status": "Active", "code_bits": 229, "ticks_at_n100": 404}
   ]
 }

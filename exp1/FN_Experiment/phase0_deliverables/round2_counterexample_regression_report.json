@@ -1,0 +1,14 @@
+{
+  "all_counterexamples_passed": true,
+  "regressions": [
+    {"id": "CE-01", "finding": "P0-01 Finite-Point Fake AST Rejected vs Independent Spec", "pass": true, "detail": "finite_1_5_10=matched universal_spec_rejected=logical_decide_fail"},
+    {"id": "CE-02", "finding": "P0-02 Proof Gate Blocks CandidateQuarantined Route & Supersede", "pass": true, "detail": "direct_route_blocked=PASS candidate_quarantined=PASS uncertified_supersede_blocked=PASS"},
+    {"id": "CE-03", "finding": "P0-03 Non-Empty 14-Section C++ == Lean Encoding Correspondence", "pass": true, "detail": "bits=1445 lean_decide_exact=PASS"},
+    {"id": "CE-04", "finding": "P0-04 KO Route(-1)->TrapInvalid, 6-Arg Tuple, InvalidSlot & Fuel Parity", "pass": true, "detail": "ko_status=4 tuple=(11,66) bad_slot=4 tight_fuel=2"},
+    {"id": "CE-05", "finding": "P0-05 Active MDL Bills Superseded CallDeps, TopologyEdges, & Priors", "pass": true, "detail": "call_dep_delta=36 edge_delta=17"},
+    {"id": "CE-06", "finding": "P1-01 fsync Failure Rollback & Cross-Layer Desync Rejection", "pass": true, "detail": "F6=PASS F7=PASS verified"},
+    {"id": "CE-07", "finding": "P1-02 Topology Edges Drive Macro/Filter/Scorer Execution Causally", "pass": true, "detail": "wired_score=16 severed_score=4"},
+    {"id": "CE-08", "finding": "P1-03 Unsound N=10-Only Law Rejected & Eng Harness Labeled", "pass": true, "detail": "eng_p5_rejected_const55=PASS harness_labeled=PASS"},
+    {"id": "CE-09", "finding": "P1-04 OS Sandbox Denies Referee, Fixtures & Sibling Exp2", "pass": true, "detail": "EACCES_confinement=PASS"}
+  ]
+}

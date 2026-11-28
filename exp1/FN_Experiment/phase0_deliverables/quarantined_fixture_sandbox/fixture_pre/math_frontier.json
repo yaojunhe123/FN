@@ -1,6 +1,5 @@
 {
-  "frontier_size": 2,
-  "hypotheses_tested": 45,
-  "algebras_count": 0,
-  "quotients_count": 0
+  "explored_algebras": [],
+  "quotient_spaces": [],
+  "active_laws": 0
 }
