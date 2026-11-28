@@ -1,0 +1,17 @@
+{
+  "formal_blind_run_status": "NOT_STARTED_AWAITING_APPROVAL",
+  "mandate3_shared_proof_p0_blocker": "ACTIVE",
+  "obl_meta_01_roundtrip_and_so_parity": "PASS",
+  "nested_fuelstack_grandchild_cap": "PASS",
+  "c0_isolated_worker_40byte_wire_ipc": "PASS",
+  "window_replay_cache_ticks_first_vs_second": [3982, 2012],
+  "cow_fault_injection_7_of_7": "PASS",
+  "cold_disk_replay_strict_equals": "PASS",
+  "task_bank_24x5_matrix_ok": true,
+  "max_ref_ast_nodes": 11,
+  "sealed_direct_hits_out_of_150": 0,
+  "phi0_dev_window_considered": 12,
+  "phi0_dev_window_commits": 0,
+  "phi0_dev_graveyard_count": 12,
+  "sabotage_12_of_12_caught": 12
+}

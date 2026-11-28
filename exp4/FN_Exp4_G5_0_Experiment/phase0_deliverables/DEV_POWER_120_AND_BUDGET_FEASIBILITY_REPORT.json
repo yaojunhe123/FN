@@ -1,0 +1,22 @@
+{
+  "dataset": "Dev-Power-120_ONLY_disjoint_from_formal_750",
+  "budget_feasibility_grid": [
+    {"b_aux_ticks": 3000000, "solve_rate": 0.4, "aux_ticks_spent": 349433, "l3_commits": 0},
+    {"b_aux_ticks": 6000000, "solve_rate": 0.4, "aux_ticks_spent": 349433, "l3_commits": 0},
+    {"b_aux_ticks": 12000000, "solve_rate": 0.4, "aux_ticks_spent": 349433, "l3_commits": 0}
+  ],
+  "dev_6arms_locked_3M": [
+    {"arm": "Frozen", "solve_rate": 0.4, "mean_d_b": 1.20011e+06, "actual_ticks": 38170, "aux_ticks": 0, "cpu_ms": 18.8243},
+    {"arm": "Library-only", "solve_rate": 0.4, "mean_d_b": 1.20004e+06, "actual_ticks": 42895, "aux_ticks": 0, "cpu_ms": 21.6234},
+    {"arm": "Structure-only", "solve_rate": 0.4, "mean_d_b": 1.20011e+06, "actual_ticks": 38170, "aux_ticks": 349433, "cpu_ms": 336.069},
+    {"arm": "Full_FN", "solve_rate": 0.4, "mean_d_b": 1.20004e+06, "actual_ticks": 42895, "aux_ticks": 350767, "cpu_ms": 301.331},
+    {"arm": "Bandit-L1", "solve_rate": 0.4, "mean_d_b": 1.20011e+06, "actual_ticks": 38170, "aux_ticks": 0, "cpu_ms": 22.3244},
+    {"arm": "WakeSleep-LibRec", "solve_rate": 0.4, "mean_d_b": 1.20004e+06, "actual_ticks": 42895, "aux_ticks": 0, "cpu_ms": 22.9725}
+  ],
+  "skewed_mc_calibration_S20_alpha005": {
+    "mc_trials": 400,
+    "empirical_type1_error_under_skew2": 0.015,
+    "empirical_power_vs_zero_at_delta09": 0.9625,
+    "empirical_power_vs_sesoi05_at_delta09": 0.9625
+  }
+}

@@ -1,0 +1,12 @@
+fn_g5_0/bin/
+**/c0_meta_learner_worker
+_sabotage_tmp/
+_pilot_tmp/
+_work_tmp/
+*.o
+*.olean
+*.so
+!**/phase0_deliverables/**/executable.so
+__pycache__/
+*.pyc
+*_asan

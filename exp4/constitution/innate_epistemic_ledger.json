@@ -1,0 +1,36 @@
+{
+  "schema_version": "FN-Exp4-v1.2.1-InnateLedger",
+  "target_autonomy_floor": "E2",
+  "mandatory_integration_blocker": "EXP1_3_SHARED_PROOF_P0_SIGNOFF_REQUIRED_BEFORE_MAIN_MERGE_OR_FORMAL_RUN",
+  "formal_blind_run_status": "NOT_STARTED_AWAITING_G5_0_ACCEPTANCE_AND_SIGNOFF",
+  "innate_tcb": [
+    "15_task_primitives_DSL_Core11_Memory4",
+    "4_numeric_carriers_Int128_ModM_ExactRat_IntervalQ64_64",
+    "6_meta_reflection_primitives_DSL_Meta",
+    "Bare_Lean_4_36_0_Init_Authority_Verifier",
+    "C0_CLONE_NEWUSER_NEWNS_pivot_root_memfd_execveat_FD_isolation",
+    "POSIX_append_only_CoW_page_store",
+    "Dual_deterministic_and_physical_resource_meters"
+  ],
+  "explicitly_registered_innate_meta_algorithms_E0": [
+    {
+      "name": "AntiUnifyRaw",
+      "classification": "E0_InnateSyntacticLGG",
+      "capability_boundary": "First-order DAG syntactic LGG on identical (op, subop, carrier); zero E-graph AC matching, zero loop/branch/quotient synthesis.",
+      "billing_rule": "exact_pair_comparisons_plus_output_nodes_vm_ticks"
+    },
+    {
+      "name": "Phi_0_MinimalMetaLoop",
+      "classification": "E2_InnateSearchScaffold",
+      "capability_boundary": "14:6 deterministic window split, raw size-lexicographic DSL-Meta enumerator (<= 24 nodes), behavioral novelty & WindowReplayReferee verification gate.",
+      "billing_rule": "all_generation_and_counterfactual_replay_ticks_and_cpu_ns_deducted_from_window_B_aux"
+    }
+  ],
+  "zeroed_innate_priors_must_be_absent_from_source": [
+    "precomputed_finite_difference_features",
+    "precomputed_associativity_or_commutativity_probes",
+    "precomputed_loop_to_halving_refactor_templates",
+    "precomputed_double_loop_to_prefix_scan_templates",
+    "precomputed_task_quotient_projections"
+  ]
+}

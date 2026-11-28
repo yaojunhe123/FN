@@ -1,0 +1,10 @@
+{
+  "stage_name": "S03_initial",
+  "epoch": 0,
+  "window_idx": 0,
+  "k_organs_count": 0,
+  "learner_organs_count": 0,
+  "topology_edges_count": 0,
+  "graveyard_count": 0,
+  "state_sha256": "4bed1418a06e0bade9f8169d1700e8a28d71c02523c1730593522a39c2c4c1df"
+}

@@ -1,0 +1,110 @@
+{
+  "schema_version": "FN-Exp4-G5-0-Manifest",
+  "files": [
+    {
+      "path": "constitution/dsl_meta_and_fuel_semantics.lean",
+      "sha256": "40dcfc78196a3e352bde1d67947bbb5cbd6595f11685e2eaca9212e4d8a33bac",
+      "bytes": 7545
+    },
+    {
+      "path": "constitution/innate_epistemic_ledger.json",
+      "sha256": "fe7c3e11c61f9bbe8a5e1a6fe5fb80280f17875649d155e89ce78990a648c3b6",
+      "bytes": 1761
+    },
+    {
+      "path": "constitution/kraft_meta_prefix_free_proof.lean",
+      "sha256": "5e9aed92e4abec57ee78094a996a39b786c62ea0e2d53c82d2cbd3dbf802bc9c",
+      "bytes": 5324
+    },
+    {
+      "path": "constitution/protocol_g5_0_locked.json",
+      "sha256": "8b388e86e0c40124a692a4547197ad51b77d4a2f72ddfbff738de5f548fa0e4e",
+      "bytes": 2341
+    },
+    {
+      "path": "fn_g5_0/audit_g5_0_provenance.py",
+      "sha256": "40d16af95c87a21c5552df66a80463d45a99e667989fcca70cd1658537d1c8a6",
+      "bytes": 4212
+    },
+    {
+      "path": "fn_g5_0/include/bootstrap_stats_engine.hpp",
+      "sha256": "54dfa2a9bda2c84edd7640f7e0e0d65d3beedb29480c3339cecad243ac31f65e",
+      "bytes": 8474
+    },
+    {
+      "path": "fn_g5_0/include/dsl_meta_vm.hpp",
+      "sha256": "98c4b22ed9c2ee950b7d993cc9269a9fdbb621742ea1018876762f33e8b8552b",
+      "bytes": 47368
+    },
+    {
+      "path": "fn_g5_0/include/exp4_cow_and_whitebox.hpp",
+      "sha256": "28f1a3e32499b793ff91011020c932306821ef31ca6778be2cbb40d4685e479b",
+      "bytes": 11470
+    },
+    {
+      "path": "fn_g5_0/include/exp4_proof_authority.hpp",
+      "sha256": "8476b685fdd0a32d2a710a3790f431a27efc7d12b6ef2a4e70f68bad9f79e726",
+      "bytes": 9761
+    },
+    {
+      "path": "fn_g5_0/include/ka_boundary_and_ipc.hpp",
+      "sha256": "83a101b002e156f8af73116e1f2e7ed1c4be767981f09e4b17358c9407a4db78",
+      "bytes": 16247
+    },
+    {
+      "path": "fn_g5_0/include/learner_causal_surgeon.hpp",
+      "sha256": "243d40b740375484184fcf19166c6540df420ff17690fa8caf31f02b2e0b138e",
+      "bytes": 9193
+    },
+    {
+      "path": "fn_g5_0/include/phi0_meta_evolver.hpp",
+      "sha256": "9a24a0084b5b84a3a452c84c6f7737436049eb73c7ad3e687e79db8f1ec9ebff",
+      "bytes": 20790
+    },
+    {
+      "path": "fn_g5_0/include/six_arm_continual_runner.hpp",
+      "sha256": "de8c8d54a219619ed2d59b98e7949e68470df7ba10ef0ed307dc30cc1c738f40",
+      "bytes": 6732
+    },
+    {
+      "path": "fn_g5_0/include/task_family_bank.hpp",
+      "sha256": "57f4a2447372a02bbaa15c5653a77ceb8de390907a3145dd7a2a627f787401a3",
+      "bytes": 18719
+    },
+    {
+      "path": "fn_g5_0/include/window_replay_referee.hpp",
+      "sha256": "199240a725f1a45be3270950930f33343c71958bd7e60de5e78182eafce8b834",
+      "bytes": 16165
+    },
+    {
+      "path": "fn_g5_0/run_g5_0_all.py",
+      "sha256": "9be7d72f40df1565939c1d75695049923a8829a49c6e3c4b38e76eb5d3f0269c",
+      "bytes": 10326
+    },
+    {
+      "path": "fn_g5_0/src/build_g5_0_s03.cpp",
+      "sha256": "42588a4883df4106ff338671b7e663a1ab37ec893b83ead07942df04ee6bfa9c",
+      "bytes": 700
+    },
+    {
+      "path": "fn_g5_0/src/c0_meta_learner_worker.cpp",
+      "sha256": "7719ad2356b7a1ac4cade89cc7cb991016ea61a384e2aee41bdc4a182ae46361",
+      "bytes": 5338
+    },
+    {
+      "path": "fn_g5_0/src/replay_exp4_cold_cli.cpp",
+      "sha256": "d5a70176f49fe5b5ce5b89cbf5f59db9907c00bfbe23cc5e1eb77651066a71e9",
+      "bytes": 913
+    },
+    {
+      "path": "fn_g5_0/src/run_g5_0_verification_and_redteam.cpp",
+      "sha256": "67d83edb5e66afe2782dd9ed393d801930907aadb30b1cfbe747caa82cd85e30",
+      "bytes": 24402
+    },
+    {
+      "path": "fn_g5_0/src/run_g5_pilot_and_power.cpp",
+      "sha256": "cbf04c6d3a534611f6cf9d7755ad45c614c515ea5bc8a456000797aadbcfcd46",
+      "bytes": 5146
+    }
+  ]
+}

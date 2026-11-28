@@ -1,0 +1,109 @@
+{
+  "schema_version": "FN-Exp4-v1.2.1-G5-0",
+  "parent_base_commit": "02c4376567116b48adee6383f82335198675fa2b",
+  "branch": "exp4-g5-0",
+  "formal_blind_run_status": "NOT_STARTED_AWAITING_APPROVAL",
+  "integration_blocker": "Mandate_3_shared_proof_P0_from_exp1_3_unresolved_block_main_merge",
+  "scale": {
+    "continual_families": 24,
+    "sealed_families": 6,
+    "instances_per_family": 25,
+    "total_tasks": 750,
+    "continual_tasks": 600,
+    "sealed_tasks": 150,
+    "independent_seeds": 20,
+    "arms": [
+      "Frozen",
+      "Library-only",
+      "Structure-only",
+      "Full_FN",
+      "Bandit-L1",
+      "WakeSleep-LibRec"
+    ],
+    "window_size": 20,
+    "window_split_syn_val": [
+      14,
+      6
+    ]
+  },
+  "stage_allocation_matrix_24x5": {
+    "GroupA_F01_F06_per_family": [
+      16,
+      4,
+      2,
+      1,
+      2
+    ],
+    "GroupB_F07_F12_per_family": [
+      3,
+      14,
+      3,
+      1,
+      4
+    ],
+    "GroupC_F13_F18_per_family": [
+      1,
+      2,
+      14,
+      2,
+      6
+    ],
+    "GroupD_F19_F24_per_family": [
+      0,
+      0,
+      1,
+      16,
+      8
+    ],
+    "stage_totals": [
+      120,
+      120,
+      120,
+      120,
+      120
+    ]
+  },
+  "expression_bounds": {
+    "N_meta_max": 24,
+    "N_task_max": 64,
+    "RawEnumReserveFraction": 0.1,
+    "RawEnumSmallLiterals": [
+      -2,
+      16
+    ],
+    "BehavioralFingerprintsCount": 32
+  },
+  "hard_budgets": {
+    "B_ticks_per_task": 2000000,
+    "B_probes_per_task": 64,
+    "B_lean_per_task": 16,
+    "T_wall_max_sec": 5.0,
+    "M_rss_max_mb": 512,
+    "B_aux_ticks_per_20task_window": 3000000,
+    "B_aux_cpu_sec_per_20task_window": 15.0,
+    "B_aux_sensitivity_grid_for_pilot": [
+      3000000,
+      6000000,
+      12000000
+    ]
+  },
+  "statistics": {
+    "primary_method": "Studentized_Bootstrap_t_R100000_paired_seed_mean_on_6_fixed_sealed_families",
+    "overall_two_sided_fwer": 0.01,
+    "co_primary_endpoint_alpha_two_sided": 0.005,
+    "co_primary_ci_level": 0.995,
+    "gate_c2_holm_family_size": 4,
+    "tost_secondary_one_sided_alpha": 0.005,
+    "tost_ci_level": 0.99,
+    "sesoi_solve_rate_delta": 0.05,
+    "sesoi_cost_ratio_bound": 0.85,
+    "causal_surgery_five_states": [
+      "S_00",
+      "S_10",
+      "S_01_Flat",
+      "S_01",
+      "S_11"
+    ],
+    "parent_ablation_perturbations_per_seed": 16
+  }
+}
