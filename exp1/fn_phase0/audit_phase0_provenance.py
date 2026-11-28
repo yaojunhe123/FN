@@ -247,8 +247,8 @@ def main() -> int:
         s10_hits.append("cow_fault_injection_report.json missing")
     if ce_json.exists():
         ce = json.loads(ce_json.read_text(encoding="utf-8"))
-        if not ce.get("all_counterexamples_passed", False) or len(ce.get("regressions", [])) < 18:
-            s10_hits.append("round2_counterexample_regression_report failed or < 18 tests")
+        if not ce.get("all_counterexamples_passed", False) or len(ce.get("regressions", [])) < 19:
+            s10_hits.append("round2_counterexample_regression_report failed or < 19 tests")
     else:
         s10_hits.append("round2_counterexample_regression_report.json missing")
     if not (REFEREE_DIR / "referee_task_theorems.lean").exists() or not (REFEREE_DIR / "task_domain_specs.json").exists():

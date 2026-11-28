@@ -326,7 +326,7 @@ int main(int argc, char** argv) {
         return 1;
     }
     TrustedProofRegistry fixture_proof_registry;
-    fixture_proof_registry.bind_task_requirement("FIXTURE_TASK_0", "indepSumRec", 0, 10000ULL);
+    spec_reg.for_stage("fixture_pre").sync_to_proof_registry(fixture_proof_registry);
 
     OrganomeState state;
     FnSuperblockPage sb0{};
@@ -524,7 +524,7 @@ int main(int argc, char** argv) {
         push_and_commit(std::move(ev), 1, 16, 1);
     }
     {
-        fixture_proof_registry.bind_task_requirement("FIXTURE_TASK_0", "indepSumRec", 0, 1000000000ULL);
+        spec_reg.for_stage("fixture_post").sync_to_proof_registry(fixture_proof_registry, true);
         EvolutionEvent ev;
         ev.event_id = "FIX_E09";
         ev.type = EvolutionEventType::StructureSuperseded;

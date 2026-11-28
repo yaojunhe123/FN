@@ -1,5 +1,5 @@
 {
   "certificates": [
-    {"cert_id": "CERT_FIX_0", "subject": "organ#0", "ast_sha256": "f4b662d077bf49ceebcee0eb7e4a434e660b8b06fca0151e8d8d812efd4977da", "SemanticCert": true, "SafetyCert": true, "TerminationCert": true, "ResourceCert": true, "resource_tick_bound": 100000, "domain_guard": "spec=FIXTURE_TASK_0_EMP:indepSumRec|0<=p0<=10000|lo=0|ticks<=100000|sem=af928bc4e900900d", "lean_theorem": "FNFixtureSpec.organ0_universal_domain_proof", "cert_sha256": "FN_ISSUED_V4:a781a17e6f9534f87e3a9f4cdbb34783:8c0748b8ba15915078aa251e510bd8af"}
+    {"cert_id": "CERT_FIX_0", "subject": "organ#0", "ast_sha256": "f4b662d077bf49ceebcee0eb7e4a434e660b8b06fca0151e8d8d812efd4977da", "SemanticCert": true, "SafetyCert": true, "TerminationCert": true, "ResourceCert": true, "resource_tick_bound": 100000, "domain_guard": "tidx=0|spec=FIXTURE_TASK_0_EMP:indepSumRec|spec_sha256=076007c0ac1d63b5dba2d0388a8c5e5d8e239527a0e368cf965e334f1390c1c3|0<=p0<=10000|lo=0|ticks<=100000|sem=af928bc4e900900d", "lean_theorem": "FNFixtureSpec.organ0_universal_domain_proof", "cert_sha256": "FN_ISSUED_V4:a781a17e6f9534f87e3a9f4cdbb34783:5d50ae9a7b32818e766c43e43b2fe4ee"}
   ]
 }

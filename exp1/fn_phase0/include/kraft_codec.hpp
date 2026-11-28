@@ -450,13 +450,15 @@ inline EvalResult evaluate_routed_task(
     EvalResult bad;
     bad.status = ExecStatus::TrapInvalid;
     int32_t oid = -1;
+    std::string routed_task_name;
     for (const auto& rt : st.routing_table) {
         if (rt.task_idx == task_idx) {
             oid = rt.active_organ_id;
+            routed_task_name = rt.task_name;
             break;
         }
     }
-    if (oid < 0) return bad;
+    if (oid < 0 || routed_task_name.empty()) return bad;
     const OrganPayload* target_org = nullptr;
     for (const auto& o : st.organs) {
         if (o.id == static_cast<uint32_t>(oid)) {
@@ -477,6 +479,7 @@ inline EvalResult evaluate_routed_task(
             c.resource_cert && c.lean_verified && c.cpp_diff_verified &&
             !c.cert_sha256.empty() &&
             parse_canonical_cert_domain_guard(c.domain_guard, bind) &&
+            bind.task_idx == task_idx &&
             bind.resource_tick_bound == c.resource_tick_bound) {
             has_valid_cert = true;
             break;

@@ -62,10 +62,14 @@ int main(int argc, char** argv) {
         std::cerr << "[FAIL] Could not load held_out_referee/task_domain_specs.json: " << spec_err << "\n";
         return 1;
     }
+    spec_reg.for_stage("fixture_pre").sync_to_proof_registry(cold_registry);
 
     std::vector<EventReplayCheck> checks;
     bool intermediate_pre_match = false;
     for (const auto& ev : disk_events) {
+        if (ev.stage_name == "fixture_post") {
+            spec_reg.for_stage("fixture_post").sync_to_proof_registry(cold_registry, true);
+        }
         std::string pre_hash = compute_state_canonical_sha256(cur);
         bool pre_ok = (pre_hash == ev.prev_state_sha256);
         if (ev.type == EvolutionEventType::ProofAccepted) {
@@ -86,9 +90,6 @@ int main(int argc, char** argv) {
                 bind.resource_tick_bound != ev.payload_cert.resource_tick_bound) {
                 std::cerr << "[FAIL] Unparseable canonical domain_guard in event " << ev.event_id << "\n";
                 return 1;
-            }
-            if (ev.has_route_update && !ev.target_task_name.empty()) {
-                cold_registry.bind_task_requirement(ev.target_task_name, bind.spec_fn_name, bind.domain_lo, bind.domain_hi);
             }
             ProofSubmissionRequest req;
             req.cert_id = ev.payload_cert.cert_id;

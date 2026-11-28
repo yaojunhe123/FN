@@ -388,15 +388,31 @@ inline LeanKraftCorrResult verify_lean_kraft_correspondence_exact(
 
     std::ostringstream os;
     os << kss.str() << "\nnamespace FNCppCorr_" << ns << "\nopen FNKraftCodec\n"
-       << emit_lean_full_organome_term(st, "phiS") << "\n"
-       << "def cppBits : Bits := [";
-    for (size_t i = 0; i < bits.size(); ++i) {
-        if (i) os << ", ";
-        os << (bits[i] ? "true" : "false");
+       << "set_option maxRecDepth 65536\n"
+       << "set_option maxHeartbeats 400000\n"
+       << emit_lean_full_organome_term(st, "phiS") << "\n";
+    const size_t nchunks = (bits.size() + 255) / 256;
+    for (size_t ci = 0; ci < nchunks; ++ci) {
+        os << "def cppChunk_" << ci << " : Bits := [";
+        const size_t lo = ci * 256;
+        const size_t hi = std::min(bits.size(), lo + 256);
+        for (size_t i = lo; i < hi; ++i) {
+            if (i > lo) os << ", ";
+            os << (bits[i] ? "true" : "false");
+        }
+        os << "]\n";
     }
-    os << "]\n\n"
-       << "set_option maxRecDepth 32768 in\n"
-       << "theorem cpp_equals_lean_encoding : encodeFullOrganome phiS = cppBits := by\n"
+    os << "def cppBits : Bits := ";
+    if (nchunks == 0) {
+        os << "[]\n\n";
+    } else {
+        for (size_t ci = 0; ci < nchunks; ++ci) {
+            if (ci) os << " ++ ";
+            os << "cppChunk_" << ci;
+        }
+        os << "\n\n";
+    }
+    os << "theorem cpp_equals_lean_encoding : encodeFullOrganome phiS = cppBits := by\n"
        << "  decide\n"
        << "end FNCppCorr_" << ns << "\n";
 
@@ -842,12 +858,13 @@ inline MdlBreakdown write_full_snapshot(
             const auto* se = (rt.active_organ_id >= 0) ? st.find_status(static_cast<uint32_t>(rt.active_organ_id)) : nullptr;
             CanonicalCertBinding bind;
             bool cert_ok = false;
-            if (routed_org && se && se->state == LifecycleState::Active) {
+            if (routed_org && !rt.task_name.empty() && se && se->state == LifecycleState::Active) {
                 for (const auto& c : st.proof_certs) {
                     if (c.subject_id == routed_org->id && c.ast_sha256 == routed_org->ast_sha256 &&
                         c.semantic_cert && c.safety_cert && c.termination_cert && c.resource_cert &&
                         c.lean_verified && c.cpp_diff_verified && !c.cert_sha256.empty() &&
                         parse_canonical_cert_domain_guard(c.domain_guard, bind) &&
+                        bind.task_idx == rt.task_idx &&
                         bind.resource_tick_bound == c.resource_tick_bound) {
                         cert_ok = true;
                         break;
@@ -1235,8 +1252,10 @@ inline MdlBreakdown write_full_snapshot(
                 << ", \"authority_verified\": " << (matched_cert ? "true" : "false")
                 << ", \"coverage_status\": \"" << (matched_cert ? "UniversalDomainProved" : "UnknownUnproved")
                 << "\", \"cert_id\": \"" << json_escape(matched_cert ? matched_cert->cert_id : "")
-                << "\", \"task_spec_id\": \"" << json_escape(matched_cert ? bind.task_spec_id : "")
+                << "\", \"task_idx\": " << (matched_cert ? bind.task_idx : 0u)
+                << ", \"task_spec_id\": \"" << json_escape(matched_cert ? bind.task_spec_id : "")
                 << "\", \"spec_fn_name\": \"" << json_escape(matched_cert ? bind.spec_fn_name : "")
+                << "\", \"spec_sha256\": \"" << json_escape(matched_cert ? bind.spec_sha256 : "")
                 << "\", \"proved_domain_lo\": " << (matched_cert ? bind.domain_lo : 0)
                 << ", \"proved_domain_hi\": " << (matched_cert ? bind.domain_hi : 0ULL)
                 << ", \"resource_tick_bound\": " << (matched_cert ? bind.resource_tick_bound : 0ULL)

@@ -547,9 +547,10 @@ int main(int argc, char** argv) {
         bool loaded_spec = spec_reg.load_from_json_file(
             repo_exp1 / "held_out_referee" / "task_domain_specs.json", repo_exp1, spec_err);
         spec_reg.register_spec(RefereeTaskSpec{
-            "NARROW_TEST_10", "NARROW_TASK", "indepSumRec", 0, 10ULL, 100000ULL,
+            "NARROW_TEST_10", 0u, "narrow_ce16", "NARROW_TASK", "indepSumRec", 0, 10ULL, 100000ULL,
             "held_out_referee/fixture_spec_preamble.leanfrag",
-            read_text(repo_exp1 / "held_out_referee" / "fixture_spec_preamble.leanfrag")
+            read_text(repo_exp1 / "held_out_referee" / "fixture_spec_preamble.leanfrag"),
+            ""
         });
 
         OrganomeState pre_st;
@@ -581,7 +582,7 @@ int main(int argc, char** argv) {
         if (!pre_st.organs.empty() && loaded_spec) {
             OrganomeState st;
             TrustedProofRegistry treg;
-            treg.bind_task_requirement("FIXTURE_TASK_0", "indepSumRec", 0, 1000000000ULL);
+            spec_reg.for_stage("default").sync_to_proof_registry(treg);
             EvolutionEvent e0; e0.event_id = "E0"; e0.type = EvolutionEventType::OrganCommitted;
             e0.payload_organ = pre_st.organs[0]; e0.payload_organ.id = 0;
             apply_evolution_event(st, e0, treg);
@@ -608,7 +609,10 @@ int main(int argc, char** argv) {
 
                 // Tampering domain_guard string MUST fail!
                 EvolutionEvent e_tamper = e_route; e_tamper.has_route_update = false;
-                e_tamper.payload_cert.domain_guard = "spec=FIXTURE_TASK_0:indepSumRec|0<=p0<=1000000000|lo=0|ticks<=100000|sem=0000000000000000";
+                e_tamper.payload_cert.domain_guard =
+                    "tidx=0|spec=FIXTURE_TASK_0:indepSumRec|"
+                    "spec_sha256=0000000000000000000000000000000000000000000000000000000000000000|"
+                    "0<=p0<=1000000000|lo=0|ticks<=100000|sem=0000000000000000";
                 try { apply_evolution_event(st, e_tamper, treg); } catch (const std::runtime_error&) { tampered_guard_blocked = true; }
 
                 // Activate Organ #0 safely without routing, then attempt StructureSuperseded onto wide FIXTURE_TASK_0 -> MUST fail!
@@ -683,7 +687,7 @@ int main(int argc, char** argv) {
         st.organs.push_back(org);
         st.status_index.push_back({0, LifecycleState::Active, -1, 0, "E"});
         st.proof_certs.push_back({"C18", "organ", 0, org.ast_sha256, true, true, true, true, 10ULL,
-                                  "spec=X:indepSumRec|0<=p0<=10|lo=0|ticks<=10|sem=0123456789abcdef",
+                                  "tidx=0|spec=X:indepSumRec|spec_sha256=0000000000000000000000000000000000000000000000000000000000000000|0<=p0<=10|lo=0|ticks<=10|sem=0123456789abcdef",
                                   "Fake.thm", true, true, 1u, "FAKE_SHA"});
         const fs::path ce18_dir = tmp_dir / "ce18_snap";
         write_full_snapshot(ce18_dir, st, {}, constitution_dir, false, nullptr, nullptr);
@@ -691,14 +695,155 @@ int main(int argc, char** argv) {
         bool manifest_unproved_ok = (man.find("\"authority_backed\": false") != std::string::npos) &&
                                     (man.find("\"coverage_status\": \"UnknownUnproved\"") != std::string::npos);
 
-        // Verify post_dir/proof_certificates/CERT_FIX_1.lean + certs.json carries auto cpp_diff_verified=true & semantics sha
+        // Verify post_dir/proof_certificates/CERT_FIX_1.lean + certs.json carries auto cpp_diff_verified=true, semantics sha, & spec_sha256
         std::string post_man = read_text(deliv_dir / "quarantined_fixture_sandbox" / "fixture_post" / "proof_certificates" / "proof_coverage_manifest.json");
         bool post_fields_ok = (post_man.find("\"cpp_diff_verified\": true") != std::string::npos) &&
-                              (post_man.find("\"semantics_sha16\": \"") != std::string::npos);
+                              (post_man.find("\"semantics_sha16\": \"") != std::string::npos) &&
+                              (post_man.find("\"spec_sha256\": \"") != std::string::npos);
 
         results.push_back({"CE-18", "R4-P1-01..05 RFC2104 HMAC-SHA256, Unified 8192 Budget & Authority-Backed Manifest",
                            hmac_ok && budget_ok && manifest_unproved_ok && post_fields_ok,
                            "rfc4231_hmac=PASS budget_8192=PASS null_registry_unproved=PASS"});
+    }
+
+    // CE-19 (R5-P0-01): Fail-Closed Unregistered Task Rejection, Unified task_idx/Name/Spec Identity,
+    // Multi-Route Cold Verification, & Full Spec Content SHA-256 Binding
+    {
+        RefereeTaskSpecRegistry spec_reg;
+        std::string spec_err;
+        bool loaded_spec = spec_reg.load_from_json_file(
+            repo_exp1 / "held_out_referee" / "task_domain_specs.json", repo_exp1, spec_err);
+
+        const fs::path fix_pre_dir = deliv_dir / "quarantined_fixture_sandbox" / "fixture_pre";
+        const fs::path fix_post_dir = deliv_dir / "quarantined_fixture_sandbox" / "fixture_post";
+        OrganomeState pre_st, post_st;
+        FnSuperblockPage sb{}; std::vector<uint32_t> sw, rw; std::vector<OrganPageExtent> ex;
+        bool pre_loaded = FnCowPageStore::verify_and_recover_raw(fix_pre_dir / "genome.fngenome", pre_st, sb, sw, rw, ex);
+        bool post_loaded = FnCowPageStore::verify_and_recover_raw(fix_post_dir / "genome.fngenome", post_st, sb, sw, rw, ex);
+
+        bool unreg_empty_name_rejected = false;
+        bool unreg_unknown_idx_rejected = false;
+        bool unreg_empty_reg_rejected = false;
+        bool unreg_supersede_rejected = false;
+        bool mismatch_idx_name_rejected = false;
+        bool mismatch_cert_idx_rejected = false;
+        bool mismatch_route_name_rejected = false;
+
+        if (loaded_spec && pre_loaded && !pre_st.organs.empty()) {
+            OrganomeState st;
+            TrustedProofRegistry treg;
+            spec_reg.for_stage("fixture_pre").sync_to_proof_registry(treg);
+            EvolutionEvent e0; e0.event_id = "CE19_E0"; e0.type = EvolutionEventType::OrganCommitted;
+            e0.payload_organ = pre_st.organs[0]; e0.payload_organ.id = 0;
+            apply_evolution_event(st, e0, treg);
+
+            ProofSubmissionRequest req_emp;
+            req_emp.cert_id = "CE19_EMP";
+            req_emp.subject_id = 0;
+            req_emp.task_spec_id = "FIXTURE_TASK_0_EMP";
+            req_emp.proved_domain_lo = 0;
+            req_emp.proved_domain_hi = 10000ULL;
+            req_emp.resource_tick_bound = 100000ULL;
+            req_emp.lean_theorem = "organ0_universal_domain_proof";
+            req_emp.lean_proof_script = read_text(fix_pre_dir / "proof_certificates" / "CERT_FIX_0.lean");
+            ProofCertRecord emp_cert; std::string err;
+            bool emp_ok = TrustedProofAuthority::verify_and_issue(
+                req_emp, st.organs[0], st.organs, constitution_dir, spec_reg, treg, emp_cert, err);
+
+            if (emp_ok) {
+                // (a1) Empty task_name -> fail-closed!
+                EvolutionEvent e_empty; e_empty.event_id = "CE19_EMPTY"; e_empty.type = EvolutionEventType::ProofAccepted;
+                e_empty.payload_cert = emp_cert; e_empty.has_route_update = true;
+                e_empty.target_task_idx = 0; e_empty.target_task_name = "";
+                try { apply_evolution_event(st, e_empty, treg); } catch (const std::runtime_error&) { unreg_empty_name_rejected = true; }
+
+                // (a2) Unregistered task_idx=99 -> fail-closed!
+                EvolutionEvent e_unreg = e_empty; e_unreg.event_id = "CE19_UNREG99";
+                e_unreg.target_task_idx = 99u; e_unreg.target_task_name = "UNREGISTERED_TASK";
+                try { apply_evolution_event(st, e_unreg, treg); } catch (const std::runtime_error&) { unreg_unknown_idx_rejected = true; }
+
+                // (a3) Registry WITHOUT synced route requirements MUST reject ProofAccepted route update!
+                TrustedProofRegistry treg_no_routes;
+                ProofCertRecord emp_cert_nr; std::string err_nr;
+                bool nr_ok = TrustedProofAuthority::verify_and_issue(
+                    req_emp, st.organs[0], st.organs, constitution_dir, spec_reg, treg_no_routes, emp_cert_nr, err_nr);
+                if (nr_ok) {
+                    EvolutionEvent e_nr = e_empty; e_nr.event_id = "CE19_NOROUTES";
+                    e_nr.payload_cert = emp_cert_nr; e_nr.target_task_idx = 0; e_nr.target_task_name = "FIXTURE_TASK_0";
+                    try { apply_evolution_event(st, e_nr, treg_no_routes); } catch (const std::runtime_error&) { unreg_empty_reg_rejected = true; }
+                }
+
+                // (b) Unified task_idx / task_name / cert.task_idx mismatches MUST fail!
+                EvolutionEvent e_m1 = e_empty; e_m1.event_id = "CE19_M1";
+                e_m1.target_task_idx = 1u; e_m1.target_task_name = "FIXTURE_TASK_0";
+                try { apply_evolution_event(st, e_m1, treg); } catch (const std::runtime_error&) { mismatch_idx_name_rejected = true; }
+
+                EvolutionEvent e_m2 = e_empty; e_m2.event_id = "CE19_M2";
+                e_m2.target_task_idx = 1u; e_m2.target_task_name = "S04_MODULAR_TELESCOPING";
+                try { apply_evolution_event(st, e_m2, treg); } catch (const std::runtime_error&) { mismatch_cert_idx_rejected = true; }
+
+                EvolutionEvent e_m3 = e_empty; e_m3.event_id = "CE19_M3";
+                e_m3.target_task_idx = 0u; e_m3.target_task_name = "S04_MODULAR_TELESCOPING";
+                try { apply_evolution_event(st, e_m3, treg); } catch (const std::runtime_error&) { mismatch_route_name_rejected = true; }
+
+                // (a4) Activate Organ #0 without routing, then try StructureSuperseded on unrouted task_idx=77 -> fail-closed!
+                EvolutionEvent e_act = e_empty; e_act.has_route_update = false;
+                apply_evolution_event(st, e_act, treg);
+                EvolutionEvent e_sup_unreg; e_sup_unreg.event_id = "CE19_SUP77";
+                e_sup_unreg.type = EvolutionEventType::StructureSuperseded;
+                e_sup_unreg.target_organ_id = -1; e_sup_unreg.replacement_organ_id = 0; e_sup_unreg.target_task_idx = 77u;
+                try { apply_evolution_event(st, e_sup_unreg, treg); } catch (const std::runtime_error&) { unreg_supersede_rejected = true; }
+            }
+        }
+
+        // (c) Multi-route cold recovery checks EVERY route of an organ (valid route #0 + invalid route #1 MUST fail!)
+        bool baseline_post_ok = false;
+        bool multi_route_unreg_caught = false;
+        bool multi_route_wrong_task_caught = false;
+        bool spec_hash_tamper_rejected = false;
+        bool cold_auth_spec_tamper_rejected = false;
+
+        if (loaded_spec && post_loaded) {
+            auto post_spec_reg = spec_reg.for_stage("fixture_post");
+            auto base_cov = verify_all_organs_via_proof_authority(post_st, fix_post_dir, constitution_dir, post_spec_reg);
+            baseline_post_ok = base_cov.all_active_or_routed_proved;
+
+            OrganomeState st_r2_unreg = post_st;
+            st_r2_unreg.routing_table.push_back({99u, "ROGUE_UNREGISTERED_TASK", 1, -1, 11u, "CE19_R2U"});
+            auto cov_r2_unreg = verify_all_organs_via_proof_authority(st_r2_unreg, fix_post_dir, constitution_dir, post_spec_reg);
+            multi_route_unreg_caught = !cov_r2_unreg.all_active_or_routed_proved && (cov_r2_unreg.unknown_unproved_count >= 1);
+
+            OrganomeState st_r2_reg = post_st;
+            st_r2_reg.routing_table.push_back({1u, "S04_MODULAR_TELESCOPING", 1, -1, 11u, "CE19_R2R"});
+            auto cov_r2_reg = verify_all_organs_via_proof_authority(st_r2_reg, fix_post_dir, constitution_dir, post_spec_reg);
+            multi_route_wrong_task_caught = !cov_r2_reg.all_active_or_routed_proved && (cov_r2_reg.unknown_unproved_count >= 1);
+
+            // (d) Mutate referee specification Lean content (same spec_fn_name & domain) -> spec_sha256 mismatch rejects cert!
+            const RefereeTaskSpec* orig_sp = post_spec_reg.find_spec("FIXTURE_TASK_0");
+            if (orig_sp && post_st.proof_certs.size() >= 2) {
+                RefereeTaskSpec tampered_sp = *orig_sp;
+                tampered_sp.preamble_lean += "\n-- tampered_spec_content_r5\n";
+                RefereeTaskSpecRegistry tampered_reg = post_spec_reg;
+                tampered_reg.register_spec(tampered_sp);
+
+                TrustedProofRegistry treg_tamper;
+                tampered_reg.sync_to_proof_registry(treg_tamper);
+                std::string hash_err;
+                bool cov_hash_ok = treg_tamper.check_route_coverage(post_st.proof_certs[1], 0u, "FIXTURE_TASK_0", hash_err);
+                spec_hash_tamper_rejected = !cov_hash_ok && (hash_err.find("SpecContentHashMismatch") != std::string::npos);
+
+                auto cov_tamper = verify_all_organs_via_proof_authority(post_st, fix_post_dir, constitution_dir, tampered_reg);
+                cold_auth_spec_tamper_rejected = !cov_tamper.all_active_or_routed_proved;
+            }
+        }
+
+        bool ok19 = unreg_empty_name_rejected && unreg_unknown_idx_rejected &&
+                    unreg_empty_reg_rejected && unreg_supersede_rejected &&
+                    mismatch_idx_name_rejected && mismatch_cert_idx_rejected && mismatch_route_name_rejected &&
+                    baseline_post_ok && multi_route_unreg_caught && multi_route_wrong_task_caught &&
+                    spec_hash_tamper_rejected && cold_auth_spec_tamper_rejected;
+        results.push_back({"CE-19", "R5-P0-01 Fail-Closed Task Routing, Unified Identity, All-Routes Audit & Spec SHA-256",
+                           ok19, "fail_closed_unreg=PASS task_idx_name_unified=PASS all_routes_checked=PASS spec_sha256_tamper=PASS"});
     }
 
     fs::remove_all(tmp_dir);
@@ -706,7 +851,7 @@ int main(int argc, char** argv) {
     bool all_ok = true;
     std::ostringstream js, md;
     js << "{\n  \"all_counterexamples_passed\": ";
-    md << "# Phase 0 Red-Team Defect-Reproducing Counterexample Regression Report (`CE-01`..`CE-18`)\n\n"
+    md << "# Phase 0 Red-Team Defect-Reproducing Counterexample Regression Report (`CE-01`..`CE-19`)\n\n"
        << "| ID | Audit Finding Verified | Status | Evidence |\n| :---: | :--- | :---: | :--- |\n";
     for (const auto& r : results) if (!r.pass) all_ok = false;
     js << (all_ok ? "true" : "false") << ",\n  \"regressions\": [\n";
@@ -724,6 +869,6 @@ int main(int argc, char** argv) {
     write_text_file(deliv_dir / "round2_counterexample_regression_report.json", js.str());
     write_text_file(deliv_dir / "ROUND2_COUNTEREXAMPLE_REGRESSION_REPORT.md", md.str());
 
-    std::cout << "ROUND2_COUNTEREXAMPLE_REGRESSIONS: passed=" << (all_ok ? "18/18_PASS" : "FAIL") << "\n";
+    std::cout << "ROUND2_COUNTEREXAMPLE_REGRESSIONS: passed=" << (all_ok ? "19/19_PASS" : "FAIL") << "\n";
     return all_ok ? 0 : 1;
 }

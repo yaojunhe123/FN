@@ -27,6 +27,8 @@
   "preregistered_task_contracts": [
     {
       "task_spec_id": "FIXTURE_TASK_0_EMP",
+      "task_idx": 0,
+      "stage_scope": "fixture_pre",
       "task_name": "FIXTURE_TASK_0",
       "spec_fn_name": "indepSumRec",
       "required_domain_lo": 0,
@@ -36,6 +38,8 @@
     },
     {
       "task_spec_id": "FIXTURE_TASK_0",
+      "task_idx": 0,
+      "stage_scope": "default",
       "task_name": "FIXTURE_TASK_0",
       "spec_fn_name": "indepSumRec",
       "required_domain_lo": 0,
@@ -45,6 +49,8 @@
     },
     {
       "task_spec_id": "S04_MODULAR_TELESCOPING",
+      "task_idx": 1,
+      "stage_scope": "default",
       "task_name": "S04_MODULAR_TELESCOPING",
       "spec_fn_name": "s04SingularityCheck",
       "required_domain_lo": 0,
@@ -54,6 +60,8 @@
     },
     {
       "task_spec_id": "QUARTIC_CONVEX_SAFE",
+      "task_idx": 2,
+      "stage_scope": "default",
       "task_name": "QUARTIC_CONVEX_SAFE",
       "spec_fn_name": "quartic_convex_safe_domain_bound",
       "required_domain_lo": 0,

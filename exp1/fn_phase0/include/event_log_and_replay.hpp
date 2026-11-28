@@ -334,9 +334,16 @@ inline void apply_evolution_event(
     const TrustedProofRegistry& trusted_registry) {
     auto apply_route_if_requested = [&](int32_t organ_id) {
         if (!ev.has_route_update) return;
+        const auto* req = trusted_registry.find_route_requirement(ev.target_task_idx);
+        const std::string auth_task_name = req ? req->task_name : ev.target_task_name;
         bool found = false;
         for (auto& rt : st.routing_table) {
             if (rt.task_idx == ev.target_task_idx) {
+                if (rt.task_name != auth_task_name) {
+                    throw std::runtime_error(
+                        "ProofGateViolation: routing_table task_name mismatch for task_idx=" +
+                        std::to_string(ev.target_task_idx));
+                }
                 rt.fallback_organ_id = rt.active_organ_id;
                 rt.active_organ_id = organ_id;
                 rt.updated_epoch = ev.epoch;
@@ -348,7 +355,7 @@ inline void apply_evolution_event(
         if (!found) {
             TaskRouteEntry rt;
             rt.task_idx = ev.target_task_idx;
-            rt.task_name = ev.target_task_name;
+            rt.task_name = auth_task_name;
             rt.active_organ_id = organ_id;
             rt.fallback_organ_id = -1;
             rt.updated_epoch = ev.epoch;
@@ -400,7 +407,7 @@ inline void apply_evolution_event(
             }
             if (ev.has_route_update) {
                 std::string route_err;
-                if (!trusted_registry.check_route_coverage(pc, ev.target_task_name, route_err)) {
+                if (!trusted_registry.check_route_coverage(pc, ev.target_task_idx, ev.target_task_name, route_err)) {
                     throw std::runtime_error("ProofGateViolation: " + route_err);
                 }
             }
@@ -425,26 +432,29 @@ inline void apply_evolution_event(
             for (const auto& c : st.proof_certs) {
                 if (c.subject_id == rep_id && rep_org && c.ast_sha256 == rep_org->ast_sha256 &&
                     trusted_registry.is_certified(c, rep_org->ast_sha256) &&
-                    parse_canonical_cert_domain_guard(c.domain_guard, rep_bind)) {
+                    parse_canonical_cert_domain_guard(c.domain_guard, rep_bind) &&
+                    rep_bind.task_idx == ev.target_task_idx) {
                     rep_cert = &c;
                     break;
                 }
             }
             if (!rep_cert) {
-                throw std::runtime_error("ProofGateViolation: replacement organ lacks certified ProofCertRecord");
+                throw std::runtime_error("ProofGateViolation: replacement organ lacks certified ProofCertRecord for target_task_idx");
             }
             if (ev.target_organ_id >= 0) {
                 const ProofCertRecord* old_cert = nullptr;
                 CanonicalCertBinding old_bind;
                 for (const auto& c : st.proof_certs) {
                     if (c.subject_id == static_cast<uint32_t>(ev.target_organ_id) &&
-                        parse_canonical_cert_domain_guard(c.domain_guard, old_bind)) {
+                        parse_canonical_cert_domain_guard(c.domain_guard, old_bind) &&
+                        old_bind.task_idx == ev.target_task_idx) {
                         old_cert = &c;
                         break;
                     }
                 }
                 if (old_cert) {
-                    if (rep_bind.spec_fn_name != old_bind.spec_fn_name ||
+                    if (rep_bind.task_idx != old_bind.task_idx ||
+                        rep_bind.spec_fn_name != old_bind.spec_fn_name ||
                         rep_bind.semantics_sha16 != old_bind.semantics_sha16 ||
                         rep_bind.domain_lo > old_bind.domain_lo ||
                         rep_bind.domain_hi < old_bind.domain_hi) {
@@ -453,13 +463,23 @@ inline void apply_evolution_event(
                     }
                 }
             }
+            size_t matched_routes = 0;
             for (const auto& rt : st.routing_table) {
                 if (rt.task_idx == ev.target_task_idx) {
+                    ++matched_routes;
+                    if (!ev.target_task_name.empty() && ev.target_task_name != rt.task_name) {
+                        throw std::runtime_error("ProofGateViolation: StructureSuperseded target_task_name mismatch against routing_table");
+                    }
                     std::string route_err;
-                    if (!trusted_registry.check_route_coverage(*rep_cert, rt.task_name, route_err)) {
+                    if (!trusted_registry.check_route_coverage(*rep_cert, rt.task_idx, rt.task_name, route_err)) {
                         throw std::runtime_error("ProofGateViolation: " + route_err);
                     }
                 }
+            }
+            if (matched_routes == 0) {
+                throw std::runtime_error(
+                    "ProofGateViolation: StructureSuperseded targets unregistered or unrouted task_idx=" +
+                    std::to_string(ev.target_task_idx));
             }
             break;
         }

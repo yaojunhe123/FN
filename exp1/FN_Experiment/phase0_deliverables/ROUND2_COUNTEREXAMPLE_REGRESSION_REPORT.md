@@ -1,4 +1,4 @@
-# Phase 0 Red-Team Defect-Reproducing Counterexample Regression Report (`CE-01`..`CE-18`)
+# Phase 0 Red-Team Defect-Reproducing Counterexample Regression Report (`CE-01`..`CE-19`)
 
 | ID | Audit Finding Verified | Status | Evidence |
 | :---: | :--- | :---: | :--- |
@@ -20,3 +20,4 @@
 | `CE-16` | R4-P0-01 Domain/Spec/Resource Binding Blocks Narrow Cert Routing & Runtime OOB | **PASS** | `narrow_rejected=PASS tamper_rejected=PASS oob_10001_trap4=PASS` |
 | `CE-17` | R4-P0-02 Static C0 Learner ELF Cleanroom + fexecve Kernel Jail & Referee IPC | **PASS** | `static_elf_cleanroom=PASS fexecve_jail_ipc_authority=PASS` |
 | `CE-18` | R4-P1-01..05 RFC2104 HMAC-SHA256, Unified 8192 Budget & Authority-Backed Manifest | **PASS** | `rfc4231_hmac=PASS budget_8192=PASS null_registry_unproved=PASS` |
+| `CE-19` | R5-P0-01 Fail-Closed Task Routing, Unified Identity, All-Routes Audit & Spec SHA-256 | **PASS** | `fail_closed_unreg=PASS task_idx_name_unified=PASS all_routes_checked=PASS spec_sha256_tamper=PASS` |

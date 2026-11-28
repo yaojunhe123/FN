@@ -194,8 +194,10 @@ struct ProofCertRecord {
 };
 
 struct CanonicalCertBinding {
+    uint32_t    task_idx{0};
     std::string task_spec_id;
     std::string spec_fn_name;
+    std::string spec_sha256;
     int64_t     domain_lo{0};
     uint64_t    domain_hi{0};
     uint64_t    resource_tick_bound{0};
@@ -203,7 +205,9 @@ struct CanonicalCertBinding {
 };
 
 inline std::string format_canonical_cert_domain_guard(const CanonicalCertBinding& b) {
-    return "spec=" + b.task_spec_id + ":" + b.spec_fn_name +
+    return "tidx=" + std::to_string(b.task_idx) +
+           "|spec=" + b.task_spec_id + ":" + b.spec_fn_name +
+           "|spec_sha256=" + b.spec_sha256 +
            "|0<=p0<=" + std::to_string(b.domain_hi) +
            "|lo=" + std::to_string(b.domain_lo) +
            "|ticks<=" + std::to_string(b.resource_tick_bound) +
@@ -239,20 +243,35 @@ inline bool parse_canonical_cert_domain_guard(const std::string& s, CanonicalCer
             return false;
         }
     };
+    auto is_lower_hex_exact = [](const std::string& tok, size_t nbytes) -> bool {
+        if (tok.size() != nbytes) return false;
+        for (char c : tok) {
+            if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return false;
+        }
+        return true;
+    };
 
-    std::array<std::string, 5> parts;
+    std::array<std::string, 7> parts;
     size_t start = 0;
-    for (size_t i = 0; i < 4; ++i) {
+    for (size_t i = 0; i < 6; ++i) {
         size_t sep = s.find('|', start);
         if (sep == std::string::npos) return false;
         parts[i] = s.substr(start, sep - start);
         start = sep + 1;
     }
     if (s.find('|', start) != std::string::npos) return false;
-    parts[4] = s.substr(start);
+    parts[6] = s.substr(start);
 
-    if (parts[0].rfind("spec=", 0) != 0) return false;
-    std::string spec_pair = parts[0].substr(5);
+    if (parts[0].rfind("tidx=", 0) != 0) return false;
+    uint64_t tidx64 = 0;
+    if (!parse_u64(parts[0].substr(5), tidx64) ||
+        tidx64 > static_cast<uint64_t>(std::numeric_limits<uint32_t>::max())) {
+        return false;
+    }
+    out.task_idx = static_cast<uint32_t>(tidx64);
+
+    if (parts[1].rfind("spec=", 0) != 0) return false;
+    std::string spec_pair = parts[1].substr(5);
     size_t colon = spec_pair.find(':');
     if (colon == std::string::npos) return false;
     out.task_spec_id = spec_pair.substr(0, colon);
@@ -260,22 +279,23 @@ inline bool parse_canonical_cert_domain_guard(const std::string& s, CanonicalCer
     if (out.task_spec_id.empty() || out.spec_fn_name.empty()) return false;
     if (out.spec_fn_name.find(':') != std::string::npos) return false;
 
-    if (parts[1].rfind("0<=p0<=", 0) != 0) return false;
-    if (!parse_u64(parts[1].substr(7), out.domain_hi)) return false;
+    if (parts[2].rfind("spec_sha256=", 0) != 0) return false;
+    out.spec_sha256 = parts[2].substr(12);
+    if (!is_lower_hex_exact(out.spec_sha256, 64)) return false;
 
-    if (parts[2].rfind("lo=", 0) != 0) return false;
-    if (!parse_i64(parts[2].substr(3), out.domain_lo)) return false;
+    if (parts[3].rfind("0<=p0<=", 0) != 0) return false;
+    if (!parse_u64(parts[3].substr(7), out.domain_hi)) return false;
+
+    if (parts[4].rfind("lo=", 0) != 0) return false;
+    if (!parse_i64(parts[4].substr(3), out.domain_lo)) return false;
     if (out.domain_lo != 0) return false;
 
-    if (parts[3].rfind("ticks<=", 0) != 0) return false;
-    if (!parse_u64(parts[3].substr(7), out.resource_tick_bound) || out.resource_tick_bound == 0) return false;
+    if (parts[5].rfind("ticks<=", 0) != 0) return false;
+    if (!parse_u64(parts[5].substr(7), out.resource_tick_bound) || out.resource_tick_bound == 0) return false;
 
-    if (parts[4].rfind("sem=", 0) != 0) return false;
-    out.semantics_sha16 = parts[4].substr(4);
-    if (out.semantics_sha16.size() != 16) return false;
-    for (char c : out.semantics_sha16) {
-        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return false;
-    }
+    if (parts[6].rfind("sem=", 0) != 0) return false;
+    out.semantics_sha16 = parts[6].substr(4);
+    if (!is_lower_hex_exact(out.semantics_sha16, 16)) return false;
     return true;
 }
 

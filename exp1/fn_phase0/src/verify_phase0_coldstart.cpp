@@ -343,22 +343,9 @@ LeanVerificationDetails verify_organs_domain_specs_with_bare_lean(
     }
 
     // Part B: Per-organ independent Bare Lean verification via TrustedProofAuthority & task_domain_specs.json
-    // (For intermediate fixture_pre, align route requirement to FIXTURE_TASK_0_EMP if routed organ matches it)
-    for (const auto& rt : st.routing_table) {
-        if (rt.active_organ_id >= 0) {
-            for (const auto& pc : st.proof_certs) {
-                CanonicalCertBinding cb;
-                if (pc.subject_id == static_cast<uint32_t>(rt.active_organ_id) &&
-                    parse_canonical_cert_domain_guard(pc.domain_guard, cb)) {
-                    if (const auto* sp = spec_reg.find_spec(cb.task_spec_id)) {
-                        spec_reg.set_route_requirement(rt.task_name, sp->spec_fn_name, sp->required_domain_lo, sp->required_domain_hi);
-                    }
-                    break;
-                }
-            }
-        }
-    }
-    auto cov_rep = verify_all_organs_via_proof_authority(st, snap_dir, constitution_dir, spec_reg);
+    // Route requirements come strictly from referee-owned `spec_reg.for_stage(label)`, NEVER from st.proof_certs!
+    auto stage_spec_reg = spec_reg.for_stage(label);
+    auto cov_rep = verify_all_organs_via_proof_authority(st, snap_dir, constitution_dir, stage_spec_reg);
     det.universal_domain_spec_ok = cov_rep.all_active_or_routed_proved;
     if (!det.universal_domain_spec_ok) {
         det.detail = "univ_lean_failed: " + cov_rep.detail;
@@ -541,7 +528,8 @@ SnapshotAuditResult verify_single_snapshot(
                 bool found_cb = false;
                 for (const auto& pc : restored.proof_certs) {
                     if (pc.subject_id == static_cast<uint32_t>(rt.active_organ_id) &&
-                        parse_canonical_cert_domain_guard(pc.domain_guard, cb)) {
+                        parse_canonical_cert_domain_guard(pc.domain_guard, cb) &&
+                        cb.task_idx == rt.task_idx) {
                         found_cb = true;
                         break;
                     }
