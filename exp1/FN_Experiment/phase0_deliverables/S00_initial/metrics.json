@@ -1,7 +1,11 @@
 {
-  "l_active_bits": 4,
+  "l_active_organs_bits": 0,
+  "l_active_routes_bits": 0,
+  "l_active_laws_algebras_bits": 0,
+  "l_active_learner_bits": 115,
+  "l_active_bits": 122,
   "l_archive_bits": 1013,
-  "l_constitution_bits": 522080,
+  "l_constitution_bits": 624800,
   "l_laws_bits": 0,
   "l_learner_bits": 316,
   "full_state_lossless_eq_ok": true,

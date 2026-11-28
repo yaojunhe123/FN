@@ -74,6 +74,16 @@ struct EvolutionEvent {
     NegativeTransferEntry payload_neg_transfer{};
 };
 
+inline std::string compute_expected_proof_receipt_sha256(const ProofCertRecord& pc) {
+    std::ostringstream cos;
+    cos << pc.cert_id << "|" << pc.subject_type << "#" << pc.subject_id << "|"
+        << pc.ast_sha256 << "|" << (pc.semantic_cert ? 1 : 0) << (pc.safety_cert ? 1 : 0)
+        << (pc.termination_cert ? 1 : 0) << (pc.resource_cert ? 1 : 0) << "|"
+        << pc.resource_tick_bound << "|" << pc.domain_guard << "|" << pc.lean_theorem << "|"
+        << (pc.lean_verified ? 1 : 0) << (pc.cpp_diff_verified ? 1 : 0);
+    return sha256_str(cos.str());
+}
+
 inline std::string bytes_to_hex(const std::vector<uint8_t>& bytes) {
     static constexpr char kHex[] = "0123456789abcdef";
     std::string out;
@@ -110,7 +120,6 @@ inline void encode_evolution_event(BitWriter& w, const EvolutionEvent& ev) {
     w.write_string(ev.prev_state_sha256);
     w.write_string(ev.post_state_sha256);
 
-    // Payload organ
     w.write_nat0(ev.payload_organ.id);
     w.write_string(ev.payload_organ.name);
     encode_ast_program(w, ev.payload_organ.ast);
@@ -122,7 +131,6 @@ inline void encode_evolution_event(BitWriter& w, const EvolutionEvent& ev) {
     w.write_string(ev.payload_organ.payload_sha256);
     w.write_u64(ev.payload_organ.code_bits);
 
-    // Payload cert
     w.write_string(ev.payload_cert.cert_id);
     w.write_string(ev.payload_cert.subject_type);
     w.write_nat0(ev.payload_cert.subject_id);
@@ -139,7 +147,6 @@ inline void encode_evolution_event(BitWriter& w, const EvolutionEvent& ev) {
     w.write_nat0(ev.payload_cert.issued_epoch);
     w.write_string(ev.payload_cert.cert_sha256);
 
-    // Payload law
     w.write_nat0(ev.payload_law.id);
     w.write_string(ev.payload_law.name);
     w.write_uint(ev.payload_law.active ? 1u : 0u, 1);
@@ -153,7 +160,6 @@ inline void encode_evolution_event(BitWriter& w, const EvolutionEvent& ev) {
     w.write_string(ev.payload_law.lean_theorem);
     w.write_u64(ev.payload_law.code_bits);
 
-    // Payload algebra
     w.write_string(ev.payload_algebra.id);
     w.write_string(ev.payload_algebra.kind);
     w.write_nat0(ev.payload_algebra.dimension);
@@ -163,21 +169,18 @@ inline void encode_evolution_event(BitWriter& w, const EvolutionEvent& ev) {
     w.write_string(ev.payload_algebra.discovered_at_event);
     w.write_string(ev.payload_algebra.notes);
 
-    // Payload quotient
     w.write_string(ev.payload_quotient.id);
     w.write_string(ev.payload_quotient.equivalence_relation);
     w.write_string(ev.payload_quotient.quotient_space);
     w.write_nat0(ev.payload_quotient.num_classes);
     w.write_string(ev.payload_quotient.discovered_at_event);
 
-    // Payload counterexample
     w.write_string(ev.payload_counterexample.event_id);
     w.write_string(ev.payload_counterexample.target_id);
     w.write_string(ev.payload_counterexample.predicate_tested);
     w.write_string(ev.payload_counterexample.witness_inputs);
     w.write_string(ev.payload_counterexample.reason);
 
-    // Payload provenance
     w.write_string(ev.payload_provenance.artifact_kind);
     w.write_nat0(ev.payload_provenance.artifact_id);
     w.write_string(ev.payload_provenance.origin);
@@ -335,6 +338,92 @@ inline std::string compute_state_canonical_sha256(const OrganomeState& st) {
 }
 
 inline void apply_evolution_event(OrganomeState& st, const EvolutionEvent& ev) {
+    auto apply_route_if_requested = [&](int32_t organ_id) {
+        if (!ev.has_route_update) return;
+        bool found = false;
+        for (auto& rt : st.routing_table) {
+            if (rt.task_idx == ev.target_task_idx) {
+                rt.fallback_organ_id = rt.active_organ_id;
+                rt.active_organ_id = organ_id;
+                rt.updated_epoch = ev.epoch;
+                rt.updated_by_event_id = ev.event_id;
+                found = true;
+                break;
+            }
+        }
+        if (!found) {
+            TaskRouteEntry rt;
+            rt.task_idx = ev.target_task_idx;
+            rt.task_name = ev.target_task_name;
+            rt.active_organ_id = organ_id;
+            rt.fallback_organ_id = -1;
+            rt.updated_epoch = ev.epoch;
+            rt.updated_by_event_id = ev.event_id;
+            st.routing_table.push_back(std::move(rt));
+        }
+    };
+
+    // Trusted Proof-Gate validation BEFORE mutating state (strong exception safety!)
+    switch (ev.type) {
+        case EvolutionEventType::OperatorSynthesized:
+        case EvolutionEventType::OrganCommitted: {
+            // Unverified synthesized/committed candidates MUST enter as CandidateQuarantined and NEVER route directly!
+            if (ev.has_route_update) {
+                throw std::runtime_error(
+                    "ProofGateViolation: unverified organ cannot enter active routing_table before ProofAccepted");
+            }
+            break;
+        }
+        case EvolutionEventType::ProofAccepted: {
+            const ProofCertRecord& pc = ev.payload_cert;
+            const OrganPayload* target_org = nullptr;
+            for (const auto& o : st.organs) {
+                if (o.id == pc.subject_id) { target_org = &o; break; }
+            }
+            if (!target_org) {
+                throw std::runtime_error("ProofGateViolation: ProofAccepted references non-existent subject organ");
+            }
+            if (pc.ast_sha256 != target_org->ast_sha256) {
+                throw std::runtime_error("ProofGateViolation: ProofAccepted ast_sha256 mismatch against stored organ");
+            }
+            if (!pc.semantic_cert || !pc.safety_cert || !pc.termination_cert || !pc.lean_verified) {
+                throw std::runtime_error("ProofGateViolation: ProofAccepted missing required verified obligations");
+            }
+            if (pc.lean_theorem.empty() || pc.lean_theorem == "none" || pc.domain_guard.empty() || pc.domain_guard == "none") {
+                throw std::runtime_error("ProofGateViolation: ProofAccepted missing domain_guard or lean_theorem binding");
+            }
+            const std::string expected_receipt = compute_expected_proof_receipt_sha256(pc);
+            if (!pc.cert_sha256.empty() && pc.cert_sha256 != expected_receipt) {
+                throw std::runtime_error("ProofGateViolation: ProofAccepted cert_sha256 receipt mismatch");
+            }
+            break;
+        }
+        case EvolutionEventType::StructureSuperseded: {
+            if (ev.replacement_organ_id < 0) {
+                throw std::runtime_error("ProofGateViolation: StructureSuperseded requires non-negative replacement_organ_id");
+            }
+            const auto* rep_st = st.find_status(static_cast<uint32_t>(ev.replacement_organ_id));
+            if (!rep_st || rep_st->state != LifecycleState::Active) {
+                throw std::runtime_error(
+                    "ProofGateViolation: cannot supersede onto unverified CandidateQuarantined or KnockedOut replacement");
+            }
+            bool has_valid_cert = false;
+            for (const auto& c : st.proof_certs) {
+                if (c.subject_id == static_cast<uint32_t>(ev.replacement_organ_id) &&
+                    c.semantic_cert && c.safety_cert && c.termination_cert && c.lean_verified) {
+                    has_valid_cert = true;
+                    break;
+                }
+            }
+            if (!has_valid_cert) {
+                throw std::runtime_error("ProofGateViolation: replacement organ lacks verified ProofCertRecord");
+            }
+            break;
+        }
+        default:
+            break;
+    }
+
     st.epoch = ev.epoch;
     if (!ev.stage_name.empty()) st.stage_name = ev.stage_name;
     if (ev.has_rng_update) st.rng_state = ev.rng_state_after;
@@ -373,9 +462,10 @@ inline void apply_evolution_event(OrganomeState& st, const EvolutionEvent& ev) {
             op.code_bits = ast_bit_length(op.ast);
             st.organs.push_back(op);
 
+            // Enter strictly as CandidateQuarantined until ProofAccepted verifies it!
             ActiveStatusEntry se;
             se.organ_id = op.id;
-            se.state = LifecycleState::Active;
+            se.state = LifecycleState::CandidateQuarantined;
             se.superseded_by = -1;
             se.updated_epoch = ev.epoch;
             se.updated_by_event_id = ev.event_id;
@@ -386,45 +476,27 @@ inline void apply_evolution_event(OrganomeState& st, const EvolutionEvent& ev) {
             le.event_id = ev.event_id;
             le.parent_organ_id = ev.target_organ_id;
             le.child_organ_id = static_cast<int32_t>(op.id);
-            le.relation = "born";
+            le.relation = "born_quarantined";
             le.epoch = ev.epoch;
             st.lineage.push_back(std::move(le));
 
             if (!ev.payload_provenance.source_event_id.empty()) {
                 st.provenance.push_back(ev.payload_provenance);
             }
-            if (ev.has_route_update) {
-                bool found = false;
-                for (auto& rt : st.routing_table) {
-                    if (rt.task_idx == ev.target_task_idx) {
-                        rt.fallback_organ_id = rt.active_organ_id;
-                        rt.active_organ_id = static_cast<int32_t>(op.id);
-                        rt.updated_epoch = ev.epoch;
-                        rt.updated_by_event_id = ev.event_id;
-                        found = true;
-                        break;
-                    }
-                }
-                if (!found) {
-                    TaskRouteEntry rt;
-                    rt.task_idx = ev.target_task_idx;
-                    rt.task_name = ev.target_task_name;
-                    rt.active_organ_id = static_cast<int32_t>(op.id);
-                    rt.fallback_organ_id = -1;
-                    rt.updated_epoch = ev.epoch;
-                    rt.updated_by_event_id = ev.event_id;
-                    st.routing_table.push_back(std::move(rt));
-                }
-            }
             break;
         }
         case EvolutionEventType::ProofAccepted: {
             ProofCertRecord pc = ev.payload_cert;
             pc.issued_epoch = ev.epoch;
-            std::ostringstream cos;
-            cos << pc.cert_id << "|" << pc.ast_sha256 << "|" << pc.semantic_cert
-                << pc.safety_cert << pc.termination_cert << pc.resource_cert << "|" << pc.lean_theorem;
-            pc.cert_sha256 = sha256_str(cos.str());
+            pc.cert_sha256 = compute_expected_proof_receipt_sha256(pc);
+            if (auto* se = st.find_status_mut(pc.subject_id)) {
+                if (se->state == LifecycleState::CandidateQuarantined) {
+                    se->state = LifecycleState::Active;
+                    se->updated_epoch = ev.epoch;
+                    se->updated_by_event_id = ev.event_id;
+                }
+            }
+            apply_route_if_requested(static_cast<int32_t>(pc.subject_id));
             st.proof_certs.push_back(std::move(pc));
             break;
         }

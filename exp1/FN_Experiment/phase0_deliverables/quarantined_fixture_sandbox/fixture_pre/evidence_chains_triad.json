@@ -1,9 +1,9 @@
 {
   "structure_chain_organs": 1,
   "knowledge_chain_laws": 0,
-  "capability_chain_state_hash": "c58821c7e4f5da534f4eec1568a4515fb343d044b7e6f82da2fd4518371857b0",
+  "capability_chain_state_hash": "806e8948198f1d59212da3a74df38d6358a0dbc976ee19f7f493dbe725a675aa",
   "event_linked_chains": [
-    {"seq": 0, "event_id": "FIX_E00", "type": "OrganCommitted", "post_state_sha256": "9b8df4079b694b02c3db75f9d8097cbd331f68b8f28ff885660b836fce9eefcf", "target_organ_id": -1, "replacement_organ_id": -1},
-    {"seq": 1, "event_id": "FIX_E01", "type": "ProofAccepted", "post_state_sha256": "c58821c7e4f5da534f4eec1568a4515fb343d044b7e6f82da2fd4518371857b0", "target_organ_id": -1, "replacement_organ_id": -1}
+    {"seq": 0, "event_id": "FIX_E00", "type": "OrganCommitted", "post_state_sha256": "430e3aa1ee8addf94f276e114be3badea5f9d70ec63712dea2882ea088aa6a49", "target_organ_id": -1, "replacement_organ_id": -1},
+    {"seq": 1, "event_id": "FIX_E01", "type": "ProofAccepted", "post_state_sha256": "806e8948198f1d59212da3a74df38d6358a0dbc976ee19f7f493dbe725a675aa", "target_organ_id": -1, "replacement_organ_id": -1}
   ]
 }

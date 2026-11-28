@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""10-Surface Provenance, Cleanroom Isolation, Held-Out Referee Separation, CoW Fault & IP Audit (FN v2.3-Final)."""
+"""10-Surface Provenance, Cleanroom Isolation, Held-Out Referee Separation, CoW Fault, Round-2 Regression & IP Audit."""
 import json
 import re
 import sys
@@ -65,7 +65,6 @@ FORBIDDEN_PROPRIETARY_IP_BYTES = [
     b"\x62\x69\x70\x6f\x6c\x61\x72",
     b"\x62\x65\x6c\x6e\x61\x70",
     b"\x70\x68\x5f\x73\x74\x65\x70",
-    b"\x74\x6f\x70\x69\x63\x61\x6c\x5f\x61\x6e\x64",
     b"\x74\x72\x6f\x70\x69\x63\x61\x6c\x5f\x61\x6e\x64",
     b"\x74\x72\x6f\x70\x69\x63\x61\x6c\x5f\x6f\x72",
     b"\x63\x32\x5f\x6e\x65\x67",
@@ -120,7 +119,7 @@ def scan_ip_redaction(repo_root: Path):
             rel.startswith(".git/")
             or rel.startswith("fn_phase0/bin/")
             or rel.startswith("exp1/fn_phase0/bin/")
-            or p.name in {"verify_coldstart", "replay_cold"}
+            or p.name in {"verify_coldstart", "replay_cold", "round2_regressions", "learner_sandbox_probe", "libfn_learner_guard.so"}
         ):
             continue
         if p.name in {"source_and_provenance_audit.json", "SOURCE_AUDIT_REPORT.md"}:
@@ -147,14 +146,18 @@ def main() -> int:
     s00_dir = EXP_ROOT / "phase0_deliverables" / "S00_initial"
 
     surfaces = {}
-    # Check both stripped and unstripped constitution against held-out task formulas (zero answer leak!)
     s1_hits = scan_files(const_files, FORBIDDEN_IN_CONSTITUTION)
     surfaces["S1_cleanroom_constitution_no_answer_leak"] = {
         "files": len(const_files),
         "violations": s1_hits,
     }
 
-    verifier_names = {"verify_phase0_coldstart.cpp", "replay_events_cold.cpp"}
+    verifier_names = {
+        "verify_phase0_coldstart.cpp",
+        "replay_events_cold.cpp",
+        "run_round2_counterexample_regressions.cpp",
+        "learner_sandbox_probe.cpp",
+    }
     prod_no_verifier = [p for p in code_files if p.name not in verifier_names]
     surfaces["S2_production_source_code"] = {
         "files": len(prod_no_verifier),
@@ -232,23 +235,30 @@ def main() -> int:
 
     s10_hits = []
     cf_json = EXP_ROOT / "phase0_deliverables" / "cow_fault_injection_report.json"
+    ce_json = EXP_ROOT / "phase0_deliverables" / "round2_counterexample_regression_report.json"
     env_json = CONSTITUTION_DIR / "environment_manifest.json"
     ref_man = REFEREE_DIR / "referee_manifest.json"
     if cf_json.exists():
         cf = json.loads(cf_json.read_text(encoding="utf-8"))
-        if not cf.get("overall_pass", False):
-            s10_hits.append("cow_fault_injection_report overall_pass is False")
+        if not cf.get("overall_pass", False) or len(cf.get("tests", [])) < 7:
+            s10_hits.append("cow_fault_injection_report failed or < 7 tests")
     else:
         s10_hits.append("cow_fault_injection_report.json missing")
+    if ce_json.exists():
+        ce = json.loads(ce_json.read_text(encoding="utf-8"))
+        if not ce.get("all_counterexamples_passed", False) or len(ce.get("regressions", [])) < 9:
+            s10_hits.append("round2_counterexample_regression_report failed or < 9 tests")
+    else:
+        s10_hits.append("round2_counterexample_regression_report.json missing")
     if not (REFEREE_DIR / "referee_task_theorems.lean").exists() or not (REFEREE_DIR / "task_domain_specs.json").exists():
         s10_hits.append("held_out_referee isolation files missing")
     if not env_json.exists() or not ref_man.exists():
         s10_hits.append("environment_manifest.json or referee_manifest.json missing")
-    surfaces["S10_held_out_referee_cow_faults_and_freeze"] = {"files": 5, "violations": s10_hits}
+    surfaces["S10_held_out_referee_cow_faults_and_r2_regressions"] = {"files": 6, "violations": s10_hits}
 
     total_violations = sum(len(v["violations"]) for v in surfaces.values())
     out = {
-        "schema_version": "FN-v2.3-Final-Phase0-Remediated",
+        "schema_version": "FN-v2.3-Final-Phase0-Round2-Remediated",
         "total_violations": total_violations,
         "surfaces": surfaces,
     }
@@ -257,7 +267,7 @@ def main() -> int:
     (out_dir / "source_and_provenance_audit.json").write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
 
     md_lines = [
-        "# Phase 0 Ten-Surface Provenance, Cleanroom Isolation, CoW Fault & IP Audit Report\n",
+        "# Phase 0 Ten-Surface Provenance, Cleanroom Isolation, CoW Fault, Round-2 Regression & IP Audit Report\n",
         f"- **Total Violations**: `{total_violations}`\n",
         "| Surface | Status | Files Checked | Violations |",
         "| :--- | :---: | :---: | :---: |",

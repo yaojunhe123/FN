@@ -1,5 +1,5 @@
 {
   "routes": [
-    {"task_idx": 0, "active": 0, "fallback": -1, "updated_by_event": "FIX_E00"}
+    {"task_idx": 0, "active": 0, "fallback": -1, "updated_by_event": "FIX_E01"}
   ]
 }

@@ -37,8 +37,7 @@ AstProgram make_fixture_fast_closed_ast() {
     return p;
 }
 
-// Executable Learner Organ #0: Discrete 2nd Finite Difference on input trace A: (A[2] - 2*A[1]) + A[0]
-// On trace [1, 3, 6, 10, 15], returns (6 - 6) + 1 = 1 (constant curvature!).
+// Learner Organ #0 (DiagnosticFeatureExtractor): (A[2] - 2*A[1]) + A[0] -> 1 on triangle trace
 AstProgram make_learner_second_diff_extractor_ast() {
     AstProgram p;
     p.param_argc = 1;
@@ -55,7 +54,34 @@ AstProgram make_learner_second_diff_extractor_ast() {
     return p;
 }
 
-// Executable Learner Organ #1: Candidate Scorer AST(p0=feat, p1=aop, p2=cval, p3=nodes) -> p0 * 16 - p3 * 4
+// Learner Organ #1 (SubtermGeneratorMacro): Wraps ?H0 into (?H0 >> 1) when wired by topology_edge!
+AstProgram make_learner_macro_wrapper_ast() {
+    AstProgram p;
+    p.param_argc = 1;
+    p.return_arity = 1;
+    int32_t hole0 = p.add({AstOp::Var, kPatternHoleBase, -1, 0, {-1, -1, -1, -1}});
+    int32_t c1 = p.add({AstOp::Lit, 0, -1, 1, {-1, -1, -1, -1}});
+    p.root = p.add({AstOp::Alu2, static_cast<uint8_t>(AluOp::Shr), -1, 0, {hole0, c1, -1, -1}});
+    return p;
+}
+
+// Learner Organ #2 (PruningFilter): Keep candidate iff (wired_feat == 0 || cval != 1), pruning cval==1 when curvature feature=1!
+AstProgram make_learner_pruning_filter_ast() {
+    AstProgram p;
+    p.param_argc = 4;
+    p.return_arity = 1;
+    int32_t vf = p.add({AstOp::Var, 0, -1, 0, {-1, -1, -1, -1}});
+    int32_t vc = p.add({AstOp::Var, 2, -1, 0, {-1, -1, -1, -1}});
+    int32_t c0 = p.add({AstOp::Lit, 0, -1, 0, {-1, -1, -1, -1}});
+    int32_t c1 = p.add({AstOp::Lit, 0, -1, 1, {-1, -1, -1, -1}});
+    int32_t keep = p.add({AstOp::Lit, 0, -1, 1, {-1, -1, -1, -1}});
+    int32_t is_c1 = p.add({AstOp::Alu2, static_cast<uint8_t>(AluOp::Ne), -1, 0, {vc, c1, -1, -1}});
+    int32_t feat_on = p.add({AstOp::Alu2, static_cast<uint8_t>(AluOp::Ne), -1, 0, {vf, c0, -1, -1}});
+    p.root = p.add({AstOp::Select, 0, -1, 0, {feat_on, is_c1, keep, -1}});
+    return p;
+}
+
+// Learner Organ #3 (CandidateScoringPolicy): p0 * 16 - p3 * 2 (p0 comes ONLY via wired topology_edge!)
 AstProgram make_learner_candidate_scorer_ast() {
     AstProgram p;
     p.param_argc = 4;
@@ -63,9 +89,9 @@ AstProgram make_learner_candidate_scorer_ast() {
     int32_t vf = p.add({AstOp::Var, 0, -1, 0, {-1, -1, -1, -1}});
     int32_t vn = p.add({AstOp::Var, 3, -1, 0, {-1, -1, -1, -1}});
     int32_t w16 = p.add({AstOp::Lit, 0, -1, 16, {-1, -1, -1, -1}});
-    int32_t w4 = p.add({AstOp::Lit, 0, -1, 4, {-1, -1, -1, -1}});
+    int32_t w2 = p.add({AstOp::Lit, 0, -1, 2, {-1, -1, -1, -1}});
     int32_t t1 = p.add({AstOp::Alu2, static_cast<uint8_t>(AluOp::Mul), -1, 0, {vf, w16, -1, -1}});
-    int32_t t2 = p.add({AstOp::Alu2, static_cast<uint8_t>(AluOp::Mul), -1, 0, {vn, w4, -1, -1}});
+    int32_t t2 = p.add({AstOp::Alu2, static_cast<uint8_t>(AluOp::Mul), -1, 0, {vn, w2, -1, -1}});
     p.root = p.add({AstOp::Alu2, static_cast<uint8_t>(AluOp::Sub), -1, 0, {t1, t2, -1, -1}});
     return p;
 }
@@ -99,7 +125,6 @@ int main(int argc, char** argv) {
     fs::path sandbox_dir = exp_root / "phase0_deliverables" / "quarantined_fixture_sandbox";
     fs::create_directories(sandbox_dir);
 
-    // Recover S00 cleanly from disk (NEVER synthesize a divergent S00!)
     OrganomeState state;
     FnSuperblockPage sb0{};
     std::vector<uint32_t> sw, rw;
@@ -134,7 +159,6 @@ int main(int argc, char** argv) {
         state.budget_ledger.back().mdl_active_after = mdl_post;
         ev.post_state_sha256 = compute_state_canonical_sha256(state);
 
-        // Append genuine persistent CoW transaction (O_RDWR, NO O_TRUNC!)
         BitWriter bw;
         encode_full_organome(bw, state);
         FnCowPageStore::commit_append_transaction(evolving_img, state, bw.to_packed_bytes());
@@ -147,23 +171,23 @@ int main(int argc, char** argv) {
     const std::string slow_sha = compute_ast_sha256(slow_ast);
     const std::string fast_sha = compute_ast_sha256(fast_ast);
 
+    // P0-02 Trusted Gate: FIX_E00 enters strictly as CandidateQuarantined with has_route_update=false;
+    // FIX_E01 (ProofAccepted) verifies all obligations and promotes Organ #0 to Active + routes Task #0 -> #0!
     {
         EvolutionEvent ev;
         ev.event_id = "FIX_E00";
         ev.type = EvolutionEventType::OrganCommitted;
         ev.epoch = 1;
         ev.stage_name = "fixture_pre";
-        ev.description = "Quarantined fixture commits Organ #0 (empirical loop sum)";
+        ev.description = "Quarantined fixture proposes Organ #0 as CandidateQuarantined prior to ProofAccepted";
         ev.payload_organ.id = 0;
         ev.payload_organ.name = "fixture_emp_loop";
         ev.payload_organ.ast = slow_ast;
         ev.payload_organ.origin = "quarantined_fixture";
         ev.target_organ_id = -1;
-        ev.has_route_update = true;
-        ev.target_task_idx = 0;
-        ev.target_task_name = "FIXTURE_TASK_0";
+        ev.has_route_update = false;
         ev.payload_provenance = {"organ", 0, "quarantined_fixture", "FIX_E00", "constitution"};
-        push_and_commit(std::move(ev), 42, 310, 1);
+        push_and_commit(std::move(ev), 42, 310, 0);
     }
     {
         EvolutionEvent ev;
@@ -171,16 +195,18 @@ int main(int argc, char** argv) {
         ev.type = EvolutionEventType::ProofAccepted;
         ev.epoch = 2;
         ev.stage_name = "fixture_pre";
-        ev.description = "Safety+Termination proof cert for Organ #0";
-        ev.payload_cert = {"CERT_FIX_0", "organ", 0, slow_sha, true, true, true, false, 0, "p0<=1e4",
-                           "FNConstitutional.for_loop_sum_10_exact", true, true, 2, ""};
+        ev.description = "Verified proof cert promotes Organ #0 -> Active and binds Route Task #0";
+        ev.payload_cert = {"CERT_FIX_0", "organ", 0, slow_sha, true, true, true, false, 100000, "0<=p0<=10000",
+                           "FNFixtureSpec.organ0_universal_domain_proof", true, true, 2, ""};
+        ev.has_route_update = true;
+        ev.target_task_idx = 0;
+        ev.target_task_name = "FIXTURE_TASK_0";
         push_and_commit(std::move(ev), 1, 20, 1);
     }
 
     const OrganomeState pre_state = state;
     const std::vector<EvolutionEvent> pre_events = events;
     auto pre_mdl = write_full_snapshot(sandbox_dir / "fixture_pre", pre_state, pre_events, constitution_dir, true, &evolving_img);
-    // Continue CoW evolution from the exact committed fixture_pre/genome.fngenome image (without altering fixture_pre!)
     fs::copy_file(sandbox_dir / "fixture_pre" / "genome.fngenome", evolving_img, fs::copy_options::overwrite_existing);
 
     {
@@ -243,7 +269,7 @@ int main(int argc, char** argv) {
         ev.type = EvolutionEventType::OperatorSynthesized;
         ev.epoch = 8;
         ev.stage_name = "fixture_mid";
-        ev.description = "Synthesize closed-form Organ #1 (without mutating Organ #0)";
+        ev.description = "Synthesize closed-form Organ #1 as CandidateQuarantined (without mutating Organ #0)";
         ev.payload_organ.id = 1;
         ev.payload_organ.name = "fixture_fast_closed";
         ev.payload_organ.ast = fast_ast;
@@ -251,7 +277,7 @@ int main(int argc, char** argv) {
         ev.target_organ_id = 0;
         ev.has_route_update = false;
         ev.payload_provenance = {"organ", 1, "quarantined_fixture", "FIX_E07", "Organ#0+FIX_E06"};
-        push_and_commit(std::move(ev), 32, 110, 1);
+        push_and_commit(std::move(ev), 32, 110, 0);
     }
     {
         EvolutionEvent ev;
@@ -259,9 +285,9 @@ int main(int argc, char** argv) {
         ev.type = EvolutionEventType::ProofAccepted;
         ev.epoch = 9;
         ev.stage_name = "fixture_post";
-        ev.description = "All 4 orthogonal certs issued for Organ #1";
+        ev.description = "All 4 orthogonal certs verified -> promote Organ #1 from CandidateQuarantined to Active";
         ev.payload_cert = {"CERT_FIX_1", "organ", 1, fast_sha, true, true, true, true, 6, "0<=p0<=1e9",
-                           "FNConstitutional.for_loop_sum_10_exact", true, true, 9, ""};
+                           "FNFixtureSpec.organ1_universal_domain_proof", true, true, 9, ""};
         push_and_commit(std::move(ev), 1, 16, 1);
     }
     {
@@ -270,7 +296,7 @@ int main(int argc, char** argv) {
         ev.type = EvolutionEventType::StructureSuperseded;
         ev.epoch = 10;
         ev.stage_name = "fixture_post";
-        ev.description = "Atomically switch task route #0 -> Organ #1; mark #0 Superseded in L5 index (L2 untouched!)";
+        ev.description = "Atomically switch task route #0 -> verified Active Organ #1; mark #0 Superseded in L5 index";
         ev.target_organ_id = 0;
         ev.replacement_organ_id = 1;
         ev.target_task_idx = 0;
@@ -282,43 +308,40 @@ int main(int argc, char** argv) {
         ev.type = EvolutionEventType::LearningPolicyChanged;
         ev.epoch = 11;
         ev.stage_name = "fixture_post";
-        ev.description = "Grow executable LearnerOrgan network (2nd finite-diff extractor -> candidate scorer)";
+        ev.description = "Grow graph-wired 4-role executable LearnerOrgan network (Extractor -> Macro, Filter, Scorer)";
         ev.payload_learner = state.learner;
         ev.payload_learner.stage_id = 3;
         ev.payload_learner.bottleneck_guidance_enabled = true;
 
-        LearnerOrgan lo0;
-        lo0.id = 0;
-        lo0.label = "fixture_arr_second_diff_extractor";
-        lo0.role = LearnerOrganRole::DiagnosticFeatureExtractor;
-        lo0.ast = make_learner_second_diff_extractor_ast();
-        lo0.state = LifecycleState::Active;
-        lo0.birth_epoch = 11;
-        lo0.birth_event_id = "FIX_E10";
-        lo0.ast_sha256 = compute_ast_sha256(lo0.ast);
+        auto make_lo = [&](uint32_t id, const std::string& label, LearnerOrganRole role, AstProgram ast) {
+            LearnerOrgan lo;
+            lo.id = id; lo.label = label; lo.role = role; lo.ast = std::move(ast);
+            lo.state = LifecycleState::Active; lo.birth_epoch = 11; lo.birth_event_id = "FIX_E10";
+            lo.ast_sha256 = compute_ast_sha256(lo.ast);
+            return lo;
+        };
 
-        LearnerOrgan lo1;
-        lo1.id = 1;
-        lo1.label = "fixture_curvature_complexity_scorer";
-        lo1.role = LearnerOrganRole::CandidateScoringPolicy;
-        lo1.ast = make_learner_candidate_scorer_ast();
-        lo1.state = LifecycleState::Active;
-        lo1.birth_epoch = 11;
-        lo1.birth_event_id = "FIX_E10";
-        lo1.ast_sha256 = compute_ast_sha256(lo1.ast);
-
-        ev.payload_learner.learner_organs = {lo0, lo1};
-        ev.payload_learner.topology_edges = {{0, 1, "curvature_feature_to_score"}};
+        ev.payload_learner.learner_organs = {
+            make_lo(0, "fixture_arr_second_diff_extractor", LearnerOrganRole::DiagnosticFeatureExtractor, make_learner_second_diff_extractor_ast()),
+            make_lo(1, "fixture_macro_shift_wrapper", LearnerOrganRole::SubtermGeneratorMacro, make_learner_macro_wrapper_ast()),
+            make_lo(2, "fixture_c1_pruning_filter", LearnerOrganRole::PruningFilter, make_learner_pruning_filter_ast()),
+            make_lo(3, "fixture_curvature_complexity_scorer", LearnerOrganRole::CandidateScoringPolicy, make_learner_candidate_scorer_ast()),
+        };
+        ev.payload_learner.topology_edges = {
+            {0, 1, "feature_to_macro"},
+            {0, 2, "feature_to_filter"},
+            {0, 3, "feature_to_score"},
+        };
 
         std::vector<int64_t> probe_trace{1, 3, 6, 10, 15};
-        auto sp = run_deterministic_learner_search_probe(ev.payload_learner, state.rng_state, probe_trace, 8);
+        auto sp = run_deterministic_learner_search_probe(ev.payload_learner, state.rng_state, probe_trace, 10);
         ev.payload_learner.search_state.splitmix64_seed = state.rng_state;
         ev.payload_learner.search_state.splitmix64_state = sp.end_rng_state;
-        ev.payload_learner.search_state.enumerator_cursor = sp.candidates_ranked;
+        ev.payload_learner.search_state.enumerator_cursor = 10;
         ev.payload_learner.search_state.evaluated_candidates = sp.candidates_ranked;
         ev.payload_learner.search_state.explored_hashes = sp.candidate_hashes;
         ev.payload_provenance = {"learner_organ", 0, "quarantined_fixture", "FIX_E10", "FIX_E09"};
-        push_and_commit(std::move(ev), sp.candidates_ranked, sp.total_vm_ticks, 0);
+        push_and_commit(std::move(ev), 10, sp.total_vm_ticks, 0);
     }
 
     auto post_mdl = write_full_snapshot(sandbox_dir / "fixture_post", state, events, constitution_dir, true, &evolving_img);
@@ -334,8 +357,8 @@ int main(int argc, char** argv) {
     }
 
     std::cout << "QUARANTINED_FIXTURE_GENERATED: events=11 write_once_L2=PASS"
-              << " lossless_eq=PASS delta_active_bits=" << diff.delta_active_bits
+              << " lossless_eq=PASS proof_gate=PASS delta_active_bits=" << diff.delta_active_bits
               << " delta_archive_bits=" << diff.delta_archive_bits
-              << " capability_8d=" << diff.capability_passed_before << "->" << diff.capability_passed_after << "\n";
+              << " eng_harness_8d=" << diff.capability_passed_before << "->" << diff.capability_passed_after << "\n";
     return 0;
 }

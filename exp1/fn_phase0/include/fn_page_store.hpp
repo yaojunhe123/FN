@@ -132,6 +132,16 @@ inline bool pread_exact(int fd, void* dst, size_t bytes, uint64_t offset) noexce
     return true;
 }
 
+inline void fsync_checked(int fd, bool simulate_fail = false) {
+    if (simulate_fail) {
+        throw std::runtime_error("Simulated fsync persistence barrier failure");
+    }
+    while (::fsync(fd) != 0) {
+        if (errno == EINTR) continue;
+        throw std::runtime_error("fsync failed on CoW page store");
+    }
+}
+
 inline void pwrite_exact(int fd, const void* src, size_t bytes, uint64_t offset) {
     const auto* p = static_cast<const uint8_t*>(src);
     size_t done = 0;
@@ -184,7 +194,7 @@ public:
             sb.total_allocated_pages = 2;
             sb.crc32 = compute_sb_crc(sb);
             pwrite_exact(fd, &sb, kFnPageBytes, 0);
-            ::fsync(fd);
+            fsync_checked(fd);
             ::close(fd);
             return {{0u, "Superblock_InitSlot0", "atomic_alternating_cow", 0u, sb.crc32}};
         } catch (...) {
@@ -336,7 +346,8 @@ public:
     static std::vector<FnPageReport> commit_append_transaction(
         const std::filesystem::path& path,
         const OrganomeState& st,
-        const std::vector<uint8_t>& full_kraft_bytes) {
+        const std::vector<uint8_t>& full_kraft_bytes,
+        bool simulate_barrier1_fsync_failure = false) {
         if (!std::filesystem::exists(path)) {
             init_empty_store(path);
         }
@@ -463,7 +474,7 @@ public:
             }
 
             // Crash-consistency Barrier 1: persist all new data & directory pages before superblock flip
-            ::fsync(fd);
+            fsync_checked(fd, simulate_barrier1_fsync_failure);
 
             uint64_t next_tx = prev_sb.tx_seq + 1ULL;
             uint32_t next_slot = static_cast<uint32_t>(next_tx % 2ULL);
@@ -487,7 +498,7 @@ public:
             pwrite_exact(fd, &nsb, sizeof(nsb), static_cast<uint64_t>(next_slot) * kFnPageBytes);
 
             // Crash-consistency Barrier 2: persist inactive alternating superblock atomic commit
-            ::fsync(fd);
+            fsync_checked(fd);
             ::close(fd);
 
             reports.insert(reports.begin(),
@@ -524,6 +535,8 @@ public:
             }
             organ_extents_out = decode_organ_extents(owords, owords.empty() ? 12u : wpe_o);
 
+            std::vector<std::vector<uint8_t>> raw_organ_blobs;
+            raw_organ_blobs.reserve(organ_extents_out.size());
             for (const auto& ex : organ_extents_out) {
                 std::vector<uint8_t> obytes;
                 if (!verify_blob_chain(fd, ex.first_page, ex.page_count, ex.byte_len,
@@ -531,6 +544,7 @@ public:
                     ::close(fd);
                     return false;
                 }
+                raw_organ_blobs.push_back(std::move(obytes));
             }
 
             std::vector<uint8_t> packed_state;
@@ -552,6 +566,54 @@ public:
                 BitReader br(bits);
                 state_out = decode_full_organome(br);
                 if (!br.at_end()) { ::close(fd); return false; }
+
+                // Cross-layer consistency: verify EVERY independent WriteOnce organ payload page,
+                // ActiveStatus directory, and TaskRouting directory matches full-state snapshot!
+                if (raw_organ_blobs.size() != state_out.organs.size()) {
+                    ::close(fd);
+                    return false;
+                }
+                for (size_t i = 0; i < raw_organ_blobs.size(); ++i) {
+                    auto obits = unpack_bits(raw_organ_blobs[i]);
+                    BitReader obr(obits);
+                    uint32_t dec_id = static_cast<uint32_t>(obr.read_nat0());
+                    AstProgram dec_ast = decode_ast_program(obr);
+                    std::string dec_psha = obr.read_string();
+                    if (!obr.at_end()) { ::close(fd); return false; }
+                    bool matched = false;
+                    for (const auto& st_org : state_out.organs) {
+                        if (st_org.id == dec_id && st_org.ast == dec_ast &&
+                            st_org.payload_sha256 == dec_psha) {
+                            matched = true;
+                            break;
+                        }
+                    }
+                    if (!matched) { ::close(fd); return false; }
+                }
+                if (status_words_out.size() != state_out.status_index.size() * 3u) {
+                    ::close(fd);
+                    return false;
+                }
+                for (size_t i = 0; i < state_out.status_index.size(); ++i) {
+                    if (status_words_out[i * 3 + 0] != state_out.status_index[i].organ_id ||
+                        status_words_out[i * 3 + 1] != static_cast<uint32_t>(state_out.status_index[i].state) ||
+                        status_words_out[i * 3 + 2] != static_cast<uint32_t>(state_out.status_index[i].superseded_by)) {
+                        ::close(fd);
+                        return false;
+                    }
+                }
+                if (route_words_out.size() != state_out.routing_table.size() * 3u) {
+                    ::close(fd);
+                    return false;
+                }
+                for (size_t i = 0; i < state_out.routing_table.size(); ++i) {
+                    if (route_words_out[i * 3 + 0] != state_out.routing_table[i].task_idx ||
+                        route_words_out[i * 3 + 1] != static_cast<uint32_t>(state_out.routing_table[i].active_organ_id) ||
+                        route_words_out[i * 3 + 2] != static_cast<uint32_t>(state_out.routing_table[i].fallback_organ_id)) {
+                        ::close(fd);
+                        return false;
+                    }
+                }
             }
             ::close(fd);
             return true;
@@ -645,7 +707,7 @@ public:
             std::memcpy(nsb.state_sha256, edig.data(), 32u);
             nsb.crc32 = compute_sb_crc(nsb);
             pwrite_exact(fd, &nsb, sizeof(nsb), kFnPageBytes);
-            ::fsync(fd);
+            fsync_checked(fd);
             ::close(fd);
         } catch (...) {
             ::close(fd);

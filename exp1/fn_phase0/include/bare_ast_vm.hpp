@@ -47,9 +47,10 @@ enum class AluOp : uint8_t {
 };
 
 enum class LifecycleState : uint8_t {
-    Active     = 0,
-    Superseded = 1,
-    KnockedOut = 2,
+    Active               = 0,
+    Superseded           = 1,
+    KnockedOut           = 2,
+    CandidateQuarantined = 3,
 };
 
 enum class ExecStatus : uint8_t {
@@ -638,6 +639,7 @@ inline const char* lifecycle_name(LifecycleState s) noexcept {
         case LifecycleState::Active: return "Active";
         case LifecycleState::Superseded: return "Superseded";
         case LifecycleState::KnockedOut: return "KnockedOut";
+        case LifecycleState::CandidateQuarantined: return "CandidateQuarantined";
     }
     return "Unknown";
 }
@@ -725,6 +727,12 @@ struct RTVal {
         RTVal v; v.arity = k; v.lanes = {a, b, c, d}; return v;
     }
 };
+struct ExecCtx {
+    uint64_t ticks{0};
+    uint64_t tick_budget{50000000ULL};
+    int32_t  status{0}; // 0=Ok, 1=TrapOverflow, 2=TrapFuel, 3=TrapVariant, 4=TrapInvalid
+    int32_t  call_depth{0};
+};
 constexpr __int128 kI128Max = static_cast<__int128>((~static_cast<unsigned __int128>(0)) >> 1);
 constexpr __int128 kI128Min = -kI128Max - 1;
 constexpr int64_t kSafeI64Min = -std::numeric_limits<int64_t>::max();
@@ -750,16 +758,16 @@ inline bool rt_mul(__int128 a, __int128 b, __int128& out) {
               : static_cast<__int128>(p);
     return true;
 }
-inline __int128 rt_ediv(__int128 a, __int128 b, bool& ok) {
+inline __int128 rt_ediv(__int128 a, __int128 b, ExecCtx& ctx) {
     if (b == 0) return 0;
-    if (a == kI128Min && b == -1) { ok = false; return 0; }
+    if (a == kI128Min && b == -1) { ctx.status = 1; return 0; }
     __int128 q = a / b, r = a % b;
     if (r < 0) q += (b > 0) ? -1 : 1;
     return q;
 }
-inline __int128 rt_emod(__int128 a, __int128 b, bool& ok) {
+inline __int128 rt_emod(__int128 a, __int128 b, ExecCtx& ctx) {
     if (b == 0) return 0;
-    if (a == kI128Min && b == -1) { ok = false; return 0; }
+    if (a == kI128Min && b == -1) { ctx.status = 1; return 0; }
     __int128 r = a % b;
     if (r < 0) r += (b > 0) ? b : -b;
     return r;
@@ -779,9 +787,13 @@ inline __int128 rt_shr(__int128 a, __int128 b) {
 inline std::string emit_cpp_node(
     const AstProgram& prog, int32_t idx, int& tmp_counter,
     const std::string& indent, std::ostringstream& stmts) {
-    if (idx < 0 || static_cast<size_t>(idx) >= prog.nodes.size()) return "RTVal::scalar(0)";
+    if (idx < 0 || static_cast<size_t>(idx) >= prog.nodes.size()) {
+        stmts << indent << "ctx.status = 4; return RTVal::scalar(0);\n";
+        return "RTVal::scalar(0)";
+    }
     const AstNode& nd = prog.nodes[static_cast<size_t>(idx)];
     auto fresh = [&]() { return std::string("t") + std::to_string(tmp_counter++); };
+    stmts << indent << "if (++ctx.ticks > ctx.tick_budget) { ctx.status = 2; return RTVal::scalar(0); }\n";
 
     switch (nd.op) {
         case AstOp::Lit: {
@@ -790,8 +802,12 @@ inline std::string emit_cpp_node(
             return v;
         }
         case AstOp::Var: {
+            if (nd.aux >= 16) {
+                stmts << indent << "ctx.status = 4; return RTVal::scalar(0);\n";
+                return "RTVal::scalar(0)";
+            }
             std::string v = fresh();
-            stmts << indent << "RTVal " << v << " = s[" << static_cast<int>(nd.aux & 15) << "];\n";
+            stmts << indent << "RTVal " << v << " = s[" << static_cast<int>(nd.aux) << "];\n";
             return v;
         }
         case AstOp::ArrLoad: {
@@ -808,11 +824,11 @@ inline std::string emit_cpp_node(
             std::string v = fresh();
             stmts << indent << "__int128 " << v << "_x = 0;\n";
             switch (static_cast<AluOp>(nd.aux)) {
-                case AluOp::Add: stmts << indent << "if (!rt_add(" << va << ".lanes[0], " << vb << ".lanes[0], " << v << "_x)) { ok = false; return RTVal::scalar(0); }\n"; break;
-                case AluOp::Sub: stmts << indent << "if (!rt_sub(" << va << ".lanes[0], " << vb << ".lanes[0], " << v << "_x)) { ok = false; return RTVal::scalar(0); }\n"; break;
-                case AluOp::Mul: stmts << indent << "if (!rt_mul(" << va << ".lanes[0], " << vb << ".lanes[0], " << v << "_x)) { ok = false; return RTVal::scalar(0); }\n"; break;
-                case AluOp::Div: stmts << indent << v << "_x = rt_ediv(" << va << ".lanes[0], " << vb << ".lanes[0], ok); if (!ok) return RTVal::scalar(0);\n"; break;
-                case AluOp::Mod: stmts << indent << v << "_x = rt_emod(" << va << ".lanes[0], " << vb << ".lanes[0], ok); if (!ok) return RTVal::scalar(0);\n"; break;
+                case AluOp::Add: stmts << indent << "if (!rt_add(" << va << ".lanes[0], " << vb << ".lanes[0], " << v << "_x)) { ctx.status = 1; return RTVal::scalar(0); }\n"; break;
+                case AluOp::Sub: stmts << indent << "if (!rt_sub(" << va << ".lanes[0], " << vb << ".lanes[0], " << v << "_x)) { ctx.status = 1; return RTVal::scalar(0); }\n"; break;
+                case AluOp::Mul: stmts << indent << "if (!rt_mul(" << va << ".lanes[0], " << vb << ".lanes[0], " << v << "_x)) { ctx.status = 1; return RTVal::scalar(0); }\n"; break;
+                case AluOp::Div: stmts << indent << v << "_x = rt_ediv(" << va << ".lanes[0], " << vb << ".lanes[0], ctx); if (ctx.status != 0) return RTVal::scalar(0);\n"; break;
+                case AluOp::Mod: stmts << indent << v << "_x = rt_emod(" << va << ".lanes[0], " << vb << ".lanes[0], ctx); if (ctx.status != 0) return RTVal::scalar(0);\n"; break;
                 case AluOp::BitAnd: stmts << indent << v << "_x = static_cast<__int128>(static_cast<unsigned __int128>(" << va << ".lanes[0]) & static_cast<unsigned __int128>(" << vb << ".lanes[0]));\n"; break;
                 case AluOp::BitXor: stmts << indent << v << "_x = static_cast<__int128>(static_cast<unsigned __int128>(" << va << ".lanes[0]) ^ static_cast<unsigned __int128>(" << vb << ".lanes[0]));\n"; break;
                 case AluOp::Shr: stmts << indent << v << "_x = rt_shr(" << va << ".lanes[0], " << vb << ".lanes[0]);\n"; break;
@@ -820,6 +836,7 @@ inline std::string emit_cpp_node(
                 case AluOp::Le: stmts << indent << v << "_x = (" << va << ".lanes[0] <= " << vb << ".lanes[0]) ? 1 : 0;\n"; break;
                 case AluOp::Eq: stmts << indent << v << "_x = (" << va << ".lanes[0] == " << vb << ".lanes[0]) ? 1 : 0;\n"; break;
                 case AluOp::Ne: stmts << indent << v << "_x = (" << va << ".lanes[0] != " << vb << ".lanes[0]) ? 1 : 0;\n"; break;
+                default: stmts << indent << "ctx.status = 4; return RTVal::scalar(0);\n"; break;
             }
             stmts << indent << "RTVal " << v << " = RTVal::scalar(" << v << "_x);\n";
             return v;
@@ -843,9 +860,13 @@ inline std::string emit_cpp_node(
             return v;
         }
         case AstOp::Let: {
+            if (nd.aux >= 16) {
+                stmts << indent << "ctx.status = 4; return RTVal::scalar(0);\n";
+                return "RTVal::scalar(0)";
+            }
             std::string vv = emit_cpp_node(prog, nd.ch[0], tmp_counter, indent, stmts);
             std::string sv = fresh() + "_save";
-            uint8_t slot = nd.aux & 15;
+            uint8_t slot = nd.aux;
             stmts << indent << "RTVal " << sv << " = s[" << static_cast<int>(slot) << "]; s[" << static_cast<int>(slot) << "] = " << vv << ";\n";
             std::string bv = emit_cpp_node(prog, nd.ch[1], tmp_counter, indent, stmts);
             stmts << indent << "s[" << static_cast<int>(slot) << "] = " << sv << ";\n";
@@ -865,17 +886,20 @@ inline std::string emit_cpp_node(
             return v;
         }
         case AstOp::ForRange: {
+            if (nd.aux >= 15) {
+                stmts << indent << "ctx.status = 4; return RTVal::scalar(0);\n";
+                return "RTVal::scalar(0)";
+            }
             std::string vlo = emit_cpp_node(prog, nd.ch[0], tmp_counter, indent, stmts);
             std::string vhi = emit_cpp_node(prog, nd.ch[1], tmp_counter, indent, stmts);
             std::string vinit = emit_cpp_node(prog, nd.ch[2], tmp_counter, indent, stmts);
-            uint8_t si = std::min<uint8_t>(nd.aux, 14);
+            uint8_t si = nd.aux;
             uint8_t ss = si + 1;
             std::string v = fresh();
             stmts << indent << "RTVal " << v << " = " << vinit << ";\n";
             stmts << indent << "RTVal " << v << "_si = s[" << static_cast<int>(si) << "], " << v << "_ss = s[" << static_cast<int>(ss) << "];\n";
-            stmts << indent << "uint64_t " << v << "_guard = 0;\n";
             stmts << indent << "for (__int128 " << v << "_i = " << vlo << ".lanes[0]; " << v << "_i <= " << vhi << ".lanes[0]; ++" << v << "_i) {\n";
-            stmts << indent << "  if (++" << v << "_guard > 50000000ULL) { ok = false; s[" << static_cast<int>(si) << "] = " << v << "_si; s[" << static_cast<int>(ss) << "] = " << v << "_ss; return RTVal::scalar(0); }\n";
+            stmts << indent << "  if (++ctx.ticks > ctx.tick_budget) { ctx.status = 2; s[" << static_cast<int>(si) << "] = " << v << "_si; s[" << static_cast<int>(ss) << "] = " << v << "_ss; return RTVal::scalar(0); }\n";
             stmts << indent << "  s[" << static_cast<int>(si) << "] = RTVal::scalar(" << v << "_i);\n";
             stmts << indent << "  s[" << static_cast<int>(ss) << "] = " << v << ";\n";
             std::string bv = emit_cpp_node(prog, nd.ch[3], tmp_counter, indent + "  ", stmts);
@@ -885,24 +909,27 @@ inline std::string emit_cpp_node(
             return v;
         }
         case AstOp::WhileLoop: {
+            if (nd.aux >= 16) {
+                stmts << indent << "ctx.status = 4; return RTVal::scalar(0);\n";
+                return "RTVal::scalar(0)";
+            }
             std::string vinit = emit_cpp_node(prog, nd.ch[1], tmp_counter, indent, stmts);
-            uint8_t ss = nd.aux & 15;
+            uint8_t ss = nd.aux;
             std::string v = fresh();
             stmts << indent << "RTVal " << v << " = " << vinit << ";\n";
             stmts << indent << "RTVal " << v << "_ss = s[" << static_cast<int>(ss) << "];\n";
-            stmts << indent << "uint64_t " << v << "_guard = 0;\n";
             stmts << indent << "while (true) {\n";
-            stmts << indent << "  if (++" << v << "_guard > 50000000ULL) { ok = false; s[" << static_cast<int>(ss) << "] = " << v << "_ss; return RTVal::scalar(0); }\n";
+            stmts << indent << "  if (++ctx.ticks > ctx.tick_budget) { ctx.status = 2; s[" << static_cast<int>(ss) << "] = " << v << "_ss; return RTVal::scalar(0); }\n";
             stmts << indent << "  s[" << static_cast<int>(ss) << "] = " << v << ";\n";
             std::string cv = emit_cpp_node(prog, nd.ch[0], tmp_counter, indent + "  ", stmts);
             stmts << indent << "  if (" << cv << ".lanes[0] == 0) break;\n";
             if (nd.ch[3] >= 0) {
                 std::string vb = emit_cpp_node(prog, nd.ch[3], tmp_counter, indent + "  ", stmts);
-                stmts << indent << "  if (" << vb << ".lanes[0] < 0) { ok = false; s[" << static_cast<int>(ss) << "] = " << v << "_ss; return RTVal::scalar(0); }\n";
+                stmts << indent << "  if (" << vb << ".lanes[0] < 0) { ctx.status = 3; s[" << static_cast<int>(ss) << "] = " << v << "_ss; return RTVal::scalar(0); }\n";
                 std::string nv = emit_cpp_node(prog, nd.ch[2], tmp_counter, indent + "  ", stmts);
                 stmts << indent << "  s[" << static_cast<int>(ss) << "] = " << nv << ";\n";
                 std::string va = emit_cpp_node(prog, nd.ch[3], tmp_counter, indent + "  ", stmts);
-                stmts << indent << "  if (!(" << va << ".lanes[0] < " << vb << ".lanes[0])) { ok = false; s[" << static_cast<int>(ss) << "] = " << v << "_ss; return RTVal::scalar(0); }\n";
+                stmts << indent << "  if (!(" << va << ".lanes[0] < " << vb << ".lanes[0])) { ctx.status = 3; s[" << static_cast<int>(ss) << "] = " << v << "_ss; return RTVal::scalar(0); }\n";
                 stmts << indent << "  " << v << " = " << nv << ";\n";
             } else {
                 std::string nv = emit_cpp_node(prog, nd.ch[2], tmp_counter, indent + "  ", stmts);
@@ -913,16 +940,25 @@ inline std::string emit_cpp_node(
             return v;
         }
         case AstOp::CallOrgan: {
+            if (nd.organ_id < 0) {
+                stmts << indent << "ctx.status = 4; return RTVal::scalar(0);\n";
+                return "RTVal::scalar(0)";
+            }
             uint8_t argc = std::min<uint8_t>(nd.aux, 4);
             std::string args[4];
             for (uint8_t i = 0; i < argc; ++i) args[i] = emit_cpp_node(prog, nd.ch[i], tmp_counter, indent, stmts);
             std::string v = fresh();
+            stmts << indent << "if (ctx.call_depth > 24) { ctx.status = 4; return RTVal::scalar(0); }\n";
+            stmts << indent << "++ctx.call_depth;\n";
             stmts << indent << "RTVal " << v << " = organ_" << nd.organ_id << "(";
             for (uint8_t i = 0; i < argc; ++i) stmts << args[i] << ", ";
-            stmts << "arr, n, ok); if (!ok) return RTVal::scalar(0);\n";
+            stmts << "arr, n, ctx);\n";
+            stmts << indent << "--ctx.call_depth;\n";
+            stmts << indent << "if (ctx.status != 0) return RTVal::scalar(0);\n";
             return v;
         }
     }
+    stmts << indent << "ctx.status = 4; return RTVal::scalar(0);\n";
     return "RTVal::scalar(0)";
 }
 
@@ -932,9 +968,9 @@ inline std::string emit_cpp_organ_fn(const OrganPayload& org) {
     for (uint8_t i = 0; i < org.ast.param_argc; ++i) {
         fn << "RTVal p" << static_cast<int>(i) << ", ";
     }
-    fn << "const int64_t* arr, int32_t n, bool& ok) {\n";
+    fn << "const int64_t* arr, int32_t n, ExecCtx& ctx) {\n";
     fn << "  std::array<RTVal, 16> s{};\n";
-    for (uint8_t i = 0; i < org.ast.param_argc; ++i) {
+    for (uint8_t i = 0; i < std::min<uint8_t>(org.ast.param_argc, 8); ++i) {
         fn << "  s[" << static_cast<int>(i) << "] = p" << static_cast<int>(i) << ";\n";
     }
     fn << "  s[15] = RTVal::scalar(static_cast<__int128>(n));\n";

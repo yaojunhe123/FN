@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""FN v2.3-Final — Self-Contained Phase 0 Builder, Cold-Replay & Forensic Verifier.
+"""FN v2.3-Final — Self-Contained Phase 0 Builder, Cold-Replay, Round-2 Regression & Verifier.
 Does NOT run any Phase I CF/Mathematica training! Stops after verifying all remediated Phase 0 gates."""
 
 import hashlib
@@ -110,7 +110,7 @@ def main() -> int:
     )
     manifest = {
         "schema_version": "FN-v2.3-Final",
-        "phase": "Phase_0_Infrastructure_Gate_Remediated",
+        "phase": "Phase_0_Infrastructure_Gate_Round2_Remediated",
         "files": [
             {"path": p.relative_to(REPO_ROOT).as_posix(), "sha256": sha256_file(p), "bytes": p.stat().st_size}
             for p in source_files
@@ -122,7 +122,12 @@ def main() -> int:
     const_sha_lines = [f"{sha256_file(p)}  {p.name}" for p in const_entries]
     (CONST_DIR / "constitution.sha256").write_text("\n".join(const_sha_lines) + "\n", encoding="utf-8")
 
-    # 3. Compile Phase 0 Binaries cleanly (ASan+UBSan and -O3 -Werror)
+    # 3. Compile Phase 0 Binaries & OS Confinement Guard Cleanly
+    run_cmd([
+        "g++", "-std=c++20", "-O3", "-shared", "-fPIC", "-Wall", "-Wextra", "-Werror",
+        "fn_phase0/src/learner_sandbox_preload.cpp", "-ldl", "-o", "fn_phase0/bin/libfn_learner_guard.so"
+    ], "Compile OS Confinement LD_PRELOAD Guard")
+
     asan_bin = Path("fn_phase0/bin/run_phase0_fixture_asan")
     run_cmd([
         "g++", "-std=c++20", "-O1", "-g", "-fsanitize=address,undefined", "-fno-omit-frame-pointer",
@@ -132,10 +137,12 @@ def main() -> int:
     ], "Compile ASan+UBSan Fixture Sanity")
 
     targets = [
+        ("fn_phase0/bin/learner_sandbox_probe", "fn_phase0/src/learner_sandbox_probe.cpp"),
         ("fn_phase0/bin/build_phase0_s00", "fn_phase0/src/build_phase0_s00.cpp"),
         ("fn_phase0/bin/run_phase0_fixture_test", "fn_phase0/tests_quarantined/run_phase0_fixture_test.cpp"),
         ("fn_phase0/bin/replay_events_cold", "fn_phase0/src/replay_events_cold.cpp"),
         ("fn_phase0/bin/verify_phase0_coldstart", "fn_phase0/src/verify_phase0_coldstart.cpp"),
+        ("fn_phase0/bin/run_round2_counterexample_regressions", "fn_phase0/src/run_round2_counterexample_regressions.cpp"),
     ]
     for out_bin, src in targets:
         run_cmd([
@@ -149,47 +156,49 @@ def main() -> int:
     run_cmd([str(asan_bin), "FN_Experiment"], "Verify Fixture CoW Appends under ASan + UBSan")
     run_cmd(["./fn_phase0/bin/run_phase0_fixture_test", "FN_Experiment"], "Regenerate Release Fixture Snapshot")
     run_cmd(["./fn_phase0/bin/replay_events_cold", "FN_Experiment"], "Independent Cold OS-Process Disk Event Replay")
-    run_cmd(["./fn_phase0/bin/verify_phase0_coldstart", "FN_Experiment"], "Independent 10-Gate Cold-Start + CoW Fault + Live Lean Verifier")
+    run_cmd(["./fn_phase0/bin/verify_phase0_coldstart", "FN_Experiment"], "Independent 10-Gate Cold-Start + 7 CoW Fault + Universal Lean Verifier")
+    run_cmd(["./fn_phase0/bin/run_round2_counterexample_regressions", "FN_Experiment"], "Run Round-2 CE-01..CE-09 Counterexample Regressions")
     run_cmd(["python3", "fn_phase0/audit_phase0_provenance.py"], "10-Surface Provenance, Cleanroom & IP Audit")
 
     # 5. Write Remediation & Submission Package Docs (leaving constitution/ untouched!)
-    pkg = """# FN v2.3-Final — Phase 0 工程证据送审总包（红队整改复验版）
+    pkg = r"""# FN v2.3-Final — Phase 0 工程证据送审总包（第二轮红队复验版）
 
-本目录严格遵循 **Phase 0 准入边界** 构建，**尚未启动任何 Phase I 正式学习实验**。针对提交 `f95e2358b8b9835934c832fc61876a6282e845d5` 红队审查提出的 6 项 P0 阻断缺陷与 10 项整改指令已全部落实并经冷进程与 Live Lean 4.36 核查通过。
+本目录严格遵循 **Phase 0 准入边界** 构建，**尚未启动任何 Phase I 正式学习实验**。针对 `f95e235` 第一轮与 `2a325e7` 第二轮红队审查指出的全部 P0 阻断缺陷与 P1 重大问题已完成外科手术式修复，并附带 `CE-01`..`CE-09` 可复现反例回归证据。
 
 ## 实物证据索引
 
-1. **物理隔离的 HELD-OUT 裁判端**：[`held_out_referee/referee_task_theorems.lean`](../../held_out_referee/referee_task_theorems.lean) & [`task_domain_specs.json`](../../held_out_referee/task_domain_specs.json)（已从干净宪法彻底迁出 S04 极点修正公式与四次凸域定理）
-2. **S00 先天干净白盒快照**：[`S00_initial/whitebox_report.html`](S00_initial/whitebox_report.html)（`0` 任务器官、`0` 学习器器官、`0` 定律、`42` 项白盒文件）
-3. **隔离沙箱 CoW 演进前后快照与五维差分**：[`quarantined_fixture_sandbox/`](quarantined_fixture_sandbox/fixture_diff/structure_diff.svg)（基于 POSIX `O_RDWR` + `fsync` 真正追加写，`S00 -> fixture_pre -> fixture_post` 物理前缀页逐字节不可变）
-4. **CoW 崩溃/篡改/超限故障注入报告（5/5 PASS）**：[`COW_FAULT_INJECTION_REPORT.md`](COW_FAULT_INJECTION_REPORT.md)（[`cow_fault_injection_report.json`](cow_fault_injection_report.json)）
-5. **独立冷进程纯磁盘事件重放报告**：[`EVENT_REPLAY_REPORT.md`](EVENT_REPLAY_REPORT.md)（[`event_replay_report.json`](event_replay_report.json)）——由独立进程 [`replay_events_cold.cpp`](../../fn_phase0/src/replay_events_cold.cpp) 仅读取磁盘 `S00` 与 `event_stream.jsonl` 全载荷重放校验 `strict_equals`
-6. **独立冷启动 10 项功能验收报告（含 Live Lean 内核验证）**：[`COLD_START_RECOVERY_REPORT.md`](COLD_START_RECOVERY_REPORT.md)（[`cold_start_recovery_report.json`](cold_start_recovery_report.json)）
-7. **Bare Lean 4.36.0 11-AST 128-bit 语义与 14 段全状态无前缀编解码证明**：[`primitive_semantics.lean`](../constitution/primitive_semantics.lean)、[`kraft_prefix_free_proof.lean`](../constitution/kraft_prefix_free_proof.lean) 及 [`lean_proof_verification_log.json`](lean_proof_verification_log.json)
-8. **全量源码、环境与十面合规审计报告**：[`SOURCE_AUDIT_REPORT.md`](SOURCE_AUDIT_REPORT.md)、[`source_manifest.json`](../constitution/source_manifest.json)、[`environment_manifest.json`](../constitution/environment_manifest.json)
+1. **第二轮红队反例复现与修复回归报告（9/9 PASS）**：[`ROUND2_COUNTEREXAMPLE_REGRESSION_REPORT.md`](ROUND2_COUNTEREXAMPLE_REGRESSION_REPORT.md)（[`round2_counterexample_regression_report.json`](round2_counterexample_regression_report.json)）
+2. **红队整改总表**：[`PHASE0_REMEDIATION_VERIFICATION_REPORT.md`](PHASE0_REMEDIATION_VERIFICATION_REPORT.md)
+3. **物理隔离 HELD-OUT 裁判与 OS 沙箱负向阻断**：[`held_out_referee/referee_task_theorems.lean`](../../held_out_referee/referee_task_theorems.lean) + [`learner_sandbox_preload.cpp`](../../fn_phase0/src/learner_sandbox_preload.cpp)
+4. **S00 先天干净白盒快照**：[`S00_initial/whitebox_report.html`](S00_initial/whitebox_report.html)（含 `phiS` 全量 14 段 Lean $\leftrightarrow$ C++ 比特一致性验证）
+5. **隔离沙箱 4 角色拓扑演进前后快照与差分**：[`quarantined_fixture_sandbox/`](quarantined_fixture_sandbox/fixture_diff/structure_diff.svg)（仅作 Phase 0 工程就绪探针，明确标注非科研学习结论）
+6. **CoW 崩溃/fsync失败/跨层篡改故障注入报告（7/7 PASS）**：[`COW_FAULT_INJECTION_REPORT.md`](COW_FAULT_INJECTION_REPORT.md)（[`cow_fault_injection_report.json`](cow_fault_injection_report.json)）
+7. **独立冷进程纯磁盘事件重放报告**：[`EVENT_REPLAY_REPORT.md`](EVENT_REPLAY_REPORT.md)（[`event_replay_report.json`](event_replay_report.json)）
+8. **独立冷启动 10 项验收（含独立归纳规范全域 Lean 证明与严格逻辑负向拒绝）**：[`COLD_START_RECOVERY_REPORT.md`](COLD_START_RECOVERY_REPORT.md)（[`cold_start_recovery_report.json`](cold_start_recovery_report.json)）
+9. **Bare Lean 4.36.0 机器语义与全字段 1-to-1 无前缀编码证明**：[`primitive_semantics.lean`](../constitution/primitive_semantics.lean)、[`kraft_prefix_free_proof.lean`](../constitution/kraft_prefix_free_proof.lean)
+10. **十面溯源、脱敏、源码与环境冻结台账**：[`SOURCE_AUDIT_REPORT.md`](SOURCE_AUDIT_REPORT.md)、[`source_manifest.json`](../constitution/source_manifest.json)、[`environment_manifest.json`](../constitution/environment_manifest.json)
 """
     (DELIV_DIR / "PHASE0_SUBMISSION_PACKAGE.md").write_text(pkg, encoding="utf-8")
 
-    rem = """# Phase 0 Red-Team Remediation Verification Matrix (Post `f95e235`)
+    rem = """# Phase 0 Round-2 Red-Team Remediation Matrix (Post `2a325e7`)
 
-| # | Red-Team Directive | Concrete Fix Implemented | Independent Verification Gate |
-| :---: | :--- | :--- | :--- |
-| 1 | Isolate S04 & task lemmas out of Cleanroom constitution | Moved `totalInvMod`, `s04SingularityCheck`, `quartic_convex_safe_domain_bound`, and `quartic_safe_domain` into [`held_out_referee/`](../../held_out_referee/referee_task_theorems.lean) | `S1_cleanroom_constitution_no_answer_leak=0` & Gate 9 `PASS` |
-| 2 | True persistent append-only CoW (forbid `O_TRUNC` rewrite) + crash tests | Rewrote [`fn_page_store.hpp`](../../fn_phase0/include/fn_page_store.hpp) with POSIX `open(O_RDWR)` / `pwrite` / `fsync` Barriers 1 & 2 and unlimited chained `FnDirPage` | [`COW_FAULT_INJECTION_REPORT.md`](COW_FAULT_INJECTION_REPORT.md) (`5/5 PASS`) & Gate 10 physical page-prefix check |
-| 3 | Full lossless `OrganomeState` serialization (`decode(encode(S)) == S`) | Extended [`kraft_codec.hpp`](../../fn_phase0/include/kraft_codec.hpp) & [`kraft_prefix_free_proof.lean`](../constitution/kraft_prefix_free_proof.lean) across all 14 state sections with `strict_equals` | Gate 2, Gate 6 (`strict_equals=PASS` + 4-field perturbation check), & Bare Lean `full_organome_code_prefix_free` |
-| 4 | Cold OS-process event replay from disk payloads only | Added `payload_kraft_hex` + `event_stream.kraft.bin` & standalone [`replay_events_cold.cpp`](../../fn_phase0/src/replay_events_cold.cpp) | `COLD_DISK_EVENT_REPLAY` ([`EVENT_REPLAY_REPORT.md`](EVENT_REPLAY_REPORT.md)) `pre_strict_eq=PASS`, `post_strict_eq=PASS` |
-| 5 | Complete 11-AST & 12-ALU 128-bit Lean + C++ machine semantics | Fixed C++ `BitAnd`/`BitXor` to `unsigned __int128` (`2^80 & 2^80 = 2^80`) and proved structural `evalNode`/`evalProgram` across all 11 AST constructors in Bare Lean | [`primitive_semantics.lean`](../constitution/primitive_semantics.lean) (`-DwarningAsError=true`, `0` sorry) & Gate 3 |
-| 6 | Live Bare Lean kernel check on binary-decoded ASTs | `verify_phase0_coldstart.cpp` renders decoded `.fngenome` ASTs into Lean and runs `lean -DwarningAsError=true` (+ negative tamper rejection test) | Gate 7 (`live_lean_verified_organs=PASS`, `negative_tamper_rejected=PASS`) |
-| 7 | Evolvable executable `LearnerOrgan` AST network (no hardcoded probe switches) | Removed all 5 `bool probe_*` fields; replaced with `LearnerOrgan`, `LearnerTopologyEdge`, and `run_deterministic_learner_search_probe` | Executed in `executable.so` & VM (Gate 3) + 8D Capability D6/D8 |
-| 8 | Functional 10-gate cold verifier (no string-existence / stub booleans) | Rewrote all 10 gates in [`verify_phase0_coldstart.cpp`](../../fn_phase0/src/verify_phase0_coldstart.cpp) + added `SplitMix64` determinism & DAG integrity checks | [`COLD_START_RECOVERY_REPORT.md`](COLD_START_RECOVERY_REPORT.md) (`S00=10/10`, `fixture_pre=10/10`, `fixture_post=10/10`) |
-| 9 | Eliminate placeholder white-box outputs & upgrade 8D profile | Replaced all empty stubs with real `budget_trace.jsonl`, `negative_transfer.jsonl`, `hypothesis_graph.json`, `evidence_chains_triad.json`, and 8D `capability_profile.json` | Gate 1 non-placeholder check (`PASS`) |
-| 10 | Freeze complete scripts, build env & source hashes | Froze `source_manifest.json`, `environment_manifest.json`, `referee_manifest.json`, and `constitution.sha256` before execution | `S10` audit & Gate 5 (`PASS`) |
+| Finding | Counterexample / Defect Fixed | Verification Proof & Artifact |
+| :--- | :--- | :--- |
+| **P0-01** | Split `FiniteSemanticConformance` from `UniversalDomainSpecProof` vs independent inductive spec `indepSumRec`; reject cheating `{1,5,10}` ASTs; strict negative check requires Lean logical failure (`tactic decide failed`), NOT syntax error | Gate 7 (`finite_conf=PASS`, `universal_domain_spec=PASS`, `strict_logical_neg_reject=PASS`) & [`CE-01`](ROUND2_COUNTEREXAMPLE_REGRESSION_REPORT.md) |
+| **P0-02** | `OrganCommitted`/`OperatorSynthesized` enter strictly as `CandidateQuarantined` and throw `ProofGateViolation` if attempting unverified routing; `ProofAccepted` validates obligations+hashes+domain guard before `Active`; `StructureSuperseded` requires certified `Active` target | Gate 8 (`proof_gate=PASS`) & [`CE-02`](ROUND2_COUNTEREXAMPLE_REGRESSION_REPORT.md) |
+| **P0-03** | Replaced all 5 `List ByteList` abstractions in [`kraft_prefix_free_proof.lean`](../constitution/kraft_prefix_free_proof.lean) with exact field-for-field `QuotientCode`, `CounterexampleCode`, `ProvenanceCode`, `BudgetEntryCode`, `NegTransferCode`, `LearnerEdgeCode`, and 11x 10-bit `opWeights`; proved `encodeFullOrganome phiS = cppBits` in Bare Lean | Gate 6 (`lean_eq_cpp=PASS`) & [`CE-03`](ROUND2_COUNTEREXAMPLE_REGRESSION_REPORT.md) (14-section non-empty witness) |
+| **P0-04** | Eliminated `std::max(0, rt.active_organ_id)` bug (`active_organ_id == -1` returns `status=4 TrapInvalid`); unified native `generated.cpp` with `CheckedInt128` VM via `ExecCtx` (global node+loop fuel, slot checks, 0..8 params, tuple return lanes, `eval_routed_task`) | Gate 3 (`unified_ticks_and_trap_contract=PASS`) & [`CE-04`](ROUND2_COUNTEREXAMPLE_REGRESSION_REPORT.md) |
+| **P0-05** | `encode_active_computational_core` bills transitively reachable `CallOrgan` dependencies (including `Superseded` targets), fallback routes, laws, accepted algebras/quotients, active `LearnerOrgan`s, `LearnerTopologyEdge`s, stage, guidance bit, and all 11 `op_prior_weights` | Gate 6 (`active_mdl_billed=PASS`) & [`CE-05`](ROUND2_COUNTEREXAMPLE_REGRESSION_REPORT.md) |
+| **P1-01** | Added `fsync_checked` error propagation across all CoW barriers + cross-layer verification matching every independent WriteOnce organ blob AST, status dir, and routing dir against decoded state | [`COW_FAULT_INJECTION_REPORT.md`](COW_FAULT_INJECTION_REPORT.md) (`F6`, `F7` **7/7 PASS**) & [`CE-06`](ROUND2_COUNTEREXAMPLE_REGRESSION_REPORT.md) |
+| **P1-02** | Wired all 4 `LearnerOrganRole`s (`Extractor -> Macro, Filter, Scorer`) strictly via live `LearnerTopologyEdge` routing in `run_deterministic_learner_search_probe` | Gate 4 (`edges=3`, `macros=10`, `pruned>0`) & [`CE-07`](ROUND2_COUNTEREXAMPLE_REGRESSION_REPORT.md) |
+| **P1-03** | Separated engineering readiness probes (`ENG_P1..ENG_P8`, labeled `PHASE0_ENGINEERING_HARNESS_READINESS_ONLY`) and upgraded `ENG_P5_RewriteLawEquivalence` to multi-point hole-substituted trace checks | Gate 1 & [`CE-08`](ROUND2_COUNTEREXAMPLE_REGRESSION_REPORT.md) |
+| **P1-04** | Built real OS path-confinement guard ([`libfn_learner_guard.so`](../../fn_phase0/src/learner_sandbox_preload.cpp)) + negative-access probe binary verifying `EACCES` on `held_out_referee/`, `tests_quarantined/`, and sibling `exp2` | Gate 9 (`os_guard_denied_referee_and_fixtures=PASS`) & [`CE-09`](ROUND2_COUNTEREXAMPLE_REGRESSION_REPORT.md) |
 """
     (DELIV_DIR / "PHASE0_REMEDIATION_VERIFICATION_REPORT.md").write_text(rem, encoding="utf-8")
 
-    # Run audit one final time after writing submission docs
+    # Run final 10-surface audit after writing submission docs
     run_cmd(["python3", "fn_phase0/audit_phase0_provenance.py"], "Final 10-Surface Audit after Packaging")
-    print("\nALL REMEDIATED PHASE 0 GATES COMPLETED SUCCESSFULLY. READY FOR REVIEW.")
+    print("\nALL ROUND-2 REMEDIATED PHASE 0 GATES AND CE-01..CE-09 REGRESSIONS PASSED. READY FOR REVIEW.")
     return 0
 
 

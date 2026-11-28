@@ -1,6 +1,9 @@
 **/fn_phase0/bin/
 **/verify_coldstart
 **/replay_cold
+**/round2_regressions
+**/learner_sandbox_probe
+**/libfn_learner_guard.so
 __pycache__/
 *.pyc
 *.olean

@@ -5,3 +5,5 @@
 - **F3_SuperblockRollbackFallback** (Corrupted Newer Superblock Falls Back to Prior Valid Slot): **PASS** (`recovered_tx_seq=1 expected=1`)
 - **F4_DataBitFlipRejection** (Silent Bit-Flip in Committed Data Page Rejected by CRC32+SHA): **PASS** (`corruption cleanly rejected`)
 - **F5_UnlimitedChainedDirectory** (1500-Entry Chained CoW Directory (>1018 Cap) Lossless): **PASS** (`status_entries=1500 route_entries=1500`)
+- **F6_FsyncBarrierFailureRollback** (fsync Failure Throws Exception & Leaves Prior Superblock Intact): **PASS** (`threw=true recovered_tx=1`)
+- **F7_CrossLayerOrganAstDesyncRejection** (Independent L2 Organ Extent AST vs Full State Desync Rejected): **PASS** (`cross-layer desync cleanly rejected`)

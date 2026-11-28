@@ -1,6 +1,6 @@
 {
   "certificates": [
-    {"cert_id": "CERT_FIX_0", "subject": "organ#0", "ast_sha256": "f4b662d077bf49ceebcee0eb7e4a434e660b8b06fca0151e8d8d812efd4977da", "SemanticCert": true, "SafetyCert": true, "TerminationCert": true, "ResourceCert": false, "resource_tick_bound": 0, "domain_guard": "p0<=1e4", "lean_theorem": "FNConstitutional.for_loop_sum_10_exact", "cert_sha256": "da12e6fb6ffae8df9ee4f3daf49c1a1e1787b5c759b5864ca2cc49d4d401f6b9"},
-    {"cert_id": "CERT_FIX_1", "subject": "organ#1", "ast_sha256": "45d7fa84472dc2222ddab486150dfa51d1ce2cd8e6f0547fcaa784b0bfa182c1", "SemanticCert": true, "SafetyCert": true, "TerminationCert": true, "ResourceCert": true, "resource_tick_bound": 6, "domain_guard": "0<=p0<=1e9", "lean_theorem": "FNConstitutional.for_loop_sum_10_exact", "cert_sha256": "04513a00525c0de9f59e65934bf2156bd7e28cf50450cfbe79f3a84f67c2f2d4"}
+    {"cert_id": "CERT_FIX_0", "subject": "organ#0", "ast_sha256": "f4b662d077bf49ceebcee0eb7e4a434e660b8b06fca0151e8d8d812efd4977da", "SemanticCert": true, "SafetyCert": true, "TerminationCert": true, "ResourceCert": false, "resource_tick_bound": 100000, "domain_guard": "0<=p0<=10000", "lean_theorem": "FNFixtureSpec.organ0_universal_domain_proof", "cert_sha256": "82002bec549360c3fc6182e4315e8c1faf03246e567e11052c50a7621964ac67"},
+    {"cert_id": "CERT_FIX_1", "subject": "organ#1", "ast_sha256": "45d7fa84472dc2222ddab486150dfa51d1ce2cd8e6f0547fcaa784b0bfa182c1", "SemanticCert": true, "SafetyCert": true, "TerminationCert": true, "ResourceCert": true, "resource_tick_bound": 6, "domain_guard": "0<=p0<=1e9", "lean_theorem": "FNFixtureSpec.organ1_universal_domain_proof", "cert_sha256": "ded3346abd66596524447a49859a5be025f4b0d92c8c54d70a677b114e9c9781"}
   ]
 }

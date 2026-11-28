@@ -1,8 +1,9 @@
 /-
-  FN-v2.3-Final Exact Full-State Prefix-Free Kraft Codec & Remaining-Bitstream Proof
+  FN-v2.3-Final Exact 1-to-1 Full-State Prefix-Free Kraft Codec Proof
   Bare Lean 4.36.0: 0 `import`, 0 `sorry`, `-DwarningAsError=true`.
-  Covers ALL 14 OrganomeState sections including executable LearnerOrgan networks,
-  algebraic objects, quotients, counterexamples, provenance, budget ledger, and negative transfers.
+  Covers ALL 14 OrganomeState sections field-for-field matching C++ encode_full_organome bit-for-bit:
+  QuotientCode, CounterexampleCode, ProvenanceCode, BudgetEntryCode, NegTransferCode,
+  LearnerEdgeCode, and 11x 10-bit opWeights are all explicitly modeled without ByteList shortcuts.
 -/
 
 namespace FNKraftCodec
@@ -45,18 +46,55 @@ theorem decodeUint_encodeUint_append (w v : Nat) (hv : v < 2 ^ w) (rest : Bits) 
     have hrec : v / 2 * 2 + v % 2 = v := by omega
     simp [hrec]
 
-def bitLenPos (n : Nat) : Nat :=
-  if n ≤ 1 then 0 else 1 + bitLenPos (n / 2)
+def bitLenFuel : Nat → Nat → Nat
+  | 0, _ => 0
+  | f + 1, n => if n ≤ 1 then 0 else 1 + bitLenFuel f (n / 2)
+
+def bitLenPosWf (n : Nat) : Nat :=
+  if n ≤ 1 then 0 else 1 + bitLenPosWf (n / 2)
 termination_by n
 decreasing_by omega
 
-theorem bitLenPos_one : bitLenPos 1 = 0 := by simp [bitLenPos]
+theorem bitLenPosWf_one : bitLenPosWf 1 = 0 := by simp [bitLenPosWf]
+
+theorem bitLenPosWf_succ (n : Nat) (hn : 2 ≤ n) :
+    bitLenPosWf n = 1 + bitLenPosWf (n / 2) := by
+  rw [bitLenPosWf]
+  have hnot : ¬ (n ≤ 1) := by omega
+  simp [hnot]
+
+theorem bitLenFuel_eq_wf (f n : Nat) (hf : n < 2 ^ f) :
+    bitLenFuel f n = bitLenPosWf n := by
+  induction f generalizing n with
+  | zero =>
+    have hz : 2 ^ 0 = 1 := rfl
+    have hn0 : n = 0 := by omega
+    subst hn0; simp [bitLenFuel, bitLenPosWf]
+  | succ m ih =>
+    simp only [bitLenFuel]
+    by_cases h1 : n ≤ 1
+    · simp only [h1, ↓reduceIte]; rw [bitLenPosWf]; simp [h1]
+    · simp only [h1, ↓reduceIte]
+      have hpow : 2 ^ (m + 1) = 2 * 2 ^ m := by rw [Nat.pow_succ, Nat.mul_comm]
+      have hd : n / 2 < 2 ^ m := by omega
+      rw [ih (n / 2) hd, bitLenPosWf_succ n (by omega)]
+
+def bitLenPos (n : Nat) : Nat :=
+  if n < 18446744073709551616 then bitLenFuel 65 n else bitLenPosWf n
+
+theorem bitLenPos_eq_wf (n : Nat) : bitLenPos n = bitLenPosWf n := by
+  unfold bitLenPos
+  by_cases hlt : n < 18446744073709551616
+  · simp only [hlt, ↓reduceIte]
+    have hp : (18446744073709551616 : Nat) ≤ 2 ^ 65 := by decide
+    exact bitLenFuel_eq_wf 65 n (by omega)
+  · simp only [hlt, ↓reduceIte]
+
+theorem bitLenPos_one : bitLenPos 1 = 0 := by rw [bitLenPos_eq_wf, bitLenPosWf_one]
 
 theorem bitLenPos_succ (n : Nat) (hn : 2 ≤ n) :
     bitLenPos n = 1 + bitLenPos (n / 2) := by
-  rw [bitLenPos]
-  have hnot : ¬ (n ≤ 1) := by omega
-  simp [hnot]
+  rw [bitLenPos_eq_wf, bitLenPos_eq_wf, bitLenPosWf_succ n hn]
 
 theorem two_pow_bitLenPos_bounds : ∀ (n : Nat), 1 ≤ n →
     2 ^ bitLenPos n ≤ n ∧ n < 2 ^ (bitLenPos n + 1) := by
@@ -222,7 +260,6 @@ theorem decodeBytes_append (bs : ByteList) (hbs : ValidBytes bs) (rest : Bits) :
   exact decodeList_append (fun b hb r => decodeUint_encodeUint_append 8 b hb r) bs hbs rest
 
 def ValidU64 (x : Nat) : Prop := x < 2 ^ 64
-def ValidBool (b : Nat) : Prop := b < 2
 
 structure AstNodeCode where
   op      : Nat
@@ -604,9 +641,34 @@ theorem decodeLearnerOrgan_append (lo : LearnerOrganCode) (hlo : ValidLearnerOrg
   rw [decodeBytes_append lo.birthEv h5]; dsimp only [Bind.bind, Option.bind]
   rw [decodeBytes_append lo.astSha h6]
 
+structure LearnerEdgeCode where
+  fromId  : Nat
+  toId    : Nat
+  channel : ByteList
+  deriving DecidableEq, Repr
+
+def ValidLearnerEdge (e : LearnerEdgeCode) : Prop := ValidBytes e.channel
+
+def encodeLearnerEdge (e : LearnerEdgeCode) : Bits :=
+  encodeNat0 e.fromId ++ encodeNat0 e.toId ++ encodeBytes e.channel
+
+def decodeLearnerEdge (bs : Bits) : Option (LearnerEdgeCode × Bits) := do
+  let (fi, r1) ← decodeNat0 bs
+  let (ti, r2) ← decodeNat0 r1
+  let (ch, r3) ← decodeBytes r2
+  some ({ fromId := fi, toId := ti, channel := ch }, r3)
+
+theorem decodeLearnerEdge_append (e : LearnerEdgeCode) (he : ValidLearnerEdge e) (rest : Bits) :
+    decodeLearnerEdge (encodeLearnerEdge e ++ rest) = some (e, rest) := by
+  simp only [encodeLearnerEdge, decodeLearnerEdge, List.append_assoc]
+  rw [decodeNat0_encodeNat0_append e.fromId]; dsimp only [Bind.bind, Option.bind]
+  rw [decodeNat0_encodeNat0_append e.toId]; dsimp only [Bind.bind, Option.bind]
+  rw [decodeBytes_append e.channel he]
+
 structure LearnerFullCode where
   innateFlags4 : Nat
   organs       : List LearnerOrganCode
+  edges        : List LearnerEdgeCode
   seed64       : Nat
   state64      : Nat
   cursor       : Nat
@@ -615,48 +677,59 @@ structure LearnerFullCode where
   pending      : List ByteList
   stageId      : Nat
   guidanceFlag : Nat
+  opWeights    : List Nat
   deriving DecidableEq, Repr
 
 def ValidLearnerFull (lr : LearnerFullCode) : Prop :=
   lr.innateFlags4 < 16 ∧ (∀ o ∈ lr.organs, ValidLearnerOrgan o) ∧
+  (∀ e ∈ lr.edges, ValidLearnerEdge e) ∧
   ValidU64 lr.seed64 ∧ ValidU64 lr.state64 ∧ ValidU64 lr.evalCount64 ∧
   (∀ h ∈ lr.explored, ValidBytes h) ∧ (∀ h ∈ lr.pending, ValidBytes h) ∧
-  lr.stageId < 16 ∧ lr.guidanceFlag < 2
+  lr.stageId < 16 ∧ lr.guidanceFlag < 2 ∧
+  lr.opWeights.length = 11 ∧ (∀ w ∈ lr.opWeights, w < 1024)
 
 def encodeLearnerFull (lr : LearnerFullCode) : Bits :=
   encodeUint 4 lr.innateFlags4 ++ encodeList encodeLearnerOrgan lr.organs ++
+  encodeList encodeLearnerEdge lr.edges ++
   encodeUint 64 lr.seed64 ++ encodeUint 64 lr.state64 ++ encodeNat0 lr.cursor ++
   encodeUint 64 lr.evalCount64 ++ encodeList encodeBytes lr.explored ++
-  encodeList encodeBytes lr.pending ++ encodeUint 4 lr.stageId ++ encodeUint 1 lr.guidanceFlag
+  encodeList encodeBytes lr.pending ++ encodeUint 4 lr.stageId ++
+  encodeUint 1 lr.guidanceFlag ++ encodeListAux (encodeUint 10) lr.opWeights
 
 def decodeLearnerFull (bs : Bits) : Option (LearnerFullCode × Bits) := do
   let (if4, r1) ← decodeUint 4 bs
   let (os, r2) ← decodeList decodeLearnerOrgan r1
-  let (sd, r3) ← decodeUint 64 r2
-  let (st, r4) ← decodeUint 64 r3
-  let (cr, r5) ← decodeNat0 r4
-  let (ec, r6) ← decodeUint 64 r5
-  let (ex, r7) ← decodeList decodeBytes r6
-  let (pn, r8) ← decodeList decodeBytes r7
-  let (sg, r9) ← decodeUint 4 r8
-  let (gf, r10) ← decodeUint 1 r9
-  some ({ innateFlags4 := if4, organs := os, seed64 := sd, state64 := st, cursor := cr,
-          evalCount64 := ec, explored := ex, pending := pn, stageId := sg, guidanceFlag := gf }, r10)
+  let (ed, r3) ← decodeList decodeLearnerEdge r2
+  let (sd, r4) ← decodeUint 64 r3
+  let (st, r5) ← decodeUint 64 r4
+  let (cr, r6) ← decodeNat0 r5
+  let (ec, r7) ← decodeUint 64 r6
+  let (ex, r8) ← decodeList decodeBytes r7
+  let (pn, r9) ← decodeList decodeBytes r8
+  let (sg, r10) ← decodeUint 4 r9
+  let (gf, r11) ← decodeUint 1 r10
+  let (ow, r12) ← decodeListN (decodeUint 10) 11 r11
+  some ({ innateFlags4 := if4, organs := os, edges := ed, seed64 := sd, state64 := st, cursor := cr,
+          evalCount64 := ec, explored := ex, pending := pn, stageId := sg, guidanceFlag := gf,
+          opWeights := ow }, r12)
 
 theorem decodeLearnerFull_append (lr : LearnerFullCode) (hlr : ValidLearnerFull lr) (rest : Bits) :
     decodeLearnerFull (encodeLearnerFull lr ++ rest) = some (lr, rest) := by
-  rcases hlr with ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩
+  rcases hlr with ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, hlen, hws⟩
   simp only [encodeLearnerFull, decodeLearnerFull, List.append_assoc]
   rw [decodeUint_encodeUint_append 4 lr.innateFlags4 h1]; dsimp only [Bind.bind, Option.bind]
   rw [decodeList_append decodeLearnerOrgan_append lr.organs h2]; dsimp only [Bind.bind, Option.bind]
-  rw [decodeUint_encodeUint_append 64 lr.seed64 h3]; dsimp only [Bind.bind, Option.bind]
-  rw [decodeUint_encodeUint_append 64 lr.state64 h4]; dsimp only [Bind.bind, Option.bind]
+  rw [decodeList_append decodeLearnerEdge_append lr.edges h3]; dsimp only [Bind.bind, Option.bind]
+  rw [decodeUint_encodeUint_append 64 lr.seed64 h4]; dsimp only [Bind.bind, Option.bind]
+  rw [decodeUint_encodeUint_append 64 lr.state64 h5]; dsimp only [Bind.bind, Option.bind]
   rw [decodeNat0_encodeNat0_append lr.cursor]; dsimp only [Bind.bind, Option.bind]
-  rw [decodeUint_encodeUint_append 64 lr.evalCount64 h5]; dsimp only [Bind.bind, Option.bind]
-  rw [decodeList_append decodeBytes_append lr.explored h6]; dsimp only [Bind.bind, Option.bind]
-  rw [decodeList_append decodeBytes_append lr.pending h7]; dsimp only [Bind.bind, Option.bind]
-  rw [decodeUint_encodeUint_append 4 lr.stageId h8]; dsimp only [Bind.bind, Option.bind]
-  rw [decodeUint_encodeUint_append 1 lr.guidanceFlag h9]
+  rw [decodeUint_encodeUint_append 64 lr.evalCount64 h6]; dsimp only [Bind.bind, Option.bind]
+  rw [decodeList_append decodeBytes_append lr.explored h7]; dsimp only [Bind.bind, Option.bind]
+  rw [decodeList_append decodeBytes_append lr.pending h8]; dsimp only [Bind.bind, Option.bind]
+  rw [decodeUint_encodeUint_append 4 lr.stageId h9]; dsimp only [Bind.bind, Option.bind]
+  rw [decodeUint_encodeUint_append 1 lr.guidanceFlag h10]; dsimp only [Bind.bind, Option.bind]
+  rw [← hlen]
+  rw [decodeListN_append (fun w hw r => decodeUint_encodeUint_append 10 w hw r) lr.opWeights hws rest]
 
 structure AlgebraCode where
   id        : ByteList
@@ -701,6 +774,200 @@ theorem decodeAlgebra_append (a : AlgebraCode) (ha : ValidAlgebra a) (rest : Bit
   rw [decodeBytes_append a.eventId h5]; dsimp only [Bind.bind, Option.bind]
   rw [decodeBytes_append a.notes h6]
 
+structure QuotientCode where
+  id      : ByteList
+  rel     : ByteList
+  space   : ByteList
+  classes : Nat
+  ev      : ByteList
+  deriving DecidableEq, Repr
+
+def ValidQuotient (q : QuotientCode) : Prop :=
+  ValidBytes q.id ∧ ValidBytes q.rel ∧ ValidBytes q.space ∧ ValidBytes q.ev
+
+def encodeQuotient (q : QuotientCode) : Bits :=
+  encodeBytes q.id ++ encodeBytes q.rel ++ encodeBytes q.space ++ encodeNat0 q.classes ++ encodeBytes q.ev
+
+def decodeQuotient (bs : Bits) : Option (QuotientCode × Bits) := do
+  let (i, r1) ← decodeBytes bs
+  let (rl, r2) ← decodeBytes r1
+  let (sp, r3) ← decodeBytes r2
+  let (nc, r4) ← decodeNat0 r3
+  let (ev, r5) ← decodeBytes r4
+  some ({ id := i, rel := rl, space := sp, classes := nc, ev := ev }, r5)
+
+theorem decodeQuotient_append (q : QuotientCode) (hq : ValidQuotient q) (rest : Bits) :
+    decodeQuotient (encodeQuotient q ++ rest) = some (q, rest) := by
+  rcases hq with ⟨h1, h2, h3, h4⟩
+  simp only [encodeQuotient, decodeQuotient, List.append_assoc]
+  rw [decodeBytes_append q.id h1]; dsimp only [Bind.bind, Option.bind]
+  rw [decodeBytes_append q.rel h2]; dsimp only [Bind.bind, Option.bind]
+  rw [decodeBytes_append q.space h3]; dsimp only [Bind.bind, Option.bind]
+  rw [decodeNat0_encodeNat0_append q.classes]; dsimp only [Bind.bind, Option.bind]
+  rw [decodeBytes_append q.ev h4]
+
+structure CounterexampleCode where
+  evId     : ByteList
+  targetId : ByteList
+  pred     : ByteList
+  witness  : ByteList
+  reason   : ByteList
+  deriving DecidableEq, Repr
+
+def ValidCounterexample (ce : CounterexampleCode) : Prop :=
+  ValidBytes ce.evId ∧ ValidBytes ce.targetId ∧ ValidBytes ce.pred ∧ ValidBytes ce.witness ∧ ValidBytes ce.reason
+
+def encodeCounterexample (ce : CounterexampleCode) : Bits :=
+  encodeBytes ce.evId ++ encodeBytes ce.targetId ++ encodeBytes ce.pred ++
+  encodeBytes ce.witness ++ encodeBytes ce.reason
+
+def decodeCounterexample (bs : Bits) : Option (CounterexampleCode × Bits) := do
+  let (ei, r1) ← decodeBytes bs
+  let (ti, r2) ← decodeBytes r1
+  let (pr, r3) ← decodeBytes r2
+  let (wt, r4) ← decodeBytes r3
+  let (rs, r5) ← decodeBytes r4
+  some ({ evId := ei, targetId := ti, pred := pr, witness := wt, reason := rs }, r5)
+
+theorem decodeCounterexample_append (ce : CounterexampleCode) (hce : ValidCounterexample ce) (rest : Bits) :
+    decodeCounterexample (encodeCounterexample ce ++ rest) = some (ce, rest) := by
+  rcases hce with ⟨h1, h2, h3, h4, h5⟩
+  simp only [encodeCounterexample, decodeCounterexample, List.append_assoc]
+  rw [decodeBytes_append ce.evId h1]; dsimp only [Bind.bind, Option.bind]
+  rw [decodeBytes_append ce.targetId h2]; dsimp only [Bind.bind, Option.bind]
+  rw [decodeBytes_append ce.pred h3]; dsimp only [Bind.bind, Option.bind]
+  rw [decodeBytes_append ce.witness h4]; dsimp only [Bind.bind, Option.bind]
+  rw [decodeBytes_append ce.reason h5]
+
+structure ProvenanceCode where
+  kind    : ByteList
+  artId   : Nat
+  origin  : ByteList
+  srcEv   : ByteList
+  parents : ByteList
+  deriving DecidableEq, Repr
+
+def ValidProvenance (pr : ProvenanceCode) : Prop :=
+  ValidBytes pr.kind ∧ ValidBytes pr.origin ∧ ValidBytes pr.srcEv ∧ ValidBytes pr.parents
+
+def encodeProvenance (pr : ProvenanceCode) : Bits :=
+  encodeBytes pr.kind ++ encodeNat0 pr.artId ++ encodeBytes pr.origin ++
+  encodeBytes pr.srcEv ++ encodeBytes pr.parents
+
+def decodeProvenance (bs : Bits) : Option (ProvenanceCode × Bits) := do
+  let (kd, r1) ← decodeBytes bs
+  let (ai, r2) ← decodeNat0 r1
+  let (og, r3) ← decodeBytes r2
+  let (se, r4) ← decodeBytes r3
+  let (pa, r5) ← decodeBytes r4
+  some ({ kind := kd, artId := ai, origin := og, srcEv := se, parents := pa }, r5)
+
+theorem decodeProvenance_append (pr : ProvenanceCode) (hpr : ValidProvenance pr) (rest : Bits) :
+    decodeProvenance (encodeProvenance pr ++ rest) = some (pr, rest) := by
+  rcases hpr with ⟨h1, h2, h3, h4⟩
+  simp only [encodeProvenance, decodeProvenance, List.append_assoc]
+  rw [decodeBytes_append pr.kind h1]; dsimp only [Bind.bind, Option.bind]
+  rw [decodeNat0_encodeNat0_append pr.artId]; dsimp only [Bind.bind, Option.bind]
+  rw [decodeBytes_append pr.origin h2]; dsimp only [Bind.bind, Option.bind]
+  rw [decodeBytes_append pr.srcEv h3]; dsimp only [Bind.bind, Option.bind]
+  rw [decodeBytes_append pr.parents h4]
+
+structure BudgetEntryCode where
+  seqNo      : Nat
+  evId       : ByteList
+  epoch      : Nat
+  stage      : ByteList
+  cands64    : Nat
+  ticks64    : Nat
+  leanChecks : Nat
+  mdlPre64   : Nat
+  mdlPost64  : Nat
+  deriving DecidableEq, Repr
+
+def ValidBudgetEntry (bl : BudgetEntryCode) : Prop :=
+  ValidBytes bl.evId ∧ ValidBytes bl.stage ∧ ValidU64 bl.cands64 ∧ ValidU64 bl.ticks64 ∧
+  ValidU64 bl.mdlPre64 ∧ ValidU64 bl.mdlPost64
+
+def encodeBudgetEntry (bl : BudgetEntryCode) : Bits :=
+  encodeNat0 bl.seqNo ++ encodeBytes bl.evId ++ encodeNat0 bl.epoch ++ encodeBytes bl.stage ++
+  encodeUint 64 bl.cands64 ++ encodeUint 64 bl.ticks64 ++ encodeNat0 bl.leanChecks ++
+  encodeUint 64 bl.mdlPre64 ++ encodeUint 64 bl.mdlPost64
+
+def decodeBudgetEntry (bs : Bits) : Option (BudgetEntryCode × Bits) := do
+  let (sn, r1) ← decodeNat0 bs
+  let (ev, r2) ← decodeBytes r1
+  let (ep, r3) ← decodeNat0 r2
+  let (sg, r4) ← decodeBytes r3
+  let (cd, r5) ← decodeUint 64 r4
+  let (tk, r6) ← decodeUint 64 r5
+  let (lc, r7) ← decodeNat0 r6
+  let (m1, r8) ← decodeUint 64 r7
+  let (m2, r9) ← decodeUint 64 r8
+  some ({ seqNo := sn, evId := ev, epoch := ep, stage := sg, cands64 := cd, ticks64 := tk,
+          leanChecks := lc, mdlPre64 := m1, mdlPost64 := m2 }, r9)
+
+theorem decodeBudgetEntry_append (bl : BudgetEntryCode) (hbl : ValidBudgetEntry bl) (rest : Bits) :
+    decodeBudgetEntry (encodeBudgetEntry bl ++ rest) = some (bl, rest) := by
+  rcases hbl with ⟨h1, h2, h3, h4, h5, h6⟩
+  simp only [encodeBudgetEntry, decodeBudgetEntry, List.append_assoc]
+  rw [decodeNat0_encodeNat0_append bl.seqNo]; dsimp only [Bind.bind, Option.bind]
+  rw [decodeBytes_append bl.evId h1]; dsimp only [Bind.bind, Option.bind]
+  rw [decodeNat0_encodeNat0_append bl.epoch]; dsimp only [Bind.bind, Option.bind]
+  rw [decodeBytes_append bl.stage h2]; dsimp only [Bind.bind, Option.bind]
+  rw [decodeUint_encodeUint_append 64 bl.cands64 h3]; dsimp only [Bind.bind, Option.bind]
+  rw [decodeUint_encodeUint_append 64 bl.ticks64 h4]; dsimp only [Bind.bind, Option.bind]
+  rw [decodeNat0_encodeNat0_append bl.leanChecks]; dsimp only [Bind.bind, Option.bind]
+  rw [decodeUint_encodeUint_append 64 bl.mdlPre64 h5]; dsimp only [Bind.bind, Option.bind]
+  rw [decodeUint_encodeUint_append 64 bl.mdlPost64 h6]
+
+structure NegTransferCode where
+  evId        : ByteList
+  epoch       : Nat
+  candId      : ByteList
+  probeId     : ByteList
+  expVal      : Int
+  obsVal      : Int
+  ticksPre64  : Nat
+  ticksPost64 : Nat
+  action      : ByteList
+  deriving DecidableEq, Repr
+
+def ValidNegTransfer (nt : NegTransferCode) : Prop :=
+  ValidBytes nt.evId ∧ ValidBytes nt.candId ∧ ValidBytes nt.probeId ∧
+  ValidU64 nt.ticksPre64 ∧ ValidU64 nt.ticksPost64 ∧ ValidBytes nt.action
+
+def encodeNegTransfer (nt : NegTransferCode) : Bits :=
+  encodeBytes nt.evId ++ encodeNat0 nt.epoch ++ encodeBytes nt.candId ++ encodeBytes nt.probeId ++
+  encodeInt nt.expVal ++ encodeInt nt.obsVal ++ encodeUint 64 nt.ticksPre64 ++
+  encodeUint 64 nt.ticksPost64 ++ encodeBytes nt.action
+
+def decodeNegTransfer (bs : Bits) : Option (NegTransferCode × Bits) := do
+  let (ev, r1) ← decodeBytes bs
+  let (ep, r2) ← decodeNat0 r1
+  let (cd, r3) ← decodeBytes r2
+  let (pb, r4) ← decodeBytes r3
+  let (ex, r5) ← decodeInt r4
+  let (ob, r6) ← decodeInt r5
+  let (t1, r7) ← decodeUint 64 r6
+  let (t2, r8) ← decodeUint 64 r7
+  let (ac, r9) ← decodeBytes r8
+  some ({ evId := ev, epoch := ep, candId := cd, probeId := pb, expVal := ex, obsVal := ob,
+          ticksPre64 := t1, ticksPost64 := t2, action := ac }, r9)
+
+theorem decodeNegTransfer_append (nt : NegTransferCode) (hnt : ValidNegTransfer nt) (rest : Bits) :
+    decodeNegTransfer (encodeNegTransfer nt ++ rest) = some (nt, rest) := by
+  rcases hnt with ⟨h1, h2, h3, h4, h5, h6⟩
+  simp only [encodeNegTransfer, decodeNegTransfer, List.append_assoc]
+  rw [decodeBytes_append nt.evId h1]; dsimp only [Bind.bind, Option.bind]
+  rw [decodeNat0_encodeNat0_append nt.epoch]; dsimp only [Bind.bind, Option.bind]
+  rw [decodeBytes_append nt.candId h2]; dsimp only [Bind.bind, Option.bind]
+  rw [decodeBytes_append nt.probeId h3]; dsimp only [Bind.bind, Option.bind]
+  rw [decodeInt_encodeInt_append nt.expVal]; dsimp only [Bind.bind, Option.bind]
+  rw [decodeInt_encodeInt_append nt.obsVal]; dsimp only [Bind.bind, Option.bind]
+  rw [decodeUint_encodeUint_append 64 nt.ticksPre64 h4]; dsimp only [Bind.bind, Option.bind]
+  rw [decodeUint_encodeUint_append 64 nt.ticksPost64 h5]; dsimp only [Bind.bind, Option.bind]
+  rw [decodeBytes_append nt.action h6]
+
 structure FullOrganomeCode where
   constitutionSha  : ByteList
   epoch            : Nat
@@ -714,11 +981,11 @@ structure FullOrganomeCode where
   laws             : List LawFullCode
   learner          : LearnerFullCode
   algebras         : List AlgebraCode
-  quotients        : List ByteList
-  counterexamples  : List ByteList
-  provenance       : List ByteList
-  budgetLedger     : List ByteList
-  negativeTransfer : List ByteList
+  quotients        : List QuotientCode
+  counterexamples  : List CounterexampleCode
+  provenance       : List ProvenanceCode
+  budgetLedger     : List BudgetEntryCode
+  negativeTransfer : List NegTransferCode
   deriving DecidableEq, Repr
 
 def ValidFullOrganome (g : FullOrganomeCode) : Prop :=
@@ -731,11 +998,11 @@ def ValidFullOrganome (g : FullOrganomeCode) : Prop :=
   (∀ w ∈ g.laws, ValidLawFull w) ∧
   ValidLearnerFull g.learner ∧
   (∀ a ∈ g.algebras, ValidAlgebra a) ∧
-  (∀ q ∈ g.quotients, ValidBytes q) ∧
-  (∀ ce ∈ g.counterexamples, ValidBytes ce) ∧
-  (∀ pr ∈ g.provenance, ValidBytes pr) ∧
-  (∀ bl ∈ g.budgetLedger, ValidBytes bl) ∧
-  (∀ nt ∈ g.negativeTransfer, ValidBytes nt)
+  (∀ q ∈ g.quotients, ValidQuotient q) ∧
+  (∀ ce ∈ g.counterexamples, ValidCounterexample ce) ∧
+  (∀ pr ∈ g.provenance, ValidProvenance pr) ∧
+  (∀ bl ∈ g.budgetLedger, ValidBudgetEntry bl) ∧
+  (∀ nt ∈ g.negativeTransfer, ValidNegTransfer nt)
 
 def encodeFullOrganome (g : FullOrganomeCode) : Bits :=
   encodeBytes g.constitutionSha ++ encodeNat0 g.epoch ++ encodeBytes g.stageName ++ encodeUint 64 g.rngState64 ++
@@ -743,9 +1010,9 @@ def encodeFullOrganome (g : FullOrganomeCode) : Bits :=
   encodeList encodeLineage g.lineage ++ encodeList encodeStatusFull g.statusIndex ++
   encodeList encodeRouteFull g.routingTable ++ encodeList encodeLawFull g.laws ++
   encodeLearnerFull g.learner ++ encodeList encodeAlgebra g.algebras ++
-  encodeList encodeBytes g.quotients ++ encodeList encodeBytes g.counterexamples ++
-  encodeList encodeBytes g.provenance ++ encodeList encodeBytes g.budgetLedger ++
-  encodeList encodeBytes g.negativeTransfer
+  encodeList encodeQuotient g.quotients ++ encodeList encodeCounterexample g.counterexamples ++
+  encodeList encodeProvenance g.provenance ++ encodeList encodeBudgetEntry g.budgetLedger ++
+  encodeList encodeNegTransfer g.negativeTransfer
 
 def decodeFullOrganome (bs : Bits) : Option (FullOrganomeCode × Bits) := do
   let (cs, r1) ← decodeBytes bs
@@ -760,11 +1027,11 @@ def decodeFullOrganome (bs : Bits) : Option (FullOrganomeCode × Bits) := do
   let (lw, r10) ← decodeList decodeLawFull r9
   let (lr, r11) ← decodeLearnerFull r10
   let (al, r12) ← decodeList decodeAlgebra r11
-  let (qt, r13) ← decodeList decodeBytes r12
-  let (ce, r14) ← decodeList decodeBytes r13
-  let (pr, r15) ← decodeList decodeBytes r14
-  let (bl, r16) ← decodeList decodeBytes r15
-  let (nt, r17) ← decodeList decodeBytes r16
+  let (qt, r13) ← decodeList decodeQuotient r12
+  let (ce, r14) ← decodeList decodeCounterexample r13
+  let (pr, r15) ← decodeList decodeProvenance r14
+  let (bl, r16) ← decodeList decodeBudgetEntry r15
+  let (nt, r17) ← decodeList decodeNegTransfer r16
   some ({ constitutionSha := cs, epoch := ep, stageName := sn, rngState64 := rg,
           organs := os, proofCerts := pc, lineage := ln, statusIndex := si,
           routingTable := rt, laws := lw, learner := lr, algebras := al,
@@ -788,11 +1055,11 @@ theorem decodeFullOrganome_encodeFullOrganome_append
   rw [decodeList_append decodeLawFull_append g.laws hlw]; dsimp only [Bind.bind, Option.bind]
   rw [decodeLearnerFull_append g.learner hlr]; dsimp only [Bind.bind, Option.bind]
   rw [decodeList_append decodeAlgebra_append g.algebras hal]; dsimp only [Bind.bind, Option.bind]
-  rw [decodeList_append decodeBytes_append g.quotients hqt]; dsimp only [Bind.bind, Option.bind]
-  rw [decodeList_append decodeBytes_append g.counterexamples hce]; dsimp only [Bind.bind, Option.bind]
-  rw [decodeList_append decodeBytes_append g.provenance hpr]; dsimp only [Bind.bind, Option.bind]
-  rw [decodeList_append decodeBytes_append g.budgetLedger hbl]; dsimp only [Bind.bind, Option.bind]
-  rw [decodeList_append decodeBytes_append g.negativeTransfer hnt]
+  rw [decodeList_append decodeQuotient_append g.quotients hqt]; dsimp only [Bind.bind, Option.bind]
+  rw [decodeList_append decodeCounterexample_append g.counterexamples hce]; dsimp only [Bind.bind, Option.bind]
+  rw [decodeList_append decodeProvenance_append g.provenance hpr]; dsimp only [Bind.bind, Option.bind]
+  rw [decodeList_append decodeBudgetEntry_append g.budgetLedger hbl]; dsimp only [Bind.bind, Option.bind]
+  rw [decodeList_append decodeNegTransfer_append g.negativeTransfer hnt]
 
 theorem full_organome_code_prefix_free
     (g1 g2 : FullOrganomeCode) (hg1 : ValidFullOrganome g1) (hg2 : ValidFullOrganome g2)
@@ -810,9 +1077,10 @@ def s00InitialFullExample : FullOrganomeCode :=
   { constitutionSha := [], epoch := 0, stageName := [], rngState64 := 0,
     organs := [], proofCerts := [], lineage := [], statusIndex := [],
     routingTable := [], laws := [],
-    learner := { innateFlags4 := 15, organs := [], seed64 := 1, state64 := 1,
+    learner := { innateFlags4 := 15, organs := [], edges := [], seed64 := 1, state64 := 1,
                  cursor := 0, evalCount64 := 0, explored := [], pending := [],
-                 stageId := 0, guidanceFlag := 0 },
+                 stageId := 0, guidanceFlag := 0,
+                 opWeights := [10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10] },
     algebras := [], quotients := [], counterexamples := [], provenance := [],
     budgetLedger := [], negativeTransfer := [] }
 

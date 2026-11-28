@@ -1,2 +1,2 @@
-{"seq": 0, "event_id": "FIX_E00", "epoch": 1, "stage": "fixture_pre", "candidates_evaluated": 42, "vm_ticks_spent": 310, "lean_checks_run": 1, "mdl_active_before": 4, "mdl_active_after": 240}
-{"seq": 1, "event_id": "FIX_E01", "epoch": 2, "stage": "fixture_pre", "candidates_evaluated": 1, "vm_ticks_spent": 20, "lean_checks_run": 1, "mdl_active_before": 240, "mdl_active_after": 240}
+{"seq": 0, "event_id": "FIX_E00", "epoch": 1, "stage": "fixture_pre", "candidates_evaluated": 42, "vm_ticks_spent": 310, "lean_checks_run": 0, "mdl_active_before": 122, "mdl_active_after": 122}
+{"seq": 1, "event_id": "FIX_E01", "epoch": 2, "stage": "fixture_pre", "candidates_evaluated": 1, "vm_ticks_spent": 20, "lean_checks_run": 1, "mdl_active_before": 122, "mdl_active_after": 361}

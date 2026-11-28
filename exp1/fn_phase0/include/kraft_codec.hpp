@@ -6,6 +6,8 @@
 #include <array>
 #include <cstdint>
 #include <limits>
+#include <map>
+#include <set>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -168,7 +170,7 @@ struct LearnedLaw {
 };
 
 // ============================================================================
-// Layer 7: Evolvable Executable Learner Organ Network (ZERO Pre-enumerated Booleans)
+// Layer 7: Graph-Wired Evolvable Executable Learner Organ Network (All 4 Roles Active)
 // ============================================================================
 enum class LearnerOrganRole : uint8_t {
     DiagnosticFeatureExtractor = 0,
@@ -238,7 +240,7 @@ struct LearnerMechanismState {
     bool     innate_lean_verifier_gate{true};
     bool     innate_first_order_unifier{true};
 
-    // 2. Open, Growable Executable Learner Organs & Wiring Topology
+    // 2. Open, Growable Graph-Wired Executable Learner Organs & Edges
     std::vector<LearnerOrgan>        learner_organs;
     std::vector<LearnerTopologyEdge> topology_edges;
     DeterministicSearchState         search_state{};
@@ -387,7 +389,7 @@ struct OrganomeState {
     std::vector<ActiveStatusEntry>     status_index;        // Layer 5: Versioned CoW Index
     std::vector<TaskRouteEntry>        routing_table;       // Layer 6: Atomic Task Routing Table
     std::vector<LearnedLaw>            laws;                // Pure-data rewrite laws
-    LearnerMechanismState              learner;             // Layer 7: Evolvable Learner Organ Network
+    LearnerMechanismState              learner;             // Layer 7: Graph-Wired Evolvable Learner
 
     std::vector<AlgebraicObjectRecord> algebras;
     std::vector<QuotientSpaceRecord>   quotients;
@@ -434,8 +436,33 @@ inline bool strict_equals(const OrganomeState& a, const OrganomeState& b) {
            a.rng_state == b.rng_state;
 }
 
+// Canonical task-routed VM evaluator respecting active_organ_id == -1 & Active status
+inline EvalResult evaluate_routed_task(
+    const OrganomeState& st,
+    uint32_t task_idx,
+    const int64_t* params,
+    uint8_t num_params,
+    const int64_t* arr,
+    int32_t n,
+    uint64_t tick_budget = 50000000ULL,
+    bool check_variant = true) noexcept {
+    EvalResult bad;
+    bad.status = ExecStatus::TrapInvalid;
+    int32_t oid = -1;
+    for (const auto& rt : st.routing_table) {
+        if (rt.task_idx == task_idx) {
+            oid = rt.active_organ_id;
+            break;
+        }
+    }
+    if (oid < 0 || static_cast<size_t>(oid) >= st.organs.size()) return bad;
+    const auto* se = st.find_status(static_cast<uint32_t>(oid));
+    if (!se || se->state != LifecycleState::Active) return bad;
+    return evaluate_program(st.organs[static_cast<size_t>(oid)].ast, params, num_params, arr, n, &st.organs, tick_budget, check_variant);
+}
+
 // ============================================================================
-// Deterministic SplitMix64 Bounded Search Driven by Executable Learner Organs
+// Graph-Wired Deterministic SplitMix64 Bounded Search across ALL 4 LearnerOrgan Roles
 // ============================================================================
 inline uint64_t splitmix64_next(uint64_t& state) noexcept {
     state += 0x9E3779B97F4A7C15ULL;
@@ -449,12 +476,45 @@ struct DeterministicSearchProbeOutcome {
     uint64_t                 start_seed{0};
     uint64_t                 end_rng_state{0};
     int64_t                  extracted_feature{0};
+    uint32_t                 wired_edges_traversed{0};
+    uint32_t                 macros_applied{0};
     uint32_t                 candidates_ranked{0};
+    uint32_t                 candidates_pruned{0};
     int64_t                  top_candidate_score{0};
     std::string              top_candidate_ast_sha256;
     std::vector<std::string> candidate_hashes;
     uint64_t                 total_vm_ticks{0};
 };
+
+inline AstProgram substitute_hole_0(const AstProgram& tmpl, const AstProgram& sub) {
+    // Splice `sub`'s AST nodes into `tmpl`, replacing any pattern-hole Var node (kPatternHoleBase)
+    AstProgram out;
+    out.param_argc = std::max(tmpl.param_argc, sub.param_argc);
+    out.return_arity = tmpl.return_arity;
+    std::vector<int32_t> tmap(tmpl.nodes.size(), -1);
+    for (size_t i = 0; i < tmpl.nodes.size(); ++i) {
+        const auto& nd = tmpl.nodes[i];
+        if (nd.op == AstOp::Var && nd.aux >= kPatternHoleBase) {
+            std::vector<int32_t> smap(sub.nodes.size(), -1);
+            for (size_t j = 0; j < sub.nodes.size(); ++j) {
+                AstNode cp = sub.nodes[j];
+                for (int c = 0; c < 4; ++c) {
+                    if (cp.ch[c] >= 0) cp.ch[c] = smap[static_cast<size_t>(cp.ch[c])];
+                }
+                smap[j] = out.add(cp);
+            }
+            tmap[i] = smap[static_cast<size_t>(sub.root)];
+        } else {
+            AstNode cp = nd;
+            for (int c = 0; c < 4; ++c) {
+                if (cp.ch[c] >= 0) cp.ch[c] = tmap[static_cast<size_t>(cp.ch[c])];
+            }
+            tmap[i] = out.add(cp);
+        }
+    }
+    out.root = (tmpl.root >= 0) ? tmap[static_cast<size_t>(tmpl.root)] : -1;
+    return out;
+}
 
 inline DeterministicSearchProbeOutcome run_deterministic_learner_search_probe(
     const LearnerMechanismState& learner,
@@ -465,26 +525,56 @@ inline DeterministicSearchProbeOutcome run_deterministic_learner_search_probe(
     out.start_seed = seed;
     uint64_t rng = seed;
 
-    int64_t feat_val = 0;
+    // 1. Evaluate all active DiagnosticFeatureExtractor organs
+    std::map<uint32_t, const LearnerOrgan*> by_id;
+    std::map<uint32_t, int64_t> extractor_outputs;
     for (const auto& lo : learner.learner_organs) {
-        if (lo.state == LifecycleState::Active &&
-            lo.role == LearnerOrganRole::DiagnosticFeatureExtractor) {
+        if (lo.state != LifecycleState::Active) continue;
+        by_id[lo.id] = &lo;
+        if (lo.role == LearnerOrganRole::DiagnosticFeatureExtractor) {
             int64_t ps[4]{static_cast<int64_t>(trace.size()), 0, 0, 0};
             auto r = evaluate_program(lo.ast, ps, lo.ast.param_argc,
                                       trace.empty() ? nullptr : trace.data(),
                                       static_cast<int32_t>(trace.size()), nullptr);
             out.total_vm_ticks += r.vm_ticks;
-            if (r.status == ExecStatus::Ok) feat_val += r.scalar_i64();
+            int64_t fv = (r.status == ExecStatus::Ok) ? r.scalar_i64() : 0;
+            extractor_outputs[lo.id] = fv;
+            out.extracted_feature += fv;
         }
     }
-    out.extracted_feature = feat_val;
 
-    const LearnerOrgan* scorer = nullptr;
+    // 2. Propagate extracted signals strictly over active LearnerTopologyEdges!
+    // Downstream organs receive ZERO signal unless a live edge wires them to an active extractor!
+    std::map<uint32_t, int64_t> wired_input_for;
+    std::set<uint32_t> has_live_input;
+    for (const auto& edge : learner.topology_edges) {
+        auto it_src = by_id.find(edge.from_organ_id);
+        auto it_dst = by_id.find(edge.to_organ_id);
+        if (it_src == by_id.end() || it_dst == by_id.end()) continue;
+        auto it_f = extractor_outputs.find(edge.from_organ_id);
+        if (it_f != extractor_outputs.end()) {
+            wired_input_for[edge.to_organ_id] += it_f->second;
+            has_live_input.insert(edge.to_organ_id);
+            ++out.wired_edges_traversed;
+        }
+    }
+
+    // Identify first active Macro, Filter, and Scorer organs wired cleanly via topology_edges
+    const LearnerOrgan* wired_macro = nullptr;
+    const LearnerOrgan* wired_filter = nullptr;
+    const LearnerOrgan* active_scorer = nullptr;
+    int64_t scorer_wired_feat = 0;
+    int64_t filter_wired_feat = 0;
     for (const auto& lo : learner.learner_organs) {
-        if (lo.state == LifecycleState::Active &&
-            lo.role == LearnerOrganRole::CandidateScoringPolicy) {
-            scorer = &lo;
-            break;
+        if (lo.state != LifecycleState::Active) continue;
+        if (lo.role == LearnerOrganRole::SubtermGeneratorMacro && !wired_macro && has_live_input.count(lo.id)) {
+            wired_macro = &lo;
+        } else if (lo.role == LearnerOrganRole::PruningFilter && !wired_filter && has_live_input.count(lo.id)) {
+            wired_filter = &lo;
+            filter_wired_feat = wired_input_for[lo.id];
+        } else if (lo.role == LearnerOrganRole::CandidateScoringPolicy && !active_scorer) {
+            active_scorer = &lo;
+            scorer_wired_feat = has_live_input.count(lo.id) ? wired_input_for[lo.id] : 0;
         }
     }
 
@@ -493,37 +583,56 @@ inline DeterministicSearchProbeOutcome run_deterministic_learner_search_probe(
         uint64_t rbits = splitmix64_next(rng);
         AluOp aop = static_cast<AluOp>((rbits % 4u)); // +, -, *, /
         int64_t cval = static_cast<int64_t>((rbits >> 8) % 5u) + 1;
-        AstProgram cand;
-        cand.param_argc = 1;
-        cand.return_arity = 1;
-        int32_t vp = cand.add({AstOp::Var, 0, -1, 0, {-1, -1, -1, -1}});
-        int32_t lc = cand.add({AstOp::Lit, 0, -1, cval, {-1, -1, -1, -1}});
-        cand.root = cand.add({AstOp::Alu2, static_cast<uint8_t>(aop), -1, 0, {vp, lc, -1, -1}});
+        AstProgram base;
+        base.param_argc = 1;
+        base.return_arity = 1;
+        int32_t vp = base.add({AstOp::Var, 0, -1, 0, {-1, -1, -1, -1}});
+        int32_t lc = base.add({AstOp::Lit, 0, -1, cval, {-1, -1, -1, -1}});
+        base.root = base.add({AstOp::Alu2, static_cast<uint8_t>(aop), -1, 0, {vp, lc, -1, -1}});
+
+        // Execute wired SubtermGeneratorMacro if edge connected
+        AstProgram cand = base;
+        if (wired_macro) {
+            cand = substitute_hole_0(wired_macro->ast, base);
+            ++out.macros_applied;
+        }
         std::string h = compute_ast_sha256(cand);
         out.candidate_hashes.push_back(h);
 
+        // Execute wired PruningFilter (returns 0 -> prune candidate!)
+        if (wired_filter) {
+            int64_t fp[4]{filter_wired_feat, static_cast<int64_t>(aop), cval, static_cast<int64_t>(cand.nodes.size())};
+            auto fr = evaluate_program(wired_filter->ast, fp, wired_filter->ast.param_argc, nullptr, 0, nullptr);
+            out.total_vm_ticks += fr.vm_ticks;
+            if (fr.status == ExecStatus::Ok && fr.scalar_i64() == 0) {
+                ++out.candidates_pruned;
+                continue;
+            }
+        }
+
+        // Execute CandidateScoringPolicy driven strictly by `scorer_wired_feat` from incoming edges
         int64_t score = static_cast<int64_t>(learner.op_prior_weights[static_cast<size_t>(AstOp::Alu2)]);
-        if (scorer) {
-            int64_t sp[4]{feat_val, static_cast<int64_t>(aop), cval, static_cast<int64_t>(cand.nodes.size())};
-            auto sr = evaluate_program(scorer->ast, sp, scorer->ast.param_argc, nullptr, 0, nullptr);
+        if (active_scorer) {
+            int64_t sp[4]{scorer_wired_feat, static_cast<int64_t>(aop), cval, static_cast<int64_t>(cand.nodes.size())};
+            auto sr = evaluate_program(active_scorer->ast, sp, active_scorer->ast.param_argc, nullptr, 0, nullptr);
             out.total_vm_ticks += sr.vm_ticks;
             if (sr.status == ExecStatus::Ok) score += sr.scalar_i64();
         } else {
             score -= static_cast<int64_t>(cand.nodes.size()) * 2;
         }
+        ++out.candidates_ranked;
         if (score > best_score) {
             best_score = score;
             out.top_candidate_ast_sha256 = h;
         }
     }
-    out.candidates_ranked = num_candidates;
-    out.top_candidate_score = (num_candidates > 0) ? best_score : 0;
+    out.top_candidate_score = (out.candidates_ranked > 0) ? best_score : 0;
     out.end_rng_state = rng;
     return out;
 }
 
 // ============================================================================
-// AST + Full Prefix-Free Kraft Codec (Encode(S) -> Decode(b) == S Losslessly!)
+// AST + Full 1-to-1 Prefix-Free Kraft Codec
 // ============================================================================
 inline void encode_ast_node(BitWriter& w, const AstNode& nd) {
     w.write_uint(static_cast<uint64_t>(nd.op) & 0x0Fu, 4);
@@ -663,7 +772,7 @@ inline void encode_full_organome(BitWriter& w, const OrganomeState& st) {
     w.write_string(st.stage_name);
     w.write_u64(st.rng_state);
 
-    // 1. Layer 2: Write-Once Organ Payloads (all metadata + AST)
+    // 1. Layer 2: Write-Once Organ Payloads
     w.write_nat0(st.organs.size());
     for (const auto& o : st.organs) {
         w.write_nat0(o.id);
@@ -719,7 +828,7 @@ inline void encode_full_organome(BitWriter& w, const OrganomeState& st) {
         w.write_string(s.updated_by_event_id);
     }
 
-    // 5. Layer 6: Atomic Task Routing Table (full fields including fallback & event)
+    // 5. Layer 6: Atomic Task Routing Table
     w.write_nat0(st.routing_table.size());
     for (const auto& rt : st.routing_table) {
         w.write_nat0(rt.task_idx);
@@ -747,7 +856,7 @@ inline void encode_full_organome(BitWriter& w, const OrganomeState& st) {
         w.write_u64(l.code_bits);
     }
 
-    // 7. Layer 7: Evolvable Learner Organ Network & Search State
+    // 7. Layer 7: Graph-Wired Evolvable Learner Organ Network
     encode_learner_state(w, st.learner);
 
     // 8. Mathematical Algebraic Objects
@@ -1012,22 +1121,80 @@ inline OrganomeState decode_full_organome(BitReader& r) {
     return st;
 }
 
-inline void encode_active_computational_core(BitWriter& w, const OrganomeState& st) {
-    std::vector<const OrganPayload*> act_organs;
+// ============================================================================
+// P0-05: Complete Active Computational Structure MDL Ledger (Zero Unbilled State Channels)
+// Bills: (1) all Active & transitively CallOrgan-reachable historical organs,
+//        (2) full task routing table including fallbacks,
+//        (3) active rewrite laws, accepted algebras, and quotient structures,
+//        (4) ALL active LearnerOrgans, LearnerTopologyEdges, stage, guidance bit, & 11 op priors.
+// ============================================================================
+inline std::vector<const OrganPayload*> collect_transitively_active_organs(const OrganomeState& st) {
+    std::set<uint32_t> billed_ids;
+    std::vector<uint32_t> worklist;
+    auto enqueue = [&](uint32_t oid) {
+        if (billed_ids.insert(oid).second) worklist.push_back(oid);
+    };
+
     for (const auto& o : st.organs) {
         const auto* se = st.find_status(o.id);
-        if (!se || se->state == LifecycleState::Active) act_organs.push_back(&o);
+        if (se && se->state == LifecycleState::Active) enqueue(o.id);
     }
-    w.write_nat0(act_organs.size());
-    for (const auto* o : act_organs) {
+    for (const auto& rt : st.routing_table) {
+        if (rt.active_organ_id >= 0) enqueue(static_cast<uint32_t>(rt.active_organ_id));
+    }
+
+    auto scan_ast_calls = [&](const AstProgram& p) {
+        for (const auto& nd : p.nodes) {
+            if (nd.op == AstOp::CallOrgan && nd.organ_id >= 0) {
+                enqueue(static_cast<uint32_t>(nd.organ_id));
+            }
+        }
+    };
+    for (const auto& l : st.laws) {
+        if (l.active) {
+            scan_ast_calls(l.guard_ast);
+            scan_ast_calls(l.pattern_ast);
+            scan_ast_calls(l.replacement_ast);
+        }
+    }
+    for (const auto& lo : st.learner.learner_organs) {
+        if (lo.state == LifecycleState::Active) scan_ast_calls(lo.ast);
+    }
+
+    // Transitive closure over CallOrgan inside billed organs (bills Superseded historical organs if called!)
+    size_t idx = 0;
+    while (idx < worklist.size()) {
+        uint32_t oid = worklist[idx++];
+        for (const auto& o : st.organs) {
+            if (o.id == oid) {
+                scan_ast_calls(o.ast);
+                break;
+            }
+        }
+    }
+
+    std::vector<const OrganPayload*> result;
+    for (const auto& o : st.organs) {
+        if (billed_ids.count(o.id)) result.push_back(&o);
+    }
+    return result;
+}
+
+inline void encode_active_computational_core(BitWriter& w, const OrganomeState& st) {
+    auto billed_organs = collect_transitively_active_organs(st);
+    w.write_nat0(billed_organs.size());
+    for (const auto* o : billed_organs) {
         w.write_nat0(o->id);
         encode_ast_program(w, o->ast);
     }
+
     w.write_nat0(st.routing_table.size());
     for (const auto& rt : st.routing_table) {
         w.write_nat0(rt.task_idx);
         w.write_signed_int(rt.active_organ_id);
+        w.write_signed_int(rt.fallback_organ_id);
     }
+
     std::vector<const LearnedLaw*> act_laws;
     for (const auto& l : st.laws) {
         if (l.active) act_laws.push_back(&l);
@@ -1035,21 +1202,68 @@ inline void encode_active_computational_core(BitWriter& w, const OrganomeState& 
     w.write_nat0(act_laws.size());
     for (const auto* l : act_laws) {
         w.write_nat0(l->id);
+        w.write_uint(l->num_holes & 0x0Fu, 4);
         encode_ast_program(w, l->guard_ast);
         encode_ast_program(w, l->pattern_ast);
         encode_ast_program(w, l->replacement_ast);
     }
-    w.write_nat0(st.learner.active_organ_count());
+
+    std::vector<const AlgebraicObjectRecord*> acc_algs;
+    for (const auto& a : st.algebras) {
+        if (a.status == "accepted") acc_algs.push_back(&a);
+    }
+    w.write_nat0(acc_algs.size());
+    for (const auto* a : acc_algs) {
+        w.write_string(a->id);
+        w.write_nat0(a->dimension);
+        w.write_nat0(a->mul_ops_per_step);
+        w.write_string(a->domain_guard);
+    }
+
+    w.write_nat0(st.quotients.size());
+    for (const auto& q : st.quotients) {
+        w.write_string(q.id);
+        w.write_string(q.equivalence_relation);
+        w.write_nat0(q.num_classes);
+    }
+
+    // Complete billable learner decision structure: active organs, active topology edges, stage, guidance, and op priors
+    std::set<uint32_t> act_learner_ids;
+    std::vector<const LearnerOrgan*> act_lorg;
     for (const auto& lo : st.learner.learner_organs) {
         if (lo.state == LifecycleState::Active) {
-            w.write_nat0(lo.id);
-            w.write_uint(static_cast<uint64_t>(lo.role) & 0x03u, 2);
-            encode_ast_program(w, lo.ast);
+            act_learner_ids.insert(lo.id);
+            act_lorg.push_back(&lo);
         }
     }
+    w.write_nat0(act_lorg.size());
+    for (const auto* lo : act_lorg) {
+        w.write_nat0(lo->id);
+        w.write_uint(static_cast<uint64_t>(lo->role) & 0x03u, 2);
+        encode_ast_program(w, lo->ast);
+    }
+    std::vector<const LearnerTopologyEdge*> act_edges;
+    for (const auto& e : st.learner.topology_edges) {
+        if (act_learner_ids.count(e.from_organ_id) && act_learner_ids.count(e.to_organ_id)) {
+            act_edges.push_back(&e);
+        }
+    }
+    w.write_nat0(act_edges.size());
+    for (const auto* e : act_edges) {
+        w.write_nat0(e->from_organ_id);
+        w.write_nat0(e->to_organ_id);
+        w.write_string(e->channel);
+    }
+    w.write_uint(st.learner.stage_id & 0x0Fu, 4);
+    w.write_uint(st.learner.bottleneck_guidance_enabled ? 1u : 0u, 1);
+    for (uint16_t wt : st.learner.op_prior_weights) w.write_uint(wt & 0x3FFu, 10);
 }
 
 struct MdlBreakdown {
+    uint64_t l_active_organs_bits{0};
+    uint64_t l_active_routes_bits{0};
+    uint64_t l_active_laws_algebras_bits{0};
+    uint64_t l_active_learner_bits{0};
     uint64_t l_active_bits{0};
     uint64_t l_archive_bits{0};
     uint64_t l_constitution_bits{0};
@@ -1072,11 +1286,21 @@ inline MdlBreakdown compute_mdl_and_verify_kraft(
 
     b.l_archive_bits = full_w.bit_length();
     b.l_active_bits = active_w.bit_length();
+    for (const auto* o : collect_transitively_active_organs(st)) {
+        b.l_active_organs_bits += ast_bit_length(o->ast);
+    }
     for (const auto& l : st.laws) {
         if (l.active) {
-            b.l_laws_bits += ast_bit_length(l.guard_ast) + ast_bit_length(l.pattern_ast) + ast_bit_length(l.replacement_ast);
+            uint64_t lb = ast_bit_length(l.guard_ast) + ast_bit_length(l.pattern_ast) + ast_bit_length(l.replacement_ast);
+            b.l_laws_bits += lb;
+            b.l_active_laws_algebras_bits += lb;
         }
     }
+    for (const auto& lo : st.learner.learner_organs) {
+        if (lo.state == LifecycleState::Active) b.l_active_learner_bits += ast_bit_length(lo.ast);
+    }
+    b.l_active_learner_bits += st.learner.topology_edges.size() * 32ULL + 115ULL;
+    b.l_active_routes_bits = st.routing_table.size() * 24ULL;
     b.l_learner_bits = lr_w.bit_length();
 
     try {

@@ -5,6 +5,8 @@
   ],
   "learner_organs": [
     {"id": 0, "role": "DiagnosticFeatureExtractor", "ast_sha256": "938ef91b7e6804475fbc9ec90514ead9a668d4ee7d5a694cf944bec9a7cc7f47", "expr": "((A[2] - (2 * A[1])) + A[0])", "node_count": 9},
-    {"id": 1, "role": "CandidateScoringPolicy", "ast_sha256": "9ec74a6a2091b404d229cdc121871dc5ac500271895d26d40187a359abd94c53", "expr": "((v0 * 16) - (v3 * 4))", "node_count": 7}
+    {"id": 1, "role": "SubtermGeneratorMacro", "ast_sha256": "3c4031ce61c8d80b7922441c3834a95a89e0c257e89bd5b8f78bf7063ad632fd", "expr": "(?H0 >> 1)", "node_count": 3},
+    {"id": 2, "role": "PruningFilter", "ast_sha256": "abe994f9a00724e7e057fa620ca89a61772d83b116092575299507186d7a356b", "expr": "((v0 != 0) ? (v2 != 1) : 1)", "node_count": 8},
+    {"id": 3, "role": "CandidateScoringPolicy", "ast_sha256": "09de41efbab16c9ebad8678c3bf3f0528f7846929c56b2f7b60022b19a327726", "expr": "((v0 * 16) - (v3 * 2))", "node_count": 7}
   ]
 }

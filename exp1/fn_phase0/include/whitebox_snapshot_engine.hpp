@@ -149,6 +149,226 @@ inline std::string emit_lean_ast_program(const AstProgram& p, const std::string&
     return os.str();
 }
 
+inline std::string emit_lean_byte_list(const std::string& s) {
+    std::ostringstream os;
+    os << "[";
+    for (size_t i = 0; i < s.size(); ++i) {
+        if (i) os << ", ";
+        os << static_cast<unsigned>(static_cast<uint8_t>(s[i]));
+    }
+    os << "]";
+    return os.str();
+}
+
+inline std::string emit_lean_kraft_ast(const AstProgram& p) {
+    std::ostringstream os;
+    os << "{ nodes := [";
+    for (size_t i = 0; i < p.nodes.size(); ++i) {
+        const auto& nd = p.nodes[i];
+        if (i) os << ", ";
+        os << "{ op := " << static_cast<unsigned>(nd.op)
+           << ", aux := " << static_cast<unsigned>(nd.aux)
+           << ", organId := (" << nd.organ_id << " : Int)"
+           << ", litVal := (" << nd.lit_val << " : Int)"
+           << ", c0 := (" << nd.ch[0] << " : Int)"
+           << ", c1 := (" << nd.ch[1] << " : Int)"
+           << ", c2 := (" << nd.ch[2] << " : Int)"
+           << ", c3 := (" << nd.ch[3] << " : Int) }";
+    }
+    os << "], root := (" << p.root << " : Int), paramArgc := " << static_cast<unsigned>(p.param_argc)
+       << ", returnArity := " << static_cast<unsigned>(p.return_arity) << " }";
+    return os.str();
+}
+
+// Translates a full C++ OrganomeState into FNKraftCodec.FullOrganomeCode for Lean <-> C++ correspondence proof!
+inline std::string emit_lean_full_organome_term(const OrganomeState& st, const std::string& def_name) {
+    std::ostringstream os;
+    os << "def " << def_name << " : FNKraftCodec.FullOrganomeCode :=\n"
+       << "  { constitutionSha := " << emit_lean_byte_list(st.constitution_sha256) << "\n"
+       << "  , epoch := " << st.epoch << "\n"
+       << "  , stageName := " << emit_lean_byte_list(st.stage_name) << "\n"
+       << "  , rngState64 := " << st.rng_state << "\n"
+       << "  , organs := [";
+    for (size_t i = 0; i < st.organs.size(); ++i) {
+        const auto& o = st.organs[i];
+        if (i) os << ", ";
+        os << "{ id := " << o.id << ", name := " << emit_lean_byte_list(o.name)
+           << ", ast := " << emit_lean_kraft_ast(o.ast) << ", birthEpoch := " << o.birth_epoch
+           << ", birthStage := " << emit_lean_byte_list(o.birth_stage)
+           << ", birthEvent := " << emit_lean_byte_list(o.birth_event_id)
+           << ", origin := " << emit_lean_byte_list(o.origin)
+           << ", astSha := " << emit_lean_byte_list(o.ast_sha256)
+           << ", payloadSha := " << emit_lean_byte_list(o.payload_sha256)
+           << ", codeBits := " << o.code_bits << " }";
+    }
+    os << "]\n  , proofCerts := [";
+    for (size_t i = 0; i < st.proof_certs.size(); ++i) {
+        const auto& c = st.proof_certs[i];
+        unsigned f4 = (c.semantic_cert ? 8u : 0u) | (c.safety_cert ? 4u : 0u) |
+                      (c.termination_cert ? 2u : 0u) | (c.resource_cert ? 1u : 0u);
+        unsigned f2 = (c.lean_verified ? 2u : 0u) | (c.cpp_diff_verified ? 1u : 0u);
+        if (i) os << ", ";
+        os << "{ certId := " << emit_lean_byte_list(c.cert_id)
+           << ", subjType := " << emit_lean_byte_list(c.subject_type)
+           << ", subjId := " << c.subject_id
+           << ", astSha := " << emit_lean_byte_list(c.ast_sha256)
+           << ", flags4 := " << f4 << ", tickBound := " << c.resource_tick_bound
+           << ", guard := " << emit_lean_byte_list(c.domain_guard)
+           << ", theoremNm := " << emit_lean_byte_list(c.lean_theorem)
+           << ", flags2 := " << f2 << ", epoch := " << c.issued_epoch
+           << ", certSha := " << emit_lean_byte_list(c.cert_sha256) << " }";
+    }
+    os << "]\n  , lineage := [";
+    for (size_t i = 0; i < st.lineage.size(); ++i) {
+        const auto& le = st.lineage[i];
+        if (i) os << ", ";
+        os << "{ seqNo := " << le.seq_no << ", evId := " << emit_lean_byte_list(le.event_id)
+           << ", parent := (" << le.parent_organ_id << " : Int)"
+           << ", child := (" << le.child_organ_id << " : Int)"
+           << ", rel := " << emit_lean_byte_list(le.relation) << ", epoch := " << le.epoch << " }";
+    }
+    os << "]\n  , statusIndex := [";
+    for (size_t i = 0; i < st.status_index.size(); ++i) {
+        const auto& s = st.status_index[i];
+        if (i) os << ", ";
+        os << "{ organId := " << s.organ_id << ", state := " << static_cast<unsigned>(s.state)
+           << ", supersededBy := (" << s.superseded_by << " : Int)"
+           << ", updatedEpoch := " << s.updated_epoch
+           << ", updatedEv := " << emit_lean_byte_list(s.updated_by_event_id) << " }";
+    }
+    os << "]\n  , routingTable := [";
+    for (size_t i = 0; i < st.routing_table.size(); ++i) {
+        const auto& rt = st.routing_table[i];
+        if (i) os << ", ";
+        os << "{ taskIdx := " << rt.task_idx << ", taskName := " << emit_lean_byte_list(rt.task_name)
+           << ", activeOrg := (" << rt.active_organ_id << " : Int)"
+           << ", fallbackOrg := (" << rt.fallback_organ_id << " : Int)"
+           << ", updatedEp := " << rt.updated_epoch
+           << ", updatedEv := " << emit_lean_byte_list(rt.updated_by_event_id) << " }";
+    }
+    os << "]\n  , laws := [";
+    for (size_t i = 0; i < st.laws.size(); ++i) {
+        const auto& l = st.laws[i];
+        if (i) os << ", ";
+        os << "{ id := " << l.id << ", name := " << emit_lean_byte_list(l.name)
+           << ", active := " << (l.active ? 1 : 0) << ", numHoles := " << static_cast<unsigned>(l.num_holes)
+           << ", guard := " << emit_lean_kraft_ast(l.guard_ast)
+           << ", pattern := " << emit_lean_kraft_ast(l.pattern_ast)
+           << ", repl := " << emit_lean_kraft_ast(l.replacement_ast)
+           << ", birthEpoch := " << l.birth_epoch << ", birthEv := " << emit_lean_byte_list(l.birth_event_id)
+           << ", origin := " << emit_lean_byte_list(l.origin)
+           << ", theoremNm := " << emit_lean_byte_list(l.lean_theorem)
+           << ", codeBits := " << l.code_bits << " }";
+    }
+    unsigned if4 = (st.learner.innate_free_enumerator ? 8u : 0u) |
+                   (st.learner.innate_checked_i128_vm ? 4u : 0u) |
+                   (st.learner.innate_lean_verifier_gate ? 2u : 0u) |
+                   (st.learner.innate_first_order_unifier ? 1u : 0u);
+    os << "]\n  , learner := { innateFlags4 := " << if4 << ", organs := [";
+    for (size_t i = 0; i < st.learner.learner_organs.size(); ++i) {
+        const auto& lo = st.learner.learner_organs[i];
+        if (i) os << ", ";
+        os << "{ id := " << lo.id << ", label := " << emit_lean_byte_list(lo.label)
+           << ", role := " << static_cast<unsigned>(lo.role) << ", ast := " << emit_lean_kraft_ast(lo.ast)
+           << ", state := " << static_cast<unsigned>(lo.state) << ", birthEpoch := " << lo.birth_epoch
+           << ", birthEv := " << emit_lean_byte_list(lo.birth_event_id)
+           << ", astSha := " << emit_lean_byte_list(lo.ast_sha256) << " }";
+    }
+    os << "], edges := [";
+    for (size_t i = 0; i < st.learner.topology_edges.size(); ++i) {
+        const auto& e = st.learner.topology_edges[i];
+        if (i) os << ", ";
+        os << "{ fromId := " << e.from_organ_id << ", toId := " << e.to_organ_id
+           << ", channel := " << emit_lean_byte_list(e.channel) << " }";
+    }
+    os << "], seed64 := " << st.learner.search_state.splitmix64_seed
+       << ", state64 := " << st.learner.search_state.splitmix64_state
+       << ", cursor := " << st.learner.search_state.enumerator_cursor
+       << ", evalCount64 := " << st.learner.search_state.evaluated_candidates
+       << ", explored := [";
+    for (size_t i = 0; i < st.learner.search_state.explored_hashes.size(); ++i) {
+        if (i) os << ", ";
+        os << emit_lean_byte_list(st.learner.search_state.explored_hashes[i]);
+    }
+    os << "], pending := [";
+    for (size_t i = 0; i < st.learner.search_state.pending_hashes.size(); ++i) {
+        if (i) os << ", ";
+        os << emit_lean_byte_list(st.learner.search_state.pending_hashes[i]);
+    }
+    os << "], stageId := " << static_cast<unsigned>(st.learner.stage_id)
+       << ", guidanceFlag := " << (st.learner.bottleneck_guidance_enabled ? 1 : 0)
+       << ", opWeights := [";
+    for (size_t i = 0; i < 11; ++i) {
+        if (i) os << ", ";
+        os << st.learner.op_prior_weights[i];
+    }
+    os << "] }\n  , algebras := [";
+    for (size_t i = 0; i < st.algebras.size(); ++i) {
+        const auto& a = st.algebras[i];
+        if (i) os << ", ";
+        os << "{ id := " << emit_lean_byte_list(a.id) << ", kind := " << emit_lean_byte_list(a.kind)
+           << ", dim := " << a.dimension << ", mulOps := " << a.mul_ops_per_step
+           << ", status := " << emit_lean_byte_list(a.status)
+           << ", guard := " << emit_lean_byte_list(a.domain_guard)
+           << ", eventId := " << emit_lean_byte_list(a.discovered_at_event)
+           << ", notes := " << emit_lean_byte_list(a.notes) << " }";
+    }
+    os << "]\n  , quotients := [";
+    for (size_t i = 0; i < st.quotients.size(); ++i) {
+        const auto& q = st.quotients[i];
+        if (i) os << ", ";
+        os << "{ id := " << emit_lean_byte_list(q.id)
+           << ", rel := " << emit_lean_byte_list(q.equivalence_relation)
+           << ", space := " << emit_lean_byte_list(q.quotient_space)
+           << ", classes := " << q.num_classes
+           << ", ev := " << emit_lean_byte_list(q.discovered_at_event) << " }";
+    }
+    os << "]\n  , counterexamples := [";
+    for (size_t i = 0; i < st.counterexamples.size(); ++i) {
+        const auto& ce = st.counterexamples[i];
+        if (i) os << ", ";
+        os << "{ evId := " << emit_lean_byte_list(ce.event_id)
+           << ", targetId := " << emit_lean_byte_list(ce.target_id)
+           << ", pred := " << emit_lean_byte_list(ce.predicate_tested)
+           << ", witness := " << emit_lean_byte_list(ce.witness_inputs)
+           << ", reason := " << emit_lean_byte_list(ce.reason) << " }";
+    }
+    os << "]\n  , provenance := [";
+    for (size_t i = 0; i < st.provenance.size(); ++i) {
+        const auto& pr = st.provenance[i];
+        if (i) os << ", ";
+        os << "{ kind := " << emit_lean_byte_list(pr.artifact_kind)
+           << ", artId := " << pr.artifact_id
+           << ", origin := " << emit_lean_byte_list(pr.origin)
+           << ", srcEv := " << emit_lean_byte_list(pr.source_event_id)
+           << ", parents := " << emit_lean_byte_list(pr.parent_refs) << " }";
+    }
+    os << "]\n  , budgetLedger := [";
+    for (size_t i = 0; i < st.budget_ledger.size(); ++i) {
+        const auto& bl = st.budget_ledger[i];
+        if (i) os << ", ";
+        os << "{ seqNo := " << bl.seq_no << ", evId := " << emit_lean_byte_list(bl.event_id)
+           << ", epoch := " << bl.epoch << ", stage := " << emit_lean_byte_list(bl.stage_name)
+           << ", cands64 := " << bl.candidates_evaluated << ", ticks64 := " << bl.vm_ticks_spent
+           << ", leanChecks := " << bl.lean_checks_run << ", mdlPre64 := " << bl.mdl_active_before
+           << ", mdlPost64 := " << bl.mdl_active_after << " }";
+    }
+    os << "]\n  , negativeTransfer := [";
+    for (size_t i = 0; i < st.negative_transfers.size(); ++i) {
+        const auto& nt = st.negative_transfers[i];
+        if (i) os << ", ";
+        os << "{ evId := " << emit_lean_byte_list(nt.event_id) << ", epoch := " << nt.epoch
+           << ", candId := " << emit_lean_byte_list(nt.candidate_id)
+           << ", probeId := " << emit_lean_byte_list(nt.probe_id)
+           << ", expVal := (" << nt.expected_value << " : Int)"
+           << ", obsVal := (" << nt.observed_value << " : Int)"
+           << ", ticksPre64 := " << nt.ticks_before << ", ticksPost64 := " << nt.ticks_after
+           << ", action := " << emit_lean_byte_list(nt.action_taken) << " }";
+    }
+    os << "] }\n";
+    return os.str();
+}
+
 inline std::string render_computational_topology_svg(const OrganomeState& st) {
     std::ostringstream svg;
     const int W = 980;
@@ -266,7 +486,7 @@ struct CapabilityResult {
     bool pass{false};
 };
 
-// 8-Dimensional Discrete Capability & Meta-Learning Profile
+// Phase 0 Engineering Harness Readiness Probes ONLY (explicitly NOT a scientific learning claim!)
 inline std::vector<CapabilityResult> run_isolated_capability_profile(const OrganomeState& st_in) {
     OrganomeState st = st_in;
     std::vector<CapabilityResult> out;
@@ -276,7 +496,7 @@ inline std::vector<CapabilityResult> run_isolated_capability_profile(const Organ
         }
         return -1;
     };
-    auto eval_route_probe = [&](const std::string& dim, const std::string& pid,
+    auto eval_organ_probe = [&](const std::string& dim, const std::string& pid,
                                 int32_t oid, int64_t p0, int64_t expected, uint64_t budget = 50000000ULL) {
         CapabilityResult r;
         r.dimension = dim;
@@ -303,33 +523,46 @@ inline std::vector<CapabilityResult> run_isolated_capability_profile(const Organ
         if (rt.task_idx == 0u) fallback_t0 = rt.fallback_organ_id;
     }
 
-    // D1: Small-scale exactness
-    eval_route_probe("D1_SmallScaleExactness", "CAP_D1_T0_N10", active_t0, 10, 55);
-    // D2: Mid/Large-scale algorithmic scaling under bounded tick budget
-    eval_route_probe("D2_ScaleComplexityBound", "CAP_D2_T0_N10000_FAST", active_t0, 10000, 50005000LL, 5000ULL);
-    // D3: Zero/Boundary safety
-    eval_route_probe("D3_BoundaryZeroSafety", "CAP_D3_T0_N0", active_t0, 0, 0);
-    // D4: Fallback legacy organ retention & behavioral consistency
-    eval_route_probe("D4_LegacyOrganRetention", "CAP_D4_FALLBACK_N10", (fallback_t0 >= 0) ? fallback_t0 : active_t0, 10, 55);
+    eval_organ_probe("ENG_P1_SmallScaleExactness", "ENG_T0_N10", active_t0, 10, 55);
+    eval_organ_probe("ENG_P2_ScaleComplexityBound", "ENG_T0_N10000_FAST", active_t0, 10000, 50005000LL, 5000ULL);
+    eval_organ_probe("ENG_P3_BoundaryZeroSafety", "ENG_T0_N0", active_t0, 0, 0);
+    eval_organ_probe("ENG_P4_FallbackOrganRetention", "ENG_FALLBACK_N10", (fallback_t0 >= 0) ? fallback_t0 : active_t0, 10, 55);
 
-    // D5: Algebraic rewrite law syntactic soundness
+    // ENG_P5: Multi-point Differential Equivalence between original organ and substituted rewrite law replacement
     {
         CapabilityResult r;
-        r.dimension = "D5_AlgebraicRewriteSoundness";
-        r.probe_id = "CAP_D5_LAW_APPLIED";
+        r.dimension = "ENG_P5_RewriteLawEquivalence";
+        r.probe_id = "ENG_LAW_SUBST_MULTIPOINT";
         r.expected = 1;
         bool ok = false;
-        for (const auto& l : st.laws) {
-            if (l.active) {
-                int64_t ps[4]{10, 0, 0, 0};
-                auto ge = evaluate_program(l.guard_ast, ps, 1, nullptr, 0);
-                auto re = evaluate_program(l.replacement_ast, ps, 1, nullptr, 0);
-                if (ge.status == ExecStatus::Ok && ge.scalar_i64() != 0 &&
-                    re.status == ExecStatus::Ok && re.scalar_i64() == 55) {
-                    ok = true;
-                    r.ticks = ge.vm_ticks + re.vm_ticks;
-                    break;
+        int32_t cmp_oid = (fallback_t0 >= 0) ? fallback_t0 : active_t0;
+        if (cmp_oid >= 0 && static_cast<size_t>(cmp_oid) < st.organs.size()) {
+            const AstProgram& orig_ast = st.organs[static_cast<size_t>(cmp_oid)].ast;
+            for (const auto& l : st.laws) {
+                if (!l.active) continue;
+                // Instantiate ?H0 -> v0 inside pattern/replacement template
+                AstProgram v0_prog;
+                v0_prog.param_argc = 1;
+                v0_prog.return_arity = 1;
+                v0_prog.root = v0_prog.add({AstOp::Var, 0, -1, 0, {-1, -1, -1, -1}});
+                AstProgram inst_repl = substitute_hole_0(l.replacement_ast, v0_prog);
+
+                bool eq_all = true;
+                for (int64_t x : {0LL, 1LL, 2LL, 7LL, 19LL, 100LL}) {
+                    int64_t ps[4]{x, 0, 0, 0};
+                    auto ge = evaluate_program(l.guard_ast, ps, 1, nullptr, 0);
+                    r.ticks += ge.vm_ticks;
+                    if (ge.status != ExecStatus::Ok || ge.scalar_i64() == 0) { eq_all = false; break; }
+                    auto oe = evaluate_program(orig_ast, ps, 1, nullptr, 0, &st.organs);
+                    auto re = evaluate_program(inst_repl, ps, 1, nullptr, 0, &st.organs);
+                    r.ticks += oe.vm_ticks + re.vm_ticks;
+                    if (oe.status != ExecStatus::Ok || re.status != ExecStatus::Ok ||
+                        oe.scalar_i64() != re.scalar_i64()) {
+                        eq_all = false;
+                        break;
+                    }
                 }
+                if (eq_all) { ok = true; break; }
             }
         }
         r.actual = ok ? 1 : 0;
@@ -338,27 +571,30 @@ inline std::vector<CapabilityResult> run_isolated_capability_profile(const Organ
         out.push_back(r);
     }
 
-    // D6: Executable Learner Organ Diagnostic Execution on Trace [1, 3, 6, 10, 15]
+    // ENG_P6: Graph-Wired 4-Role LearnerOrgan Topology Execution Check
     {
         CapabilityResult r;
-        r.dimension = "D6_LearnerOrganExecution";
-        r.probe_id = "CAP_D6_DIAGNOSTIC_EXTRACTOR";
+        r.dimension = "ENG_P6_WiredLearnerExecution";
+        r.probe_id = "ENG_GRAPH_4ROLE_EXEC";
         r.expected = 1;
         std::vector<int64_t> trace{1, 3, 6, 10, 15};
-        auto pr = run_deterministic_learner_search_probe(st.learner, 20261128ULL, trace, 6);
+        auto pr = run_deterministic_learner_search_probe(st.learner, 20261128ULL, trace, 8);
         r.ticks = pr.total_vm_ticks;
-        bool has_diag = (st.learner.active_organ_count() > 0 && pr.extracted_feature == 1);
-        r.actual = has_diag ? pr.extracted_feature : 0;
-        r.status = has_diag ? ExecStatus::Ok : ExecStatus::TrapInvalid;
-        r.pass = has_diag;
+        bool ok = (st.learner.active_organ_count() >= 4 &&
+                   pr.wired_edges_traversed >= 3 &&
+                   pr.macros_applied > 0 &&
+                   pr.extracted_feature == 1);
+        r.actual = ok ? 1 : 0;
+        r.status = ok ? ExecStatus::Ok : ExecStatus::TrapInvalid;
+        r.pass = ok;
         out.push_back(r);
     }
 
-    // D7: Write-once L2 payload count + superseded separation check
+    // ENG_P7: WriteOnce L2 SHA & Verified L5 Active Status Check
     {
         CapabilityResult r;
-        r.dimension = "D7_WriteOnceIntegrity";
-        r.probe_id = "CAP_D7_IMMUTABLE_HISTORY";
+        r.dimension = "ENG_P7_WriteOnceAndCertIntegrity";
+        r.probe_id = "ENG_IMMUTABLE_HISTORY";
         r.expected = 1;
         bool ok = !st.organs.empty() && !st.proof_certs.empty();
         for (const auto& o : st.organs) {
@@ -370,11 +606,11 @@ inline std::vector<CapabilityResult> run_isolated_capability_profile(const Organ
         out.push_back(r);
     }
 
-    // D8: Deterministic Meta-Search Replayability
+    // ENG_P8: Deterministic SplitMix64 Meta-Search Replayability Check
     {
         CapabilityResult r;
-        r.dimension = "D8_MetaSearchDeterminism";
-        r.probe_id = "CAP_D8_SPLITMIX64_REPLAY";
+        r.dimension = "ENG_P8_SearchReplayDeterminism";
+        r.probe_id = "ENG_SPLITMIX64_REPLAY";
         r.expected = 1;
         std::vector<int64_t> trace{1, 3, 6};
         auto r1 = run_deterministic_learner_search_probe(st.learner, st.rng_state, trace, 8);
@@ -423,15 +659,19 @@ inline MdlBreakdown write_full_snapshot(
             fs::copy_file(*incremental_cow_base, img_path, fs::copy_options::overwrite_existing);
         }
     } else {
-        // Fresh cleanroom S00 store creation
         FnCowPageStore::init_empty_store(img_path);
     }
     auto page_layout = FnCowPageStore::commit_append_transaction(img_path, st, kraft_bytes);
 
-    // 3. Emit native C++ accelerator source & compile executable.so (including both organs & learner organs)
+    // 3. Emit native C++ backend unified with CheckedInt128 VM (exact ticks, status 0..4, active_organ_id < 0 -> TrapInvalid)
     {
         std::ostringstream cpp;
         emit_cpp_runtime_preamble(cpp);
+        for (const auto& o : st.organs) {
+            cpp << "static RTVal organ_" << o.id << "(";
+            for (uint8_t i = 0; i < o.ast.param_argc; ++i) cpp << "RTVal, ";
+            cpp << "const int64_t*, int32_t, ExecCtx&);\n";
+        }
         for (const auto& o : st.organs) cpp << emit_cpp_organ_fn(o) << "\n";
         for (const auto& lo : st.learner.learner_organs) {
             OrganPayload tmp;
@@ -439,39 +679,81 @@ inline MdlBreakdown write_full_snapshot(
             tmp.ast = lo.ast;
             cpp << emit_cpp_organ_fn(tmp) << "\n";
         }
-        cpp << "extern \"C\" int64_t fn_eval_organ(uint32_t organ_id, const int64_t* params, const int64_t* arr, int32_t n, int32_t* status_out) {\n";
-        cpp << "  bool ok = true;\n";
-        cpp << "  RTVal res = RTVal::scalar(0);\n";
-        cpp << "  std::array<RTVal, 4> ps{};\n";
-        cpp << "  if (params) { for (int i = 0; i < 4; ++i) ps[i] = RTVal::scalar(params[i]); }\n";
-        cpp << "  switch (organ_id) {\n";
+        cpp << "extern \"C\" int32_t fn_eval_organ_full(\n"
+            << "    uint32_t organ_id, const int64_t* params, uint8_t num_params,\n"
+            << "    const int64_t* arr, int32_t n, uint64_t tick_budget,\n"
+            << "    int64_t* lanes_out, uint8_t* arity_out, uint64_t* ticks_out, int32_t* status_out) {\n"
+            << "  ExecCtx ctx{0, tick_budget, 0, 0};\n"
+            << "  RTVal res = RTVal::scalar(0);\n"
+            << "  uint8_t expect_ret = 1;\n"
+            << "  std::array<RTVal, 8> ps{};\n"
+            << "  uint8_t np = (num_params < 8) ? num_params : 8;\n"
+            << "  if (params) { for (uint8_t i = 0; i < np; ++i) ps[i] = RTVal::scalar(params[i]); }\n"
+            << "  switch (organ_id) {\n";
         for (const auto& o : st.organs) {
-            cpp << "    case " << o.id << ": res = organ_" << o.id << "(";
+            cpp << "    case " << o.id << ": expect_ret = " << static_cast<int>(o.ast.return_arity)
+                << "; res = organ_" << o.id << "(";
             for (uint8_t a = 0; a < o.ast.param_argc; ++a) cpp << "ps[" << static_cast<int>(a) << "], ";
-            cpp << "arr, n, ok); break;\n";
+            cpp << "arr, n, ctx); break;\n";
         }
         for (const auto& lo : st.learner.learner_organs) {
             uint32_t lid = 10000u + lo.id;
-            cpp << "    case " << lid << ": res = organ_" << lid << "(";
+            cpp << "    case " << lid << ": expect_ret = " << static_cast<int>(lo.ast.return_arity)
+                << "; res = organ_" << lid << "(";
             for (uint8_t a = 0; a < lo.ast.param_argc; ++a) cpp << "ps[" << static_cast<int>(a) << "], ";
-            cpp << "arr, n, ok); break;\n";
+            cpp << "arr, n, ctx); break;\n";
         }
-        cpp << "    default: if (status_out) *status_out = 4; return 0;\n";
-        cpp << "  }\n";
-        cpp << "  if (!ok) { if (status_out) *status_out = 1; return 0; }\n";
-        cpp << "  if (res.lanes[0] < kSafeI64Min || res.lanes[0] > kSafeI64Max) { if (status_out) *status_out = 1; return 0; }\n";
-        cpp << "  if (status_out) *status_out = 0;\n";
-        cpp << "  return static_cast<int64_t>(res.lanes[0]);\n";
-        cpp << "}\n";
-        cpp << "extern \"C\" int64_t fn_eval_task(uint32_t task_idx, const int64_t* params, const int64_t* arr, int32_t n, int32_t* status_out) {\n";
-        cpp << "  switch (task_idx) {\n";
+        cpp << "    default: ctx.status = 4; break;\n"
+            << "  }\n"
+            << "  if (ticks_out) *ticks_out = ctx.ticks;\n"
+            << "  if (ctx.status != 0) {\n"
+            << "    if (status_out) *status_out = ctx.status;\n"
+            << "    if (arity_out) *arity_out = 0;\n"
+            << "    return ctx.status;\n"
+            << "  }\n"
+            << "  if (expect_ret == 1 && (res.lanes[0] < kSafeI64Min || res.lanes[0] > kSafeI64Max)) {\n"
+            << "    if (status_out) *status_out = 1;\n"
+            << "    if (arity_out) *arity_out = 0;\n"
+            << "    return 1;\n"
+            << "  }\n"
+            << "  if (arity_out) *arity_out = res.arity;\n"
+            << "  if (lanes_out) {\n"
+            << "    for (uint8_t k = 0; k < res.arity && k < 4; ++k) lanes_out[k] = static_cast<int64_t>(res.lanes[k]);\n"
+            << "  }\n"
+            << "  if (status_out) *status_out = 0;\n"
+            << "  return 0;\n"
+            << "}\n";
+
+        cpp << "extern \"C\" int64_t fn_eval_organ(uint32_t organ_id, const int64_t* params, const int64_t* arr, int32_t n, int32_t* status_out) {\n"
+            << "  int64_t lanes[4]{0, 0, 0, 0};\n"
+            << "  fn_eval_organ_full(organ_id, params, 4, arr, n, 50000000ULL, lanes, nullptr, nullptr, status_out);\n"
+            << "  return lanes[0];\n"
+            << "}\n";
+
+        // Strict routing check: NEVER convert active_organ_id == -1 into organ 0! Also enforce Active L5 status.
+        cpp << "extern \"C\" int32_t fn_eval_task_full(\n"
+            << "    uint32_t task_idx, const int64_t* params, uint8_t num_params,\n"
+            << "    const int64_t* arr, int32_t n, uint64_t tick_budget,\n"
+            << "    int64_t* lanes_out, uint8_t* arity_out, uint64_t* ticks_out, int32_t* status_out) {\n"
+            << "  switch (task_idx) {\n";
         for (const auto& rt : st.routing_table) {
-            cpp << "    case " << rt.task_idx << ": return fn_eval_organ(" << static_cast<uint32_t>(std::max(0, rt.active_organ_id))
-                << "u, params, arr, n, status_out);\n";
+            const auto* se = (rt.active_organ_id >= 0) ? st.find_status(static_cast<uint32_t>(rt.active_organ_id)) : nullptr;
+            bool routable = (rt.active_organ_id >= 0) && se && (se->state == LifecycleState::Active);
+            if (!routable) {
+                cpp << "    case " << rt.task_idx << ": if (status_out) *status_out = 4; if (arity_out) *arity_out = 0; if (ticks_out) *ticks_out = 0; return 4;\n";
+            } else {
+                cpp << "    case " << rt.task_idx << ": return fn_eval_organ_full(" << static_cast<uint32_t>(rt.active_organ_id)
+                    << "u, params, num_params, arr, n, tick_budget, lanes_out, arity_out, ticks_out, status_out);\n";
+            }
         }
-        cpp << "    default: if (status_out) *status_out = 4; return 0;\n";
-        cpp << "  }\n";
-        cpp << "}\n";
+        cpp << "    default: if (status_out) *status_out = 4; if (arity_out) *arity_out = 0; if (ticks_out) *ticks_out = 0; return 4;\n"
+            << "  }\n"
+            << "}\n";
+        cpp << "extern \"C\" int64_t fn_eval_task(uint32_t task_idx, const int64_t* params, const int64_t* arr, int32_t n, int32_t* status_out) {\n"
+            << "  int64_t lanes[4]{0, 0, 0, 0};\n"
+            << "  fn_eval_task_full(task_idx, params, 4, arr, n, 50000000ULL, lanes, nullptr, nullptr, status_out);\n"
+            << "  return lanes[0];\n"
+            << "}\n";
         write_text_file(dir / "generated.cpp", cpp.str());
     }
 
@@ -486,7 +768,7 @@ inline MdlBreakdown write_full_snapshot(
         write_binary_file(dir / "executable.so", {});
     }
 
-    // 4. L01-L15 Non-Placeholder Data-Driven White-Box Snapshot Files
+    // 4. L01-L15 Non-Placeholder White-Box Snapshot Files
     const std::string state_sha = compute_state_canonical_sha256(st);
     {
         std::ostringstream mj;
@@ -705,7 +987,6 @@ inline MdlBreakdown write_full_snapshot(
         write_text_file(dir / "provenance.jsonl", prj.str());
     }
     {
-        // Self-contained full-payload event_stream.jsonl + event_stream.kraft.bin for cold OS disk replay
         std::ostringstream evj;
         BitWriter all_ebw;
         all_ebw.write_nat0(events.size());
@@ -778,11 +1059,15 @@ inline MdlBreakdown write_full_snapshot(
         "  \"arch\": \"" + un.machine + "\",\n"
         "  \"lean_version\": \"4.36.0\",\n"
         "  \"cxx_standard\": \"c++20\",\n"
-        "  \"kraft_codec\": \"lossless_full_state_prefix_free_verified\"\n}\n");
+        "  \"kraft_codec\": \"lossless_full_state_1to1_lean_aligned\"\n}\n");
 
     {
         std::ostringstream mt;
         mt << "{\n"
+           << "  \"l_active_organs_bits\": " << mdl.l_active_organs_bits << ",\n"
+           << "  \"l_active_routes_bits\": " << mdl.l_active_routes_bits << ",\n"
+           << "  \"l_active_laws_algebras_bits\": " << mdl.l_active_laws_algebras_bits << ",\n"
+           << "  \"l_active_learner_bits\": " << mdl.l_active_learner_bits << ",\n"
            << "  \"l_active_bits\": " << mdl.l_active_bits << ",\n"
            << "  \"l_archive_bits\": " << mdl.l_archive_bits << ",\n"
            << "  \"l_constitution_bits\": " << mdl.l_constitution_bits << ",\n"
@@ -799,7 +1084,10 @@ inline MdlBreakdown write_full_snapshot(
     auto caps = run_isolated_capability_profile(st);
     {
         std::ostringstream cp;
-        cp << "{\n  \"sandbox_isolated\": true,\n  \"dimensions_count\": " << caps.size() << ",\n  \"probes\": [\n";
+        cp << "{\n  \"sandbox_isolated\": true,\n"
+           << "  \"profile_category\": \"PHASE0_ENGINEERING_HARNESS_READINESS_ONLY\",\n"
+           << "  \"scientific_learning_claim\": \"NONE_SYNTHETIC_FIXTURE_ONLY\",\n"
+           << "  \"dimensions_count\": " << caps.size() << ",\n  \"probes\": [\n";
         for (size_t i = 0; i < caps.size(); ++i) {
             const auto& c = caps[i];
             cp << "    {\"dimension\": \"" << json_escape(c.dimension) << "\", \"probe_id\": \"" << c.probe_id
@@ -811,7 +1099,6 @@ inline MdlBreakdown write_full_snapshot(
         write_text_file(dir / "capability_profile.json", cp.str());
     }
 
-    // Per-event Triadic Evidence Chain: Structure(G,T) <-> Knowledge(M,Cert) <-> Capability(F)
     {
         std::ostringstream tri;
         tri << "{\n  \"structure_chain_organs\": " << st.organs.size()
@@ -831,7 +1118,6 @@ inline MdlBreakdown write_full_snapshot(
         write_text_file(dir / "evidence_chains_triad.json", tri.str());
     }
 
-    // Bottleneck map derived dynamically from Active/Superseded status + VM tick probes
     {
         std::ostringstream bm;
         bm << "{\n  \"bottlenecks\": [\n";
@@ -850,7 +1136,6 @@ inline MdlBreakdown write_full_snapshot(
         bm << "\n  ]\n}\n";
         write_text_file(dir / "bottleneck_map.json", bm.str());
     }
-    // Math frontier derived dynamically from discovered algebras, quotients, and laws
     {
         std::ostringstream mf;
         mf << "{\n  \"explored_algebras\": [";
@@ -869,13 +1154,13 @@ inline MdlBreakdown write_full_snapshot(
     write_text_file(dir / "attention_allocation.json",
         "{\n  \"bottleneck_guidance_enabled\": " + std::string(st.learner.bottleneck_guidance_enabled ? "true" : "false") +
         ",\n  \"active_learner_organs\": " + std::to_string(st.learner.active_organ_count()) +
+        ",\n  \"active_topology_edges\": " + std::to_string(st.learner.topology_edges.size()) +
         ",\n  \"op_prior_weight_sum\": " + std::to_string([&]() {
             uint64_t s = 0;
             for (auto w : st.learner.op_prior_weights) s += w;
             return s;
         }()) + "\n}\n");
 
-    // Data-driven Hypothesis DAG from accepted & refuted algebraic records
     {
         std::ostringstream hg;
         hg << "{\n  \"hypotheses_count\": " << st.algebras.size() << ",\n  \"nodes\": [\n";
@@ -890,7 +1175,6 @@ inline MdlBreakdown write_full_snapshot(
         write_text_file(dir / "hypothesis_graph.json", hg.str());
     }
 
-    // Real event-by-event Budget Trace
     {
         std::ostringstream bj;
         for (const auto& bl : st.budget_ledger) {
@@ -905,7 +1189,6 @@ inline MdlBreakdown write_full_snapshot(
         write_text_file(dir / "budget_trace.jsonl", bj.str());
     }
 
-    // Real measured per-organ utility (ticks at N=100, bits, routed tasks)
     {
         std::ostringstream ouj;
         ouj << "{\n  \"routed_tasks\": " << st.routing_table.size() << ",\n  \"organs_utility\": [\n";
@@ -924,7 +1207,6 @@ inline MdlBreakdown write_full_snapshot(
         write_text_file(dir / "organ_utility.json", ouj.str());
     }
 
-    // Real Negative Transfer & Failed Candidate Refutation Log
     {
         std::ostringstream ntj;
         for (const auto& nt : st.negative_transfers) {
@@ -977,7 +1259,8 @@ inline MdlBreakdown write_full_snapshot(
         lmd << "# Learning Mechanism White-Box View (" << st.stage_name << ")\n\n"
             << "| Category | Component | State / AST |\n| :--- | :--- | :--- |\n"
             << "| **1. Innate Fixed Constitutional** | `free_enumerator`, `checked_i128_vm`, `lean_verifier_gate`, `first_order_unifier` | `Immutable` |\n"
-            << "| **2. Evolvable Executable Learner Organs** | `count=" << st.learner.learner_organs.size() << "` | `active=" << st.learner.active_organ_count() << "` |\n";
+            << "| **2. Graph-Wired Learner Organs** | `count=" << st.learner.learner_organs.size()
+            << "`, `edges=" << st.learner.topology_edges.size() << "` | `active=" << st.learner.active_organ_count() << "` |\n";
         for (const auto& lo : st.learner.learner_organs) {
             lmd << "| `LearnerOrgan#" << lo.id << "` | `" << lo.label << "` (`" << learner_role_name(lo.role) << "`) | `"
                 << format_ast_expr(lo.ast, lo.ast.root) << "` |\n";
@@ -993,7 +1276,7 @@ inline MdlBreakdown write_full_snapshot(
             << "<body style=\"background:#0d1117;color:#e6edf3;font-family:monospace;padding:24px;\">"
             << "<h1>FN White-Box Snapshot: " << html_escape(st.stage_name) << "</h1>"
             << "<p>Epoch: " << st.epoch << " | Canonical SHA-256: <code>" << state_sha
-            << "</code> | Kraft Active Bits: " << mdl.l_active_bits
+            << "</code> | Complete Active MDL Bits: " << mdl.l_active_bits
             << " | Lossless Full Archive Bits: " << mdl.l_archive_bits
             << " | Constitution Bits: " << mdl.l_constitution_bits << "</p>"
             << "<h2>1. Computational Topology (Data-Driven SVG)</h2>"
@@ -1083,6 +1366,8 @@ inline FiveDimDiffReport compute_five_layer_diff(
 
     std::ostringstream dj;
     dj << "{\n"
+       << "  \"profile_category\": \"PHASE0_ENGINEERING_HARNESS_READINESS_ONLY\",\n"
+       << "  \"scientific_learning_claim\": \"NONE_SYNTHETIC_FIXTURE_ONLY\",\n"
        << "  \"write_once_payload_immutability_ok\": " << (r.write_once_immutability_ok ? "true" : "false") << ",\n"
        << "  \"Delta_G_physical\": {\"delta_active_bits\": " << r.delta_active_bits
        << ", \"delta_archive_bits\": " << r.delta_archive_bits << "},\n"
@@ -1093,16 +1378,17 @@ inline FiveDimDiffReport compute_five_layer_diff(
        << ", \"algebras_added\": " << r.algebras_added << "},\n"
        << "  \"Delta_A_learner\": {\"evolved\": " << (r.learner_evolved ? "true" : "false")
        << ", \"learner_organs_before\": " << before_st.learner.learner_organs.size()
-       << ", \"learner_organs_after\": " << after_st.learner.learner_organs.size() << "},\n"
-       << "  \"Delta_F_capability\": {\"passed_before\": " << r.capability_passed_before
+       << ", \"learner_organs_after\": " << after_st.learner.learner_organs.size()
+       << ", \"topology_edges_after\": " << after_st.learner.topology_edges.size() << "},\n"
+       << "  \"Delta_F_engineering_harness\": {\"passed_before\": " << r.capability_passed_before
        << ", \"passed_after\": " << r.capability_passed_after << ", \"total_dims\": 8}\n"
        << "}\n";
     write_text_file(out_dir / "five_dim_diff.json", dj.str());
 
     std::ostringstream dsvg;
-    dsvg << "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"820\" height=\"220\" style=\"background:#0d1117;font-family:monospace\">\n"
+    dsvg << "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"840\" height=\"220\" style=\"background:#0d1117;font-family:monospace\">\n"
          << "<text x=\"20\" y=\"30\" fill=\"#e6edf3\" font-size=\"15\" font-weight=\"bold\">"
-         << "FN 5D Snapshot Diff: " << html_escape(before_st.stage_name) << " -> " << html_escape(after_st.stage_name) << "</text>\n"
+         << "FN 5D Snapshot Diff (Engineering Harness Only): " << html_escape(before_st.stage_name) << " -> " << html_escape(after_st.stage_name) << "</text>\n"
          << "<text x=\"20\" y=\"65\" fill=\"#3fb950\" font-size=\"13\">L2 WriteOnce Immutability: "
          << (r.write_once_immutability_ok ? "PASS (0 bytes overwritten)" : "FAIL") << "</text>\n"
          << "<text x=\"20\" y=\"92\" fill=\"#79c0ff\" font-size=\"13\">Delta_G: active=" << r.delta_active_bits
@@ -1113,9 +1399,9 @@ inline FiveDimDiffReport compute_five_layer_diff(
          << " laws, +" << r.algebras_added << " algebraic records</text>\n"
          << "<text x=\"20\" y=\"173\" fill=\"#ffa657\" font-size=\"13\">Delta_A (Learner Organs): "
          << (r.learner_evolved ? "EVOLVED" : "UNCHANGED") << " (" << before_st.learner.learner_organs.size()
-         << " -> " << after_st.learner.learner_organs.size() << " AST organs)</text>\n"
-         << "<text x=\"20\" y=\"200\" fill=\"#58a6ff\" font-size=\"13\">Delta_F (8D Capability): "
-         << r.capability_passed_before << "/8 -> " << r.capability_passed_after << "/8 dimensions passed</text>\n"
+         << " -> " << after_st.learner.learner_organs.size() << " AST organs, edges=" << after_st.learner.topology_edges.size() << ")</text>\n"
+         << "<text x=\"20\" y=\"200\" fill=\"#58a6ff\" font-size=\"13\">Delta_F (Engineering Readiness Probes, NOT Science Result): "
+         << r.capability_passed_before << "/8 -> " << r.capability_passed_after << "/8</text>\n"
          << "</svg>\n";
     write_text_file(out_dir / "structure_diff.svg", dsvg.str());
     return r;

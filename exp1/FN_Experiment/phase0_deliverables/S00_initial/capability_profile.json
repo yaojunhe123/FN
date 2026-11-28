@@ -1,14 +1,16 @@
 {
   "sandbox_isolated": true,
+  "profile_category": "PHASE0_ENGINEERING_HARNESS_READINESS_ONLY",
+  "scientific_learning_claim": "NONE_SYNTHETIC_FIXTURE_ONLY",
   "dimensions_count": 8,
   "probes": [
-    {"dimension": "D1_SmallScaleExactness", "probe_id": "CAP_D1_T0_N10", "expected": 55, "actual": 0, "ticks": 0, "pass": false},
-    {"dimension": "D2_ScaleComplexityBound", "probe_id": "CAP_D2_T0_N10000_FAST", "expected": 50005000, "actual": 0, "ticks": 0, "pass": false},
-    {"dimension": "D3_BoundaryZeroSafety", "probe_id": "CAP_D3_T0_N0", "expected": 0, "actual": 0, "ticks": 0, "pass": false},
-    {"dimension": "D4_LegacyOrganRetention", "probe_id": "CAP_D4_FALLBACK_N10", "expected": 55, "actual": 0, "ticks": 0, "pass": false},
-    {"dimension": "D5_AlgebraicRewriteSoundness", "probe_id": "CAP_D5_LAW_APPLIED", "expected": 1, "actual": 0, "ticks": 0, "pass": false},
-    {"dimension": "D6_LearnerOrganExecution", "probe_id": "CAP_D6_DIAGNOSTIC_EXTRACTOR", "expected": 1, "actual": 0, "ticks": 0, "pass": false},
-    {"dimension": "D7_WriteOnceIntegrity", "probe_id": "CAP_D7_IMMUTABLE_HISTORY", "expected": 1, "actual": 0, "ticks": 0, "pass": false},
-    {"dimension": "D8_MetaSearchDeterminism", "probe_id": "CAP_D8_SPLITMIX64_REPLAY", "expected": 1, "actual": 0, "ticks": 0, "pass": false}
+    {"dimension": "ENG_P1_SmallScaleExactness", "probe_id": "ENG_T0_N10", "expected": 55, "actual": 0, "ticks": 0, "pass": false},
+    {"dimension": "ENG_P2_ScaleComplexityBound", "probe_id": "ENG_T0_N10000_FAST", "expected": 50005000, "actual": 0, "ticks": 0, "pass": false},
+    {"dimension": "ENG_P3_BoundaryZeroSafety", "probe_id": "ENG_T0_N0", "expected": 0, "actual": 0, "ticks": 0, "pass": false},
+    {"dimension": "ENG_P4_FallbackOrganRetention", "probe_id": "ENG_FALLBACK_N10", "expected": 55, "actual": 0, "ticks": 0, "pass": false},
+    {"dimension": "ENG_P5_RewriteLawEquivalence", "probe_id": "ENG_LAW_SUBST_MULTIPOINT", "expected": 1, "actual": 0, "ticks": 0, "pass": false},
+    {"dimension": "ENG_P6_WiredLearnerExecution", "probe_id": "ENG_GRAPH_4ROLE_EXEC", "expected": 1, "actual": 0, "ticks": 0, "pass": false},
+    {"dimension": "ENG_P7_WriteOnceAndCertIntegrity", "probe_id": "ENG_IMMUTABLE_HISTORY", "expected": 1, "actual": 0, "ticks": 0, "pass": false},
+    {"dimension": "ENG_P8_SearchReplayDeterminism", "probe_id": "ENG_SPLITMIX64_REPLAY", "expected": 1, "actual": 0, "ticks": 0, "pass": false}
   ]
 }

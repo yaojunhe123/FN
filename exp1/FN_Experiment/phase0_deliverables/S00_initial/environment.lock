@@ -3,5 +3,5 @@
   "arch": "x86_64",
   "lean_version": "4.36.0",
   "cxx_standard": "c++20",
-  "kraft_codec": "lossless_full_state_prefix_free_verified"
+  "kraft_codec": "lossless_full_state_1to1_lean_aligned"
 }
