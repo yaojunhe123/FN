@@ -1,18 +1,18 @@
 {
   "structure_chain_organs": 2,
   "knowledge_chain_laws": 1,
-  "capability_chain_state_hash": "5b114372aeef141809258167c9eaa8be2cee43b1fab1c9b0be8f479548f62bc8",
+  "capability_chain_state_hash": "f92213cff8738a8e6a1ac579b401cb27293de583a5ab661139afe4ee7dbae7cf",
   "event_linked_chains": [
-    {"seq": 0, "event_id": "FIX_E00", "type": "OrganCommitted", "post_state_sha256": "1baa75c249d1b519c8a99edda6048a45e3f1c8e9a49e8f7830410c7b171e7090", "target_organ_id": -1, "replacement_organ_id": -1},
-    {"seq": 1, "event_id": "FIX_E01", "type": "ProofAccepted", "post_state_sha256": "e0ad6fe02958b03898159ab608c8eb9f4639755ff2a54f8abe094e1888e1c732", "target_organ_id": -1, "replacement_organ_id": -1},
-    {"seq": 2, "event_id": "FIX_E02", "type": "HypothesisCreated", "post_state_sha256": "411c3ca88c5b69bea14465d08a3c9c43538744cd0c74583e2c2375f46aa28e9c", "target_organ_id": -1, "replacement_organ_id": -1},
-    {"seq": 3, "event_id": "FIX_E03", "type": "CounterexampleFound", "post_state_sha256": "723bd9fc419a9ecfb0e740c5acc0f419f28dd20a44805e37c71e1537b3177641", "target_organ_id": -1, "replacement_organ_id": -1},
-    {"seq": 4, "event_id": "FIX_E04", "type": "StructureRejected", "post_state_sha256": "01d9730b6253507ce627635b763f5f239519c4f552160c3c15db86319472f08c", "target_organ_id": -1, "replacement_organ_id": -1},
-    {"seq": 5, "event_id": "FIX_E05", "type": "QuotientCreated", "post_state_sha256": "3da579db2c28c7cf2de409f3126940db0f401308a34e4a2fae3e546f52eba2c3", "target_organ_id": -1, "replacement_organ_id": -1},
-    {"seq": 6, "event_id": "FIX_E06", "type": "ClosureDiscovered", "post_state_sha256": "d2e4f5faf81d02935c454c8f8fbd6e57e1efa31f54488cbb465f979ed15fb2ec", "target_organ_id": -1, "replacement_organ_id": -1},
-    {"seq": 7, "event_id": "FIX_E07", "type": "OperatorSynthesized", "post_state_sha256": "b0e015eaf25f592e49d4a31c5894f3159a2b976a75500ae62744144ee7570390", "target_organ_id": 0, "replacement_organ_id": -1},
-    {"seq": 8, "event_id": "FIX_E08", "type": "ProofAccepted", "post_state_sha256": "59261f067a18ec06799b6bc40baf6f3d078311ccf17178271fc793521912abeb", "target_organ_id": -1, "replacement_organ_id": -1},
-    {"seq": 9, "event_id": "FIX_E09", "type": "StructureSuperseded", "post_state_sha256": "f13a50cabe7685153de72d4842d47fd1e7747f6bfea9952aa8baf41d2813dd2d", "target_organ_id": 0, "replacement_organ_id": 1},
-    {"seq": 10, "event_id": "FIX_E10", "type": "LearningPolicyChanged", "post_state_sha256": "5b114372aeef141809258167c9eaa8be2cee43b1fab1c9b0be8f479548f62bc8", "target_organ_id": -1, "replacement_organ_id": -1}
+    {"seq": 0, "event_id": "FIX_E00", "type": "OrganCommitted", "post_state_sha256": "7e4ea1456243c88bd3aed486c33ded45d2502cf2534dc36c304dc39456441cdf", "target_organ_id": -1, "replacement_organ_id": -1},
+    {"seq": 1, "event_id": "FIX_E01", "type": "ProofAccepted", "post_state_sha256": "df497531f416e2bb338616ffb9d6534fa0e12831f6750120fb03aa7bdcfe82c1", "target_organ_id": -1, "replacement_organ_id": -1},
+    {"seq": 2, "event_id": "FIX_E02", "type": "HypothesisCreated", "post_state_sha256": "d3219ace9156866e75deb1af114f71fa9b606ee64bcdc88e58f6f88dc941673d", "target_organ_id": -1, "replacement_organ_id": -1},
+    {"seq": 3, "event_id": "FIX_E03", "type": "CounterexampleFound", "post_state_sha256": "0411a218345ec8c74b81c66dc3a39ab8d8b1d916c6fbd1934d64ed3cfea00430", "target_organ_id": -1, "replacement_organ_id": -1},
+    {"seq": 4, "event_id": "FIX_E04", "type": "StructureRejected", "post_state_sha256": "b1a04d88ae52c796c617ac65627ce35a33e712bac5399a095118ad81306377c6", "target_organ_id": -1, "replacement_organ_id": -1},
+    {"seq": 5, "event_id": "FIX_E05", "type": "QuotientCreated", "post_state_sha256": "03890e2669fddc9a704a4190729e3ac496060eb367c830a11245c3472a54e221", "target_organ_id": -1, "replacement_organ_id": -1},
+    {"seq": 6, "event_id": "FIX_E06", "type": "ClosureDiscovered", "post_state_sha256": "49aa8d51692b2d5f5c16ead75dc63bae81719e55031baab28051baa51a495462", "target_organ_id": -1, "replacement_organ_id": -1},
+    {"seq": 7, "event_id": "FIX_E07", "type": "OperatorSynthesized", "post_state_sha256": "50f8e46dc4c5ea47b83b90c99cc6f35ef6394fc6e590b3ca42e754209ebca43a", "target_organ_id": 0, "replacement_organ_id": -1},
+    {"seq": 8, "event_id": "FIX_E08", "type": "ProofAccepted", "post_state_sha256": "1c8e954fdd93c526ad5e53d0873196691a012a031a19b55a69e092b3e062f3b1", "target_organ_id": -1, "replacement_organ_id": -1},
+    {"seq": 9, "event_id": "FIX_E09", "type": "StructureSuperseded", "post_state_sha256": "8dacb4d404e15f9f5b4bbf9ff8323cedf73de56d2147ace6702bd7ed946f75b7", "target_organ_id": 0, "replacement_organ_id": 1},
+    {"seq": 10, "event_id": "FIX_E10", "type": "LearningPolicyChanged", "post_state_sha256": "f92213cff8738a8e6a1ac579b401cb27293de583a5ab661139afe4ee7dbae7cf", "target_organ_id": -1, "replacement_organ_id": -1}
   ]
 }

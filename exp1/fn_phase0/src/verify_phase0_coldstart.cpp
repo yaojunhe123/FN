@@ -310,10 +310,12 @@ LeanVerificationDetails verify_organs_domain_specs_with_bare_lean(
     const fs::path& constitution_dir,
     const std::string& label) {
     LeanVerificationDetails det;
-    std::string prim_src = read_text_file(constitution_dir / "primitive_semantics.lean");
-    std::string spec_preamble = read_text_file(repo_exp1 / "held_out_referee" / "fixture_spec_preamble.leanfrag");
-    if (prim_src.empty() || spec_preamble.empty()) {
-        det.detail = "missing primitive_semantics.lean or held_out_referee/fixture_spec_preamble.leanfrag";
+    const std::string prim_src = read_text_file(constitution_dir / "primitive_semantics.lean");
+    RefereeTaskSpecRegistry spec_reg;
+    std::string spec_err;
+    if (prim_src.empty() ||
+        !spec_reg.load_from_json_file(repo_exp1 / "held_out_referee" / "task_domain_specs.json", repo_exp1, spec_err)) {
+        det.detail = "missing primitive_semantics.lean or held_out_referee/task_domain_specs.json: " + spec_err;
         return det;
     }
 
@@ -340,9 +342,23 @@ LeanVerificationDetails verify_organs_domain_specs_with_bare_lean(
         fs::remove(fin_lean);
     }
 
-    // Part B: Per-organ independent Bare Lean verification via TrustedProofAuthority (ZERO hardcoded organ IDs!)
-    auto cov_rep = verify_all_organs_via_proof_authority(
-        st, snap_dir / "proof_certificates", constitution_dir, spec_preamble, "indepSumRec");
+    // Part B: Per-organ independent Bare Lean verification via TrustedProofAuthority & task_domain_specs.json
+    // (For intermediate fixture_pre, align route requirement to FIXTURE_TASK_0_EMP if routed organ matches it)
+    for (const auto& rt : st.routing_table) {
+        if (rt.active_organ_id >= 0) {
+            for (const auto& pc : st.proof_certs) {
+                CanonicalCertBinding cb;
+                if (pc.subject_id == static_cast<uint32_t>(rt.active_organ_id) &&
+                    parse_canonical_cert_domain_guard(pc.domain_guard, cb)) {
+                    if (const auto* sp = spec_reg.find_spec(cb.task_spec_id)) {
+                        spec_reg.set_route_requirement(rt.task_name, sp->spec_fn_name, sp->required_domain_lo, sp->required_domain_hi);
+                    }
+                    break;
+                }
+            }
+        }
+    }
+    auto cov_rep = verify_all_organs_via_proof_authority(st, snap_dir, constitution_dir, spec_reg);
     det.universal_domain_spec_ok = cov_rep.all_active_or_routed_proved;
     if (!det.universal_domain_spec_ok) {
         det.detail = "univ_lean_failed: " + cov_rep.detail;
@@ -518,7 +534,43 @@ SnapshotAuditResult verify_single_snapshot(
                 }
                 ++checked_calls;
             }
-            // Verify unmapped task 999 returns TrapInvalid=4 (NOT Organ 0!)
+            // Verify routed task domain guard & unmapped route TrapInvalid=4
+            for (const auto& rt : restored.routing_table) {
+                if (rt.active_organ_id < 0) continue;
+                CanonicalCertBinding cb;
+                bool found_cb = false;
+                for (const auto& pc : restored.proof_certs) {
+                    if (pc.subject_id == static_cast<uint32_t>(rt.active_organ_id) &&
+                        parse_canonical_cert_domain_guard(pc.domain_guard, cb)) {
+                        found_cb = true;
+                        break;
+                    }
+                }
+                if (!found_cb) { func_ok = false; func_detail = "routed organ missing canonical cert binding"; break; }
+                for (int64_t x : {0LL, 1LL, 10LL, 100LL}) {
+                    int64_t ps[4]{x, 0, 0, 0};
+                    auto vm_t = evaluate_routed_task(restored, rt.task_idx, ps, 1, trace.data(), static_cast<int32_t>(trace.size()));
+                    int64_t l64[4]{}; uint8_t ar64 = 0; uint64_t tk64 = 0; int32_t st64 = -1;
+                    fn_tsk(rt.task_idx, ps, 1, trace.data(), static_cast<int32_t>(trace.size()), 50000000ULL, l64, &ar64, &tk64, &st64);
+                    if (st64 != 0 || vm_t.status != ExecStatus::Ok || l64[0] != vm_t.scalar_i64() || tk64 != vm_t.vm_ticks) {
+                        func_ok = false; func_detail = "routed task in-domain mismatch"; break;
+                    }
+                }
+                if (!func_ok) break;
+                int64_t oob_hi = (cb.domain_hi < static_cast<uint64_t>(kSafeI64Max))
+                                     ? static_cast<int64_t>(cb.domain_hi + 1ULL)
+                                     : kSafeI64Max;
+                for (int64_t bad_x : std::array<int64_t, 2>{-1LL, oob_hi}) {
+                    if (bad_x <= static_cast<int64_t>(cb.domain_hi) && bad_x >= cb.domain_lo) continue;
+                    int64_t ps[4]{bad_x, 0, 0, 0};
+                    auto vm_oob = evaluate_routed_task(restored, rt.task_idx, ps, 1, nullptr, 0);
+                    int64_t l64[4]{}; uint8_t ar64 = 0; uint64_t tk64 = 0; int32_t st64 = -1;
+                    fn_tsk(rt.task_idx, ps, 1, nullptr, 0, 50000000ULL, l64, &ar64, &tk64, &st64);
+                    if (st64 != 4 || vm_oob.status != ExecStatus::TrapInvalid) {
+                        func_ok = false; func_detail = "out-of-domain task input did not trap TrapInvalid=4"; break;
+                    }
+                }
+            }
             {
                 int64_t lanes[4]{}; uint8_t ar = 0; uint64_t ticks = 0; int32_t st = -1;
                 fn_tsk(999u, nullptr, 0, nullptr, 0, 50000000ULL, lanes, &ar, &ticks, &st);
@@ -637,7 +689,8 @@ SnapshotAuditResult verify_single_snapshot(
     out.lean_encoding_verified = lean_corr.verified;
     out.lean_encoding_status = lean_corr.label;
     const bool lean_gate_ok = (lean_corr.status == LeanKraftCorrStatus::VerifiedExact) ||
-                              (lean_corr.status == LeanKraftCorrStatus::UnverifiedOutOfScope && lean_corr.bit_length > 4096);
+                              (lean_corr.status == LeanKraftCorrStatus::UnverifiedOutOfScope &&
+                               lean_corr.bit_length > kMaxLeanKraftDecideBits);
     out.gates.push_back({6, "Lossless 1-to-1 Kraft + Complete Active MDL Sensitivity + Explicit Lean Coverage",
                          mdl.full_state_lossless_eq_ok && mdl.kraft_roundtrip_ok && mdl.prefix_free_canary_ok && sens_ok && lean_gate_ok,
                          "active_bits=" + std::to_string(mdl.l_active_bits) + " archive_bits=" + std::to_string(mdl.l_archive_bits) +

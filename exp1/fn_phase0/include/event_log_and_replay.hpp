@@ -384,7 +384,8 @@ inline void apply_evolution_event(
             if (pc.ast_sha256 != target_org->ast_sha256) {
                 throw std::runtime_error("ProofGateViolation: ProofAccepted ast_sha256 mismatch against stored organ");
             }
-            if (!pc.semantic_cert || !pc.safety_cert || !pc.termination_cert || !pc.lean_verified) {
+            if (!pc.semantic_cert || !pc.safety_cert || !pc.termination_cert ||
+                !pc.resource_cert || !pc.lean_verified || !pc.cpp_diff_verified) {
                 throw std::runtime_error("ProofGateViolation: ProofAccepted missing required verified obligations");
             }
             if (pc.lean_theorem.empty() || pc.lean_theorem == "none" || pc.domain_guard.empty() || pc.domain_guard == "none") {
@@ -395,7 +396,13 @@ inline void apply_evolution_event(
             }
             if (!trusted_registry.is_certified(pc, target_org->ast_sha256)) {
                 throw std::runtime_error(
-                    "ProofGateViolation: unissued, self-signed, or forged ProofCertRecord rejected by TrustedProofRegistry");
+                    "ProofGateViolation: unissued, self-signed, tampered, or forged ProofCertRecord rejected by TrustedProofRegistry");
+            }
+            if (ev.has_route_update) {
+                std::string route_err;
+                if (!trusted_registry.check_route_coverage(pc, ev.target_task_name, route_err)) {
+                    throw std::runtime_error("ProofGateViolation: " + route_err);
+                }
             }
             break;
         }
@@ -403,21 +410,56 @@ inline void apply_evolution_event(
             if (ev.replacement_organ_id < 0) {
                 throw std::runtime_error("ProofGateViolation: StructureSuperseded requires non-negative replacement_organ_id");
             }
-            const auto* rep_st = st.find_status(static_cast<uint32_t>(ev.replacement_organ_id));
+            const uint32_t rep_id = static_cast<uint32_t>(ev.replacement_organ_id);
+            const auto* rep_st = st.find_status(rep_id);
             if (!rep_st || rep_st->state != LifecycleState::Active) {
                 throw std::runtime_error(
                     "ProofGateViolation: cannot supersede onto unverified CandidateQuarantined or KnockedOut replacement");
             }
-            bool has_valid_cert = false;
+            const OrganPayload* rep_org = nullptr;
+            for (const auto& o : st.organs) {
+                if (o.id == rep_id) { rep_org = &o; break; }
+            }
+            const ProofCertRecord* rep_cert = nullptr;
+            CanonicalCertBinding rep_bind;
             for (const auto& c : st.proof_certs) {
-                if (c.subject_id == static_cast<uint32_t>(ev.replacement_organ_id) &&
-                    c.semantic_cert && c.safety_cert && c.termination_cert && c.lean_verified) {
-                    has_valid_cert = true;
+                if (c.subject_id == rep_id && rep_org && c.ast_sha256 == rep_org->ast_sha256 &&
+                    trusted_registry.is_certified(c, rep_org->ast_sha256) &&
+                    parse_canonical_cert_domain_guard(c.domain_guard, rep_bind)) {
+                    rep_cert = &c;
                     break;
                 }
             }
-            if (!has_valid_cert) {
-                throw std::runtime_error("ProofGateViolation: replacement organ lacks verified ProofCertRecord");
+            if (!rep_cert) {
+                throw std::runtime_error("ProofGateViolation: replacement organ lacks certified ProofCertRecord");
+            }
+            if (ev.target_organ_id >= 0) {
+                const ProofCertRecord* old_cert = nullptr;
+                CanonicalCertBinding old_bind;
+                for (const auto& c : st.proof_certs) {
+                    if (c.subject_id == static_cast<uint32_t>(ev.target_organ_id) &&
+                        parse_canonical_cert_domain_guard(c.domain_guard, old_bind)) {
+                        old_cert = &c;
+                        break;
+                    }
+                }
+                if (old_cert) {
+                    if (rep_bind.spec_fn_name != old_bind.spec_fn_name ||
+                        rep_bind.semantics_sha16 != old_bind.semantics_sha16 ||
+                        rep_bind.domain_lo > old_bind.domain_lo ||
+                        rep_bind.domain_hi < old_bind.domain_hi) {
+                        throw std::runtime_error(
+                            "ProofGateViolation: StructureSuperseded replacement domain/spec is narrower or incompatible with superseded organ");
+                    }
+                }
+            }
+            for (const auto& rt : st.routing_table) {
+                if (rt.task_idx == ev.target_task_idx) {
+                    std::string route_err;
+                    if (!trusted_registry.check_route_coverage(*rep_cert, rt.task_name, route_err)) {
+                        throw std::runtime_error("ProofGateViolation: " + route_err);
+                    }
+                }
             }
             break;
         }

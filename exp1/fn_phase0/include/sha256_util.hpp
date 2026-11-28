@@ -136,6 +136,33 @@ inline std::string sha256_str(const std::string& s) {
     return sha256_bytes(s.data(), s.size());
 }
 
+inline std::string hmac_sha256_hex(const std::string& key, const std::string& msg) {
+    std::array<uint8_t, 64> k_block{};
+    if (key.size() > 64) {
+        Sha256 hk;
+        hk.update(key.data(), key.size());
+        auto kh = hk.digest_bytes();
+        std::memcpy(k_block.data(), kh.data(), kh.size());
+    } else if (!key.empty()) {
+        std::memcpy(k_block.data(), key.data(), key.size());
+    }
+    std::array<uint8_t, 64> ipad{};
+    std::array<uint8_t, 64> opad{};
+    for (size_t i = 0; i < 64; ++i) {
+        ipad[i] = static_cast<uint8_t>(k_block[i] ^ 0x36u);
+        opad[i] = static_cast<uint8_t>(k_block[i] ^ 0x5cu);
+    }
+    Sha256 inner;
+    inner.update(ipad.data(), ipad.size());
+    if (!msg.empty()) inner.update(msg.data(), msg.size());
+    auto inner_digest = inner.digest_bytes();
+
+    Sha256 outer;
+    outer.update(opad.data(), opad.size());
+    outer.update(inner_digest.data(), inner_digest.size());
+    return outer.digest_hex();
+}
+
 inline std::string sha256_file(const std::string& path) {
     std::ifstream ifs(path, std::ios::binary);
     if (!ifs) return "";

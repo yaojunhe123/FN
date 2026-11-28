@@ -1,6 +1,6 @@
 {
   "schema_version": "FN-v2.3-Final",
-  "phase": "Phase_0_Infrastructure_Gate_Round3_Remediated",
+  "phase": "Phase_0_Final_Integration_Round4_Remediated",
   "files": [
     {
       "path": "FN_Experiment/constitution/environment_manifest.json",
@@ -29,23 +29,28 @@
     },
     {
       "path": "fn_phase0/audit_phase0_provenance.py",
-      "sha256": "e29605858da911f72798ba659767eb73b979fb36e7b3dc0b70d82bf74726ceef",
-      "bytes": 12691
+      "sha256": "dbf771b4b540d4e765ad75a2027912c08b62a456d6f8cadc73bcb837b53d016f",
+      "bytes": 12721
     },
     {
       "path": "fn_phase0/include/bare_ast_vm.hpp",
-      "sha256": "0725e677a0f274fc21e89d556d32596f0e31990d3f77c8808b8fb8d29c58fffd",
-      "bytes": 43575
+      "sha256": "e1485c029671a7a108759c3c0c94616478191f11098dc448d54c6467e5ca735c",
+      "bytes": 46748
+    },
+    {
+      "path": "fn_phase0/include/c0_ipc_protocol.hpp",
+      "sha256": "55bbf101278b88ecadc725b2e0d0bedc43969438ca2518445bc3191754ea634d",
+      "bytes": 2940
     },
     {
       "path": "fn_phase0/include/c0_kernel_jail.hpp",
-      "sha256": "e41c31e494138853ca912b5ec10e89558667d2fc2e69bf9ebaf210b6ff83ab2b",
-      "bytes": 6879
+      "sha256": "f63497c4364fe6a5054ea43834de1fad29b86298101811131974c960a7d4a381",
+      "bytes": 11151
     },
     {
       "path": "fn_phase0/include/event_log_and_replay.hpp",
-      "sha256": "93b1a0f672cdfce8c6d9b8396167b27c2fe11cdf267d953a150ffd2197c37c39",
-      "bytes": 28153
+      "sha256": "697ff0dd86e1cf1c8a9d5859ac292dff50b1928c7fececd3499f3a8eb271ed8a",
+      "bytes": 30300
     },
     {
       "path": "fn_phase0/include/fn_page_store.hpp",
@@ -54,28 +59,28 @@
     },
     {
       "path": "fn_phase0/include/kraft_codec.hpp",
-      "sha256": "71cc4dd81612189f020d1bcb0f3274e847a94324815f6463703765f41b6ad3af",
-      "bytes": 51385
+      "sha256": "4f376da99b4a4ebad3869cec039192a07ddf844cc4adea49fc3f6bead5e649ee",
+      "bytes": 52591
     },
     {
       "path": "fn_phase0/include/sha256_util.hpp",
-      "sha256": "1a679454e54dc1d7b3f5d652c7a74d8ac699e819aed00510c16d3aa2a96cdbae",
-      "bytes": 5582
+      "sha256": "ed02272b0d03d8ca6e4d68dc2d78622459c04c5600b26467e1ff4ab7e4f6195b",
+      "bytes": 6550
     },
     {
       "path": "fn_phase0/include/trusted_proof_authority.hpp",
-      "sha256": "0ff94189b79ded0c584e505d6fa5c0c9f1796f6bffc4cd472c7ee4bfbe7c1efc",
-      "bytes": 24092
+      "sha256": "27b5f5d74454c387378283a4024bdfeb5af867cbd8fba2112140b060f8be5f8e",
+      "bytes": 42319
     },
     {
       "path": "fn_phase0/include/whitebox_snapshot_engine.hpp",
-      "sha256": "34b8bfdb1d92e43caebce7b0ddcdaf0812ccad682fe3547b9333d77af84204a9",
-      "bytes": 81306
+      "sha256": "ea8ac8d6cba1229891549576f729b23c88c60c29eb7aa5cde9b02f678ac6e42f",
+      "bytes": 84373
     },
     {
       "path": "fn_phase0/run_phase0_only.py",
-      "sha256": "b157b7c37cccde07f178a42b3b20b0bb2729a143f38184c3b256adf8e3cbcea2",
-      "bytes": 14094
+      "sha256": "2d28e5f43d11d231e229713d1a1b8530b6fe9ebcf53e447b566850081ce01012",
+      "bytes": 18605
     },
     {
       "path": "fn_phase0/src/build_phase0_s00.cpp",
@@ -83,9 +88,14 @@
       "bytes": 1388
     },
     {
+      "path": "fn_phase0/src/c0_isolated_learner_worker.cpp",
+      "sha256": "3e2ec39215e01429d4fcf793250ceb8fc637c5c81781bf91b47bad089aac928b",
+      "bytes": 8337
+    },
+    {
       "path": "fn_phase0/src/c0_kernel_jail_probe.cpp",
-      "sha256": "e11a7e016dd95b257fa4dd099ea925eca27f5a708d39962e95f14e8030226721",
-      "bytes": 10036
+      "sha256": "0440c51a5c58211920bad2b6f38a5bb13ff8270b40ddb46c05d3719fa1be5521",
+      "bytes": 16215
     },
     {
       "path": "fn_phase0/src/learner_sandbox_preload.cpp",
@@ -99,23 +109,23 @@
     },
     {
       "path": "fn_phase0/src/replay_events_cold.cpp",
-      "sha256": "cb2453b25cddba45ea22a391354604938aff51d818c707611bc748828b187650",
-      "bytes": 9429
+      "sha256": "1d1d55acc14cb8ebce6dc7b60e03c4d0a493ef134639cbcd2e3c3e667be37245",
+      "bytes": 9719
     },
     {
       "path": "fn_phase0/src/run_round2_counterexample_regressions.cpp",
-      "sha256": "af9824fe45a7f461ba4abdc6ab391de715c0fae1a9ab98c6d361fbe229ac002b",
-      "bytes": 32952
+      "sha256": "724ed64f875fe5cdb5431a864afb12f3c60bd29d59812a29dbed74a3e9767f93",
+      "bytes": 44292
     },
     {
       "path": "fn_phase0/src/verify_phase0_coldstart.cpp",
-      "sha256": "1c5b5de3546ebdc40bcaa25c83f06e68f1e8b05b834ef6b55ddf81901d521545",
-      "bytes": 45514
+      "sha256": "34df25f4891b142ca1da99ac146132624b7cf7333be8e38ad3d73e769d582729",
+      "bytes": 48749
     },
     {
       "path": "fn_phase0/tests_quarantined/run_phase0_fixture_test.cpp",
-      "sha256": "e78e3616c3fe7908fc2d7c3d9acd16663178e726d664c7801283372e340bd665",
-      "bytes": 31370
+      "sha256": "284f69c9ff0d1f18c77329ece81c07083c0518b705241f348cf470996c693cb0",
+      "bytes": 31275
     }
   ]
 }

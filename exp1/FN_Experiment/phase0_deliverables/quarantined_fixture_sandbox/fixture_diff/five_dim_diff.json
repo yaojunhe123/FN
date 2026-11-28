@@ -2,7 +2,7 @@
   "profile_category": "PHASE0_ENGINEERING_HARNESS_READINESS_ONLY",
   "scientific_learning_claim": "NONE_SYNTHETIC_FIXTURE_ONLY",
   "write_once_payload_immutability_ok": true,
-  "Delta_G_physical": {"delta_active_bits": 2080, "delta_archive_bits": 23581},
+  "Delta_G_physical": {"delta_active_bits": 2080, "delta_archive_bits": 24129},
   "Delta_T_topology": {"organs_added": 1, "organs_superseded_in_index": 1, "routes_switched": 1},
   "Delta_M_math": {"laws_added": 1, "algebras_added": 3},
   "Delta_A_learner": {"evolved": true, "learner_organs_before": 0, "learner_organs_after": 4, "topology_edges_after": 3},

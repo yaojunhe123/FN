@@ -323,7 +323,13 @@ extern "C" int32_t fn_eval_task_i128(
     const int64_t* arr, int32_t n, uint64_t tick_budget,
     __int128* lanes128_out, uint8_t* arity_out, uint64_t* ticks_out, int32_t* status_out) {
   switch (task_idx) {
-    case 0: return fn_eval_organ_i128(1u, params, num_params, arr, n, tick_budget, lanes128_out, arity_out, ticks_out, status_out);
+    case 0: {
+      if (num_params < 1 || !params || params[0] < 0LL || params[0] > 1000000000LL) {
+        if (status_out) *status_out = 4; if (arity_out) *arity_out = 0; if (ticks_out) *ticks_out = 0; return 4;
+      }
+      uint64_t eff_budget = (tick_budget < 20ULL) ? tick_budget : 20ULL;
+      return fn_eval_organ_i128(1u, params, num_params, arr, n, eff_budget, lanes128_out, arity_out, ticks_out, status_out);
+    }
     default: if (status_out) *status_out = 4; if (arity_out) *arity_out = 0; if (ticks_out) *ticks_out = 0; return 4;
   }
 }
@@ -331,10 +337,19 @@ extern "C" int32_t fn_eval_task_full(
     uint32_t task_idx, const int64_t* params, uint8_t num_params,
     const int64_t* arr, int32_t n, uint64_t tick_budget,
     int64_t* lanes_out, uint8_t* arity_out, uint64_t* ticks_out, int32_t* status_out) {
-  switch (task_idx) {
-    case 0: return fn_eval_organ_full(1u, params, num_params, arr, n, tick_budget, lanes_out, arity_out, ticks_out, status_out);
-    default: if (status_out) *status_out = 4; if (arity_out) *arity_out = 0; if (ticks_out) *ticks_out = 0; return 4;
+  __int128 lanes128[4]{0, 0, 0, 0};
+  uint8_t ar = 0; int32_t st = 0;
+  fn_eval_task_i128(task_idx, params, num_params, arr, n, tick_budget, lanes128, &ar, ticks_out, &st);
+  if (st != 0) { if (status_out) *status_out = st; if (arity_out) *arity_out = 0; return st; }
+  for (uint8_t k = 0; k < ar && k < 4; ++k) {
+    if (lanes128[k] < kSafeI64Min || lanes128[k] > kSafeI64Max) {
+      if (status_out) *status_out = 1; if (arity_out) *arity_out = 0; return 1;
+    }
   }
+  if (arity_out) *arity_out = ar;
+  if (lanes_out) { for (uint8_t k = 0; k < ar && k < 4; ++k) lanes_out[k] = static_cast<int64_t>(lanes128[k]); }
+  if (status_out) *status_out = 0;
+  return 0;
 }
 extern "C" int64_t fn_eval_task(uint32_t task_idx, const int64_t* params, const int64_t* arr, int32_t n, int32_t* status_out) {
   int64_t lanes[4]{0, 0, 0, 0};

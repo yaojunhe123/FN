@@ -119,7 +119,7 @@ def scan_ip_redaction(repo_root: Path):
             rel.startswith(".git/")
             or rel.startswith("fn_phase0/bin/")
             or rel.startswith("exp1/fn_phase0/bin/")
-            or p.name in {"verify_coldstart", "replay_cold", "round2_regressions", "learner_sandbox_probe", "c0_kernel_jail_probe", "libfn_learner_guard.so"}
+            or p.name in {"verify_coldstart", "replay_cold", "round2_regressions", "learner_sandbox_probe", "c0_kernel_jail_probe", "c0_isolated_learner_worker", "libfn_learner_guard.so"}
         ):
             continue
         if p.name in {"source_and_provenance_audit.json", "SOURCE_AUDIT_REPORT.md"}:
@@ -247,8 +247,8 @@ def main() -> int:
         s10_hits.append("cow_fault_injection_report.json missing")
     if ce_json.exists():
         ce = json.loads(ce_json.read_text(encoding="utf-8"))
-        if not ce.get("all_counterexamples_passed", False) or len(ce.get("regressions", [])) < 15:
-            s10_hits.append("round2_counterexample_regression_report failed or < 15 tests")
+        if not ce.get("all_counterexamples_passed", False) or len(ce.get("regressions", [])) < 18:
+            s10_hits.append("round2_counterexample_regression_report failed or < 18 tests")
     else:
         s10_hits.append("round2_counterexample_regression_report.json missing")
     if not (REFEREE_DIR / "referee_task_theorems.lean").exists() or not (REFEREE_DIR / "task_domain_specs.json").exists():

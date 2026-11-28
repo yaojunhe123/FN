@@ -116,14 +116,6 @@ LearnedLaw make_fixture_law(const AstProgram& fast_ast) {
     return l;
 }
 
-std::string read_text_local(const fs::path& p) {
-    std::ifstream ifs(p, std::ios::binary);
-    if (!ifs) return "";
-    std::ostringstream ss;
-    ss << ifs.rdbuf();
-    return ss.str();
-}
-
 std::string fixture_organ0_lean_script() {
     return
 R"(theorem o0_n0 : getNode? decodedOrgan_0.nodes 0 = some { op := .lit, aux := 0, organId := -1, litVal := 0, c0 := -1, c1 := -1, c2 := -1, c3 := -1 } := by decide
@@ -327,12 +319,14 @@ int main(int argc, char** argv) {
     fs::create_directories(sandbox_dir);
 
     const fs::path repo_exp1 = exp_root.parent_path().empty() ? fs::current_path() : exp_root.parent_path();
-    std::string spec_preamble = read_text_local(repo_exp1 / "held_out_referee" / "fixture_spec_preamble.leanfrag");
-    if (spec_preamble.empty()) {
-        std::cerr << "[FAIL] Missing held_out_referee/fixture_spec_preamble.leanfrag\n";
+    RefereeTaskSpecRegistry spec_reg;
+    std::string spec_err;
+    if (!spec_reg.load_from_json_file(repo_exp1 / "held_out_referee" / "task_domain_specs.json", repo_exp1, spec_err)) {
+        std::cerr << "[FAIL] Missing held_out_referee/task_domain_specs.json: " << spec_err << "\n";
         return 1;
     }
     TrustedProofRegistry fixture_proof_registry;
+    fixture_proof_registry.bind_task_requirement("FIXTURE_TASK_0", "indepSumRec", 0, 10000ULL);
 
     OrganomeState state;
     FnSuperblockPage sb0{};
@@ -409,18 +403,16 @@ int main(int argc, char** argv) {
         req.cert_id = "CERT_FIX_0";
         req.subject_type = "organ";
         req.subject_id = 0;
-        req.domain_guard = "0<=p0<=10000";
-        req.domain_upper_bound = 10000ULL;
-        req.bound_uses_int_le = false;
+        req.task_spec_id = "FIXTURE_TASK_0_EMP";
+        req.proved_domain_lo = 0;
+        req.proved_domain_hi = 10000ULL;
         req.resource_tick_bound = 100000ULL;
         req.lean_theorem = "FNFixtureSpec.organ0_universal_domain_proof";
-        req.spec_fn_name = "indepSumRec";
         req.lean_proof_script = fixture_organ0_lean_script();
-        req.cpp_diff_verified = true;
         req.issued_epoch = 2;
         std::string auth_err;
         if (!TrustedProofAuthority::verify_and_issue(
-                req, state.organs[0], constitution_dir, spec_preamble, fixture_proof_registry, ev.payload_cert, auth_err)) {
+                req, state.organs[0], state.organs, constitution_dir, spec_reg, fixture_proof_registry, ev.payload_cert, auth_err)) {
             std::cerr << "[FAIL] TrustedProofAuthority rejected FIX_E01: " << auth_err << "\n";
             return 1;
         }
@@ -516,24 +508,23 @@ int main(int argc, char** argv) {
         req.cert_id = "CERT_FIX_1";
         req.subject_type = "organ";
         req.subject_id = 1;
-        req.domain_guard = "0<=p0<=1000000000";
-        req.domain_upper_bound = 1000000000ULL;
-        req.bound_uses_int_le = true;
+        req.task_spec_id = "FIXTURE_TASK_0";
+        req.proved_domain_lo = 0;
+        req.proved_domain_hi = 1000000000ULL;
         req.resource_tick_bound = 20ULL;
         req.lean_theorem = "FNFixtureSpec.organ1_universal_domain_proof";
-        req.spec_fn_name = "indepSumRec";
         req.lean_proof_script = fixture_organ1_lean_script();
-        req.cpp_diff_verified = true;
         req.issued_epoch = 9;
         std::string auth_err;
         if (!TrustedProofAuthority::verify_and_issue(
-                req, state.organs[1], constitution_dir, spec_preamble, fixture_proof_registry, ev.payload_cert, auth_err)) {
+                req, state.organs[1], state.organs, constitution_dir, spec_reg, fixture_proof_registry, ev.payload_cert, auth_err)) {
             std::cerr << "[FAIL] TrustedProofAuthority rejected FIX_E08: " << auth_err << "\n";
             return 1;
         }
         push_and_commit(std::move(ev), 1, 16, 1);
     }
     {
+        fixture_proof_registry.bind_task_requirement("FIXTURE_TASK_0", "indepSumRec", 0, 1000000000ULL);
         EvolutionEvent ev;
         ev.event_id = "FIX_E09";
         ev.type = EvolutionEventType::StructureSuperseded;

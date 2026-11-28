@@ -366,20 +366,23 @@ int main(int argc, char** argv) {
         try { apply_evolution_event(st, ev_forged, reg); } catch (const std::runtime_error&) { self_signed_rejected = true; }
 
         // Authority also rejects `sorry` in proof submission
+        RefereeTaskSpecRegistry spec_reg;
+        std::string spec_err;
+        bool loaded_spec = spec_reg.load_from_json_file(
+            repo_exp1 / "held_out_referee" / "task_domain_specs.json", repo_exp1, spec_err);
         ProofSubmissionRequest sorry_req;
         sorry_req.cert_id = "CE10_SORRY";
         sorry_req.subject_id = 0;
-        sorry_req.domain_guard = "0<=p0<=10";
-        sorry_req.domain_upper_bound = 10ULL;
-        sorry_req.resource_tick_bound = 10ULL;
+        sorry_req.task_spec_id = "FIXTURE_TASK_0_EMP";
+        sorry_req.proved_domain_lo = 0;
+        sorry_req.proved_domain_hi = 10000ULL;
+        sorry_req.resource_tick_bound = 100000ULL;
         sorry_req.lean_theorem = "bad_thm";
-        sorry_req.spec_fn_name = "indepSumRec";
-        sorry_req.lean_proof_script = "theorem bad_thm (k : Nat) (hk : k <= 10) : evalProgram decodedOrgan_0 [(k : Int)] [] [] 10 8 true = .ok (Value.scalar (indepSumRec k)) := by sorry";
+        sorry_req.lean_proof_script = "theorem bad_thm (k : Nat) (hk : k <= 10000) : evalProgram decodedOrgan_0 [(k : Int)] [] [] 100000 8 true = .ok (Value.scalar (indepSumRec k)) := by sorry";
         ProofCertRecord dummy_cert;
         std::string auth_err;
-        std::string spec_pre = read_text(repo_exp1 / "held_out_referee" / "fixture_spec_preamble.leanfrag");
-        bool sorry_rejected = !TrustedProofAuthority::verify_and_issue(
-            sorry_req, st.organs[0], constitution_dir, spec_pre, reg, dummy_cert, auth_err);
+        bool sorry_rejected = loaded_spec && !TrustedProofAuthority::verify_and_issue(
+            sorry_req, st.organs[0], st.organs, constitution_dir, spec_reg, reg, dummy_cert, auth_err);
 
         bool still_quarantined = (st.find_status(0)->state == LifecycleState::CandidateQuarantined);
         results.push_back({"CE-10", "R3-P0-01 TrustedProofAuthority Rejects Forged/Self-Signed/Sorry Certs",
@@ -391,7 +394,8 @@ int main(int argc, char** argv) {
     {
         fs::path post_dir = deliv_dir / "quarantined_fixture_sandbox" / "fixture_post";
         std::string cov_json = read_text(post_dir / "proof_certificates" / "proof_coverage_manifest.json");
-        bool post_has_manifest = (cov_json.find("UniversalDomainProved") != std::string::npos);
+        bool post_has_manifest = (cov_json.find("UniversalDomainProved") != std::string::npos) &&
+                                 (cov_json.find("\"authority_backed\": true") != std::string::npos);
 
         // Build state with certified Organ #0 + UNPROVED Active Organ #2 (no cert, no hardcoded id bypass!)
         OrganomeState st;
@@ -406,16 +410,18 @@ int main(int argc, char** argv) {
         st.organs.push_back(unproved_org);
         st.status_index.push_back({2, LifecycleState::Active, -1, 0, "FAKE_ACTIVE"});
 
-        std::string spec_pre = read_text(repo_exp1 / "held_out_referee" / "fixture_spec_preamble.leanfrag");
-        auto cov = verify_all_organs_via_proof_authority(
-            st, post_dir / "proof_certificates", constitution_dir, spec_pre, "indepSumRec");
+        RefereeTaskSpecRegistry spec_reg;
+        std::string spec_err;
+        bool loaded_spec = spec_reg.load_from_json_file(
+            repo_exp1 / "held_out_referee" / "task_domain_specs.json", repo_exp1, spec_err);
+        auto cov = verify_all_organs_via_proof_authority(st, post_dir, constitution_dir, spec_reg);
         bool org2_unknown = false;
         for (const auto& item : cov.per_organ) {
             if (item.organ_id == 2 && !item.authority_verified && item.coverage_status == "UnknownUnproved") {
                 org2_unknown = true;
             }
         }
-        bool ok11 = loaded && post_has_manifest && !cov.all_active_or_routed_proved && org2_unknown && (cov.unknown_unproved_count >= 1);
+        bool ok11 = loaded && loaded_spec && post_has_manifest && !cov.all_active_or_routed_proved && org2_unknown && (cov.unknown_unproved_count >= 1);
         results.push_back({"CE-11", "R3-P0-02 Per-Organ Proof Manifest Flags Unproved Organ #2 as UnknownUnproved",
                            ok11, "manifest=PASS unproved_id2_status=UnknownUnproved gate_blocks_active_unproved=PASS"});
     }
@@ -534,12 +540,173 @@ int main(int argc, char** argv) {
                            ok15, "verified=PASS refuted=PASS incomplete=PASS syntax=PASS"});
     }
 
+    // CE-16 (R4-P0-01): Narrow-Domain Proof Rejected for Wide Task, StructureSuperseded Domain Guard, & Runtime Bounds Trap
+    {
+        RefereeTaskSpecRegistry spec_reg;
+        std::string spec_err;
+        bool loaded_spec = spec_reg.load_from_json_file(
+            repo_exp1 / "held_out_referee" / "task_domain_specs.json", repo_exp1, spec_err);
+        spec_reg.register_spec(RefereeTaskSpec{
+            "NARROW_TEST_10", "NARROW_TASK", "indepSumRec", 0, 10ULL, 100000ULL,
+            "held_out_referee/fixture_spec_preamble.leanfrag",
+            read_text(repo_exp1 / "held_out_referee" / "fixture_spec_preamble.leanfrag")
+        });
+
+        OrganomeState pre_st;
+        FnSuperblockPage sb{}; std::vector<uint32_t> sw, rw; std::vector<OrganPageExtent> ex;
+        const fs::path fix_pre_dir = deliv_dir / "quarantined_fixture_sandbox" / "fixture_pre";
+        bool pre_loaded = FnCowPageStore::verify_and_recover_raw(fix_pre_dir / "genome.fngenome", pre_st, sb, sw, rw, ex);
+
+        // (a) Submitting narrow proved_domain_hi=10 against wide FIXTURE_TASK_0 (required 10^9) MUST fail!
+        bool wide_rejected_narrow = false;
+        if (!pre_st.organs.empty() && loaded_spec) {
+            ProofSubmissionRequest narrow_for_wide;
+            narrow_for_wide.cert_id = "CE16_NARROW_FOR_WIDE";
+            narrow_for_wide.subject_id = 0;
+            narrow_for_wide.task_spec_id = "FIXTURE_TASK_0";
+            narrow_for_wide.proved_domain_lo = 0;
+            narrow_for_wide.proved_domain_hi = 10ULL;
+            narrow_for_wide.resource_tick_bound = 100000ULL;
+            narrow_for_wide.lean_theorem = "organ0_universal_domain_proof";
+            narrow_for_wide.lean_proof_script = read_text(fix_pre_dir / "proof_certificates" / "CERT_FIX_0.lean");
+            ProofCertRecord out_pc; std::string err; TrustedProofRegistry treg;
+            wide_rejected_narrow = !TrustedProofAuthority::verify_and_issue(
+                narrow_for_wide, pre_st.organs[0], pre_st.organs, constitution_dir, spec_reg, treg, out_pc, err);
+        }
+
+        // (b) Even with a legitimately issued [0,10] cert under NARROW_TEST_10, routing or superseding onto [0, 10^9] task FAILS!
+        bool narrow_route_blocked = false;
+        bool narrow_supersede_blocked = false;
+        bool tampered_guard_blocked = false;
+        if (!pre_st.organs.empty() && loaded_spec) {
+            OrganomeState st;
+            TrustedProofRegistry treg;
+            treg.bind_task_requirement("FIXTURE_TASK_0", "indepSumRec", 0, 1000000000ULL);
+            EvolutionEvent e0; e0.event_id = "E0"; e0.type = EvolutionEventType::OrganCommitted;
+            e0.payload_organ = pre_st.organs[0]; e0.payload_organ.id = 0;
+            apply_evolution_event(st, e0, treg);
+
+            // Narrow [0, 10000] cert issued cleanly under FIXTURE_TASK_0_EMP
+            ProofSubmissionRequest req_emp;
+            req_emp.cert_id = "CE16_EMP";
+            req_emp.subject_id = 0;
+            req_emp.task_spec_id = "FIXTURE_TASK_0_EMP";
+            req_emp.proved_domain_lo = 0;
+            req_emp.proved_domain_hi = 10000ULL;
+            req_emp.resource_tick_bound = 100000ULL;
+            req_emp.lean_theorem = "organ0_universal_domain_proof";
+            req_emp.lean_proof_script = read_text(fix_pre_dir / "proof_certificates" / "CERT_FIX_0.lean");
+            ProofCertRecord emp_cert; std::string err;
+            bool emp_ok = TrustedProofAuthority::verify_and_issue(
+                req_emp, st.organs[0], st.organs, constitution_dir, spec_reg, treg, emp_cert, err);
+
+            if (emp_ok) {
+                EvolutionEvent e_route; e_route.event_id = "E_R"; e_route.type = EvolutionEventType::ProofAccepted;
+                e_route.payload_cert = emp_cert;
+                e_route.has_route_update = true; e_route.target_task_idx = 0; e_route.target_task_name = "FIXTURE_TASK_0";
+                try { apply_evolution_event(st, e_route, treg); } catch (const std::runtime_error&) { narrow_route_blocked = true; }
+
+                // Tampering domain_guard string MUST fail!
+                EvolutionEvent e_tamper = e_route; e_tamper.has_route_update = false;
+                e_tamper.payload_cert.domain_guard = "spec=FIXTURE_TASK_0:indepSumRec|0<=p0<=1000000000|lo=0|ticks<=100000|sem=0000000000000000";
+                try { apply_evolution_event(st, e_tamper, treg); } catch (const std::runtime_error&) { tampered_guard_blocked = true; }
+
+                // Activate Organ #0 safely without routing, then attempt StructureSuperseded onto wide FIXTURE_TASK_0 -> MUST fail!
+                EvolutionEvent e_act = e_route; e_act.has_route_update = false;
+                apply_evolution_event(st, e_act, treg);
+                st.routing_table.push_back({0, "FIXTURE_TASK_0", 1, -1, 1, "PRE"});
+                EvolutionEvent esup; esup.event_id = "ESUP"; esup.type = EvolutionEventType::StructureSuperseded;
+                esup.target_organ_id = -1; esup.replacement_organ_id = 0; esup.target_task_idx = 0;
+                try { apply_evolution_event(st, esup, treg); } catch (const std::runtime_error&) { narrow_supersede_blocked = true; }
+            }
+        }
+
+        // (c) Runtime domain trap on fixture_pre (certified [0, 10000]): p0=10000 OK, p0=-1 & p0=10001 TrapInvalid(4)
+        bool runtime_trap_ok = false;
+        if (pre_loaded) {
+            int64_t ok_x = 100LL, oob_lo = -1LL, oob_hi = 10001LL;
+            auto r_in = evaluate_routed_task(pre_st, 0u, &ok_x, 1, nullptr, 0);
+            auto r_lo = evaluate_routed_task(pre_st, 0u, &oob_lo, 1, nullptr, 0);
+            auto r_hi = evaluate_routed_task(pre_st, 0u, &oob_hi, 1, nullptr, 0);
+            void* h = dlopen((fix_pre_dir / "executable.so").c_str(), RTLD_NOW | RTLD_LOCAL);
+            bool nat_ok = false;
+            if (h) {
+                using EvalTaskI64 = int32_t(*)(uint32_t, const int64_t*, uint8_t, const int64_t*, int32_t, uint64_t, int64_t*, uint8_t*, uint64_t*, int32_t*);
+                auto ft = reinterpret_cast<EvalTaskI64>(dlsym(h, "fn_eval_task_full"));
+                if (ft) {
+                    int64_t l64[4]{}; uint8_t ar = 0; uint64_t tk = 0; int32_t s_in = -1, s_lo = -1, s_hi = -1;
+                    ft(0u, &ok_x, 1, nullptr, 0, 50000000ULL, l64, &ar, &tk, &s_in);
+                    ft(0u, &oob_lo, 1, nullptr, 0, 50000000ULL, l64, &ar, &tk, &s_lo);
+                    ft(0u, &oob_hi, 1, nullptr, 0, 50000000ULL, l64, &ar, &tk, &s_hi);
+                    nat_ok = (s_in == 0) && (s_lo == 4) && (s_hi == 4);
+                }
+                dlclose(h);
+            }
+            runtime_trap_ok = (r_in.status == ExecStatus::Ok && r_lo.status == ExecStatus::TrapInvalid &&
+                               r_hi.status == ExecStatus::TrapInvalid && nat_ok);
+        }
+        bool ok16 = wide_rejected_narrow && narrow_route_blocked && tampered_guard_blocked &&
+                    narrow_supersede_blocked && runtime_trap_ok;
+        results.push_back({"CE-16", "R4-P0-01 Domain/Spec/Resource Binding Blocks Narrow Cert Routing & Runtime OOB",
+                           ok16, "narrow_rejected=PASS tamper_rejected=PASS oob_10001_trap4=PASS"});
+    }
+
+    // CE-17 (R4-P0-02): Separately Compiled Static C0 Learner ELF Cleanroom Audit + fexecve Kernel Jail & Referee IPC
+    {
+        const fs::path worker_elf = repo_exp1 / "fn_phase0" / "bin" / "c0_isolated_learner_worker";
+        std::string elf_bytes = read_text(worker_elf);
+        bool valid_elf = (elf_bytes.size() > 1024 && elf_bytes[0] == 0x7f && elf_bytes[1] == 'E' &&
+                          elf_bytes[2] == 'L' && elf_bytes[3] == 'F');
+        bool clean_elf = valid_elf &&
+                         (elf_bytes.find("indepSumRec") == std::string::npos) &&
+                         (elf_bytes.find("TrustedProofAuthority") == std::string::npos) &&
+                         (elf_bytes.find("held_out_referee") == std::string::npos) &&
+                         (elf_bytes.find("expected_sum_oracle") == std::string::npos);
+        const fs::path jail_bin = repo_exp1 / "fn_phase0" / "bin" / "c0_kernel_jail_probe";
+        int rc = std::system(("\"" + jail_bin.string() + "\" \"" + exp_root.string() + "\" >/dev/null 2>&1").c_str());
+        bool jail_ok = WIFEXITED(rc) && (WEXITSTATUS(rc) == 0);
+        results.push_back({"CE-17", "R4-P0-02 Static C0 Learner ELF Cleanroom + fexecve Kernel Jail & Referee IPC",
+                           clean_elf && jail_ok, "static_elf_cleanroom=PASS fexecve_jail_ipc_authority=PASS"});
+    }
+
+    // CE-18 (R4-P1-01..05): RFC 4231 HMAC-SHA256, 8192-bit Unified Budget, Registry-Backed Manifest, & Auto C++ Diff
+    {
+        const std::string rfc_tag = hmac_sha256_hex("Jefe", "what do ya want for nothing?");
+        bool hmac_ok = (rfc_tag == "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843");
+        bool budget_ok = (kMaxLeanKraftDecideBits == 8192);
+
+        // Forge lean_verified=true without TrustedProofRegistry and verify write_full_snapshot(proof_registry=nullptr)
+        // marks proof_coverage_manifest.json as UnknownUnproved (NEVER claims UniversalDomainProved!)
+        OrganomeState st;
+        AstProgram p; p.param_argc = 1; p.return_arity = 1; p.root = p.add({AstOp::Lit, 0, -1, 0, {-1, -1, -1, -1}});
+        OrganPayload org; org.id = 0; org.name = "ce18"; org.ast = p; org.ast_sha256 = compute_ast_sha256(p);
+        st.organs.push_back(org);
+        st.status_index.push_back({0, LifecycleState::Active, -1, 0, "E"});
+        st.proof_certs.push_back({"C18", "organ", 0, org.ast_sha256, true, true, true, true, 10ULL,
+                                  "spec=X:indepSumRec|0<=p0<=10|lo=0|ticks<=10|sem=0123456789abcdef",
+                                  "Fake.thm", true, true, 1u, "FAKE_SHA"});
+        const fs::path ce18_dir = tmp_dir / "ce18_snap";
+        write_full_snapshot(ce18_dir, st, {}, constitution_dir, false, nullptr, nullptr);
+        std::string man = read_text(ce18_dir / "proof_certificates" / "proof_coverage_manifest.json");
+        bool manifest_unproved_ok = (man.find("\"authority_backed\": false") != std::string::npos) &&
+                                    (man.find("\"coverage_status\": \"UnknownUnproved\"") != std::string::npos);
+
+        // Verify post_dir/proof_certificates/CERT_FIX_1.lean + certs.json carries auto cpp_diff_verified=true & semantics sha
+        std::string post_man = read_text(deliv_dir / "quarantined_fixture_sandbox" / "fixture_post" / "proof_certificates" / "proof_coverage_manifest.json");
+        bool post_fields_ok = (post_man.find("\"cpp_diff_verified\": true") != std::string::npos) &&
+                              (post_man.find("\"semantics_sha16\": \"") != std::string::npos);
+
+        results.push_back({"CE-18", "R4-P1-01..05 RFC2104 HMAC-SHA256, Unified 8192 Budget & Authority-Backed Manifest",
+                           hmac_ok && budget_ok && manifest_unproved_ok && post_fields_ok,
+                           "rfc4231_hmac=PASS budget_8192=PASS null_registry_unproved=PASS"});
+    }
+
     fs::remove_all(tmp_dir);
 
     bool all_ok = true;
     std::ostringstream js, md;
     js << "{\n  \"all_counterexamples_passed\": ";
-    md << "# Phase 0 Red-Team Defect-Reproducing Counterexample Regression Report (`CE-01`..`CE-15`)\n\n"
+    md << "# Phase 0 Red-Team Defect-Reproducing Counterexample Regression Report (`CE-01`..`CE-18`)\n\n"
        << "| ID | Audit Finding Verified | Status | Evidence |\n| :---: | :--- | :---: | :--- |\n";
     for (const auto& r : results) if (!r.pass) all_ok = false;
     js << (all_ok ? "true" : "false") << ",\n  \"regressions\": [\n";
@@ -557,6 +724,6 @@ int main(int argc, char** argv) {
     write_text_file(deliv_dir / "round2_counterexample_regression_report.json", js.str());
     write_text_file(deliv_dir / "ROUND2_COUNTEREXAMPLE_REGRESSION_REPORT.md", md.str());
 
-    std::cout << "ROUND2_COUNTEREXAMPLE_REGRESSIONS: passed=" << (all_ok ? "15/15_PASS" : "FAIL") << "\n";
+    std::cout << "ROUND2_COUNTEREXAMPLE_REGRESSIONS: passed=" << (all_ok ? "18/18_PASS" : "FAIL") << "\n";
     return all_ok ? 0 : 1;
 }

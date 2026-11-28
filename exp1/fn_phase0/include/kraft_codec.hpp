@@ -436,7 +436,8 @@ inline bool strict_equals(const OrganomeState& a, const OrganomeState& b) {
            a.rng_state == b.rng_state;
 }
 
-// Canonical task-routed VM evaluator respecting active_organ_id == -1 & Active status
+// Canonical task-routed VM evaluator enforcing Active L5 status, sparse ID lookup,
+// valid canonical ProofCertRecord binding, input domain bounds, and resource budget cap.
 inline EvalResult evaluate_routed_task(
     const OrganomeState& st,
     uint32_t task_idx,
@@ -455,10 +456,40 @@ inline EvalResult evaluate_routed_task(
             break;
         }
     }
-    if (oid < 0 || static_cast<size_t>(oid) >= st.organs.size()) return bad;
+    if (oid < 0) return bad;
+    const OrganPayload* target_org = nullptr;
+    for (const auto& o : st.organs) {
+        if (o.id == static_cast<uint32_t>(oid)) {
+            target_org = &o;
+            break;
+        }
+    }
+    if (!target_org) return bad;
     const auto* se = st.find_status(static_cast<uint32_t>(oid));
     if (!se || se->state != LifecycleState::Active) return bad;
-    return evaluate_program(st.organs[static_cast<size_t>(oid)].ast, params, num_params, arr, n, &st.organs, tick_budget, check_variant);
+
+    CanonicalCertBinding bind;
+    bool has_valid_cert = false;
+    for (const auto& c : st.proof_certs) {
+        if (c.subject_id == static_cast<uint32_t>(oid) &&
+            c.ast_sha256 == target_org->ast_sha256 &&
+            c.semantic_cert && c.safety_cert && c.termination_cert &&
+            c.resource_cert && c.lean_verified && c.cpp_diff_verified &&
+            !c.cert_sha256.empty() &&
+            parse_canonical_cert_domain_guard(c.domain_guard, bind) &&
+            bind.resource_tick_bound == c.resource_tick_bound) {
+            has_valid_cert = true;
+            break;
+        }
+    }
+    if (!has_valid_cert) return bad;
+    if (num_params < 1 || params == nullptr || params[0] < bind.domain_lo ||
+        (bind.domain_hi <= static_cast<uint64_t>(kSafeI64Max) &&
+         params[0] > static_cast<int64_t>(bind.domain_hi))) {
+        return bad;
+    }
+    uint64_t effective_budget = std::min(tick_budget, bind.resource_tick_bound);
+    return evaluate_program(target_org->ast, params, num_params, arr, n, &st.organs, effective_budget, check_variant);
 }
 
 // ============================================================================

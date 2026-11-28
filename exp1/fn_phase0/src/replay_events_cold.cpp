@@ -55,16 +55,12 @@ int main(int argc, char** argv) {
     const auto repo_exp1 = exp_root.parent_path().empty() ? std::filesystem::current_path() : exp_root.parent_path();
     const auto constitution_dir = exp_root / "constitution";
     const auto certs_dir = deliv_dir / "quarantined_fixture_sandbox" / "fixture_post" / "proof_certificates";
-    std::string spec_preamble;
-    {
-        std::ifstream sifs(repo_exp1 / "held_out_referee" / "fixture_spec_preamble.leanfrag", std::ios::binary);
-        if (!sifs) {
-            std::cerr << "[FAIL] Missing held_out_referee/fixture_spec_preamble.leanfrag for cold proof replay!\n";
-            return 1;
-        }
-        std::ostringstream ss;
-        ss << sifs.rdbuf();
-        spec_preamble = ss.str();
+
+    RefereeTaskSpecRegistry spec_reg;
+    std::string spec_err;
+    if (!spec_reg.load_from_json_file(repo_exp1 / "held_out_referee" / "task_domain_specs.json", repo_exp1, spec_err)) {
+        std::cerr << "[FAIL] Could not load held_out_referee/task_domain_specs.json: " << spec_err << "\n";
+        return 1;
     }
 
     std::vector<EventReplayCheck> checks;
@@ -85,29 +81,35 @@ int main(int argc, char** argv) {
             }
             std::ostringstream pss;
             pss << pifs.rdbuf();
+            CanonicalCertBinding bind;
+            if (!parse_canonical_cert_domain_guard(ev.payload_cert.domain_guard, bind) ||
+                bind.resource_tick_bound != ev.payload_cert.resource_tick_bound) {
+                std::cerr << "[FAIL] Unparseable canonical domain_guard in event " << ev.event_id << "\n";
+                return 1;
+            }
+            if (ev.has_route_update && !ev.target_task_name.empty()) {
+                cold_registry.bind_task_requirement(ev.target_task_name, bind.spec_fn_name, bind.domain_lo, bind.domain_hi);
+            }
             ProofSubmissionRequest req;
             req.cert_id = ev.payload_cert.cert_id;
             req.subject_type = ev.payload_cert.subject_type;
             req.subject_id = ev.payload_cert.subject_id;
-            req.domain_guard = ev.payload_cert.domain_guard;
-            if (!parse_domain_upper_bound(req.domain_guard, req.domain_upper_bound, req.bound_uses_int_le)) {
-                std::cerr << "[FAIL] Unparseable domain_guard in event " << ev.event_id << "\n";
-                return 1;
-            }
+            req.task_spec_id = bind.task_spec_id;
+            req.proved_domain_lo = bind.domain_lo;
+            req.proved_domain_hi = bind.domain_hi;
             req.resource_tick_bound = ev.payload_cert.resource_tick_bound;
             req.lean_theorem = ev.payload_cert.lean_theorem;
-            req.spec_fn_name = "indepSumRec";
             req.lean_proof_script = pss.str();
-            req.cpp_diff_verified = ev.payload_cert.cpp_diff_verified;
             req.issued_epoch = ev.payload_cert.issued_epoch;
 
             ProofCertRecord issued;
             std::string err;
             if (!TrustedProofAuthority::verify_and_issue(
-                    req, *target_org, constitution_dir, spec_preamble, cold_registry, issued, err) ||
-                issued.cert_sha256 != ev.payload_cert.cert_sha256) {
+                    req, *target_org, cur.organs, constitution_dir, spec_reg, cold_registry, issued, err) ||
+                issued.cert_sha256 != ev.payload_cert.cert_sha256 ||
+                issued.domain_guard != ev.payload_cert.domain_guard) {
                 std::cerr << "[FAIL] Cold Bare Lean authority verification failed on " << ev.event_id << ": "
-                          << (err.empty() ? "cert_sha256 receipt mismatch vs disk .lean script" : err) << "\n";
+                          << (err.empty() ? "cert_sha256 or domain_guard receipt mismatch vs disk .lean script" : err) << "\n";
                 return 1;
             }
         }

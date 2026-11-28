@@ -15,6 +15,9 @@
     {"id": "CE-12", "finding": "R3-P0-03 Linux Kernel Namespace pivot_root + MS_RDONLY C0 Jail", "pass": true, "detail": "user_mount_ns=PASS pivot_root=PASS EROFS=PASS ipc=PASS"},
     {"id": "CE-13", "finding": "R3-P1-01 Lean Kraft Correspondence Verifies 17 Organs & Reports Over-Budget Out-of-Scope", "pass": true, "detail": "org17_verified=VERIFIED_EXACT(bits=5048,organs=17) over_budget=UNVERIFIED_OUT_OF_SCOPE(bits=14332,bound=8192,organs=17)"},
     {"id": "CE-14", "finding": "R3-P1-02 Sparse CallOrgan ID Dispatch, 128-bit Native ABI & TrapOverflow Guard", "pass": true, "detail": "sparse_id42_i128_vm_eq=PASS safeI64_overflow_trap1=PASS"},
-    {"id": "CE-15", "finding": "R3-P1-03 4-Way Lean Classifier Separates Refutation, Incomplete & Syntax", "pass": true, "detail": "verified=PASS refuted=PASS incomplete=PASS syntax=PASS"}
+    {"id": "CE-15", "finding": "R3-P1-03 4-Way Lean Classifier Separates Refutation, Incomplete & Syntax", "pass": true, "detail": "verified=PASS refuted=PASS incomplete=PASS syntax=PASS"},
+    {"id": "CE-16", "finding": "R4-P0-01 Domain/Spec/Resource Binding Blocks Narrow Cert Routing & Runtime OOB", "pass": true, "detail": "narrow_rejected=PASS tamper_rejected=PASS oob_10001_trap4=PASS"},
+    {"id": "CE-17", "finding": "R4-P0-02 Static C0 Learner ELF Cleanroom + fexecve Kernel Jail & Referee IPC", "pass": true, "detail": "static_elf_cleanroom=PASS fexecve_jail_ipc_authority=PASS"},
+    {"id": "CE-18", "finding": "R4-P1-01..05 RFC2104 HMAC-SHA256, Unified 8192 Budget & Authority-Backed Manifest", "pass": true, "detail": "rfc4231_hmac=PASS budget_8192=PASS null_registry_unproved=PASS"}
   ]
 }

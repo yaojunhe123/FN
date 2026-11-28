@@ -5,6 +5,8 @@
 #include <array>
 #include <cctype>
 #include <cstdio>
+#include <cstdlib>
+#include <dlfcn.h>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -196,48 +198,185 @@ inline bool contains_lean_word(const std::string& s, const std::string& word) {
     return false;
 }
 
-inline bool parse_domain_upper_bound(const std::string& guard, uint64_t& bound_out, bool& uses_int_le_out) {
-    auto pos = guard.rfind("<=");
-    if (pos == std::string::npos) return false;
-    std::string rhs = guard.substr(pos + 2);
-    while (!rhs.empty() && std::isspace(static_cast<unsigned char>(rhs.front()))) rhs.erase(rhs.begin());
-    while (!rhs.empty() && std::isspace(static_cast<unsigned char>(rhs.back()))) rhs.pop_back();
-    if (rhs == "1e9") {
-        bound_out = 1000000000ULL;
-    } else if (rhs == "1e4") {
-        bound_out = 10000ULL;
-    } else {
-        if (rhs.empty()) return false;
-        for (char c : rhs) if (!std::isdigit(static_cast<unsigned char>(c))) return false;
-        try {
-            bound_out = std::stoull(rhs);
-        } catch (...) {
+struct RefereeTaskSpec {
+    std::string task_spec_id;
+    std::string task_name;
+    std::string spec_fn_name;
+    int64_t     required_domain_lo{0};
+    uint64_t    required_domain_hi{0};
+    uint64_t    max_resource_ticks{0};
+    std::string preamble_relpath;
+    std::string preamble_lean;
+};
+
+struct RouteDomainRequirement {
+    std::string task_name;
+    std::string spec_fn_name;
+    int64_t     required_domain_lo{0};
+    uint64_t    required_domain_hi{0};
+};
+
+class RefereeTaskSpecRegistry {
+public:
+    void register_spec(RefereeTaskSpec spec) {
+        if (!spec.task_name.empty()) {
+            RouteDomainRequirement req{
+                spec.task_name, spec.spec_fn_name, spec.required_domain_lo, spec.required_domain_hi
+            };
+            route_reqs_[spec.task_name] = std::move(req);
+        }
+        specs_[spec.task_spec_id] = std::move(spec);
+    }
+
+    void set_route_requirement(const std::string& task_name, const std::string& spec_fn_name,
+                               int64_t req_lo, uint64_t req_hi) {
+        route_reqs_[task_name] = RouteDomainRequirement{task_name, spec_fn_name, req_lo, req_hi};
+    }
+
+    bool load_from_json_file(const fs::path& specs_json_path, const fs::path& repo_base_dir, std::string& err_out) {
+        std::ifstream ifs(specs_json_path, std::ios::binary);
+        if (!ifs) {
+            err_out = "Unable to open task specs JSON: " + specs_json_path.string();
             return false;
         }
-    }
-    uses_int_le_out = (bound_out > 100000ULL);
-    return true;
-}
+        std::ostringstream ss;
+        ss << ifs.rdbuf();
+        const std::string js = ss.str();
 
-// Event submitters can ONLY construct a ProofSubmissionRequest (no `lean_verified` bool, no `cert_sha256`!).
+        auto arr_key = js.find("\"preregistered_task_contracts\"");
+        if (arr_key == std::string::npos) {
+            err_out = "Missing preregistered_task_contracts in task specs JSON";
+            return false;
+        }
+        auto lbr = js.find('[', arr_key);
+        if (lbr == std::string::npos) {
+            err_out = "Malformed preregistered_task_contracts array";
+            return false;
+        }
+        int bracket_depth = 0;
+        size_t rbr = lbr;
+        bool in_str = false;
+        for (; rbr < js.size(); ++rbr) {
+            char c = js[rbr];
+            if (c == '"' && (rbr == 0 || js[rbr - 1] != '\\')) in_str = !in_str;
+            if (in_str) continue;
+            if (c == '[') ++bracket_depth;
+            else if (c == ']') {
+                --bracket_depth;
+                if (bracket_depth == 0) break;
+            }
+        }
+        if (bracket_depth != 0) {
+            err_out = "Unterminated preregistered_task_contracts array";
+            return false;
+        }
+        const std::string arr = js.substr(lbr + 1, rbr - lbr - 1);
+
+        auto extract_str = [](const std::string& obj, const std::string& key, std::string& val_out) -> bool {
+            size_t k = obj.find("\"" + key + "\"");
+            if (k == std::string::npos) return false;
+            size_t col = obj.find(':', k + key.size() + 2);
+            if (col == std::string::npos) return false;
+            size_t q1 = obj.find('"', col + 1);
+            if (q1 == std::string::npos) return false;
+            size_t q2 = q1 + 1;
+            while (q2 < obj.size() && !(obj[q2] == '"' && obj[q2 - 1] != '\\')) ++q2;
+            if (q2 >= obj.size()) return false;
+            val_out = obj.substr(q1 + 1, q2 - q1 - 1);
+            return true;
+        };
+        auto extract_u64 = [](const std::string& obj, const std::string& key, uint64_t& val_out) -> bool {
+            size_t k = obj.find("\"" + key + "\"");
+            if (k == std::string::npos) return false;
+            size_t col = obj.find(':', k + key.size() + 2);
+            if (col == std::string::npos) return false;
+            size_t p = col + 1;
+            while (p < obj.size() && std::isspace(static_cast<unsigned char>(obj[p]))) ++p;
+            size_t e = p;
+            while (e < obj.size() && std::isdigit(static_cast<unsigned char>(obj[e]))) ++e;
+            if (e == p) return false;
+            try {
+                val_out = std::stoull(obj.substr(p, e - p));
+                return true;
+            } catch (...) {
+                return false;
+            }
+        };
+
+        size_t pos = 0;
+        size_t count = 0;
+        while (pos < arr.size()) {
+            size_t ob = arr.find('{', pos);
+            if (ob == std::string::npos) break;
+            size_t oe = arr.find('}', ob);
+            if (oe == std::string::npos) break;
+            const std::string obj = arr.substr(ob, oe - ob + 1);
+            RefereeTaskSpec s;
+            uint64_t lo_u = 0;
+            if (!extract_str(obj, "task_spec_id", s.task_spec_id) ||
+                !extract_str(obj, "task_name", s.task_name) ||
+                !extract_str(obj, "spec_fn_name", s.spec_fn_name) ||
+                !extract_u64(obj, "required_domain_lo", lo_u) ||
+                !extract_u64(obj, "required_domain_hi", s.required_domain_hi) ||
+                !extract_u64(obj, "max_resource_ticks", s.max_resource_ticks) ||
+                !extract_str(obj, "preamble_relpath", s.preamble_relpath)) {
+                err_out = "Incomplete contract object in task specs JSON";
+                return false;
+            }
+            s.required_domain_lo = static_cast<int64_t>(lo_u);
+            const fs::path ppath = repo_base_dir / s.preamble_relpath;
+            std::ifstream pifs(ppath, std::ios::binary);
+            if (!pifs) {
+                err_out = "Missing spec preamble file: " + ppath.string();
+                return false;
+            }
+            std::ostringstream pss;
+            pss << pifs.rdbuf();
+            s.preamble_lean = pss.str();
+            register_spec(std::move(s));
+            ++count;
+            pos = oe + 1;
+        }
+        if (count == 0) {
+            err_out = "No preregistered task contracts loaded";
+            return false;
+        }
+        return true;
+    }
+
+    const RefereeTaskSpec* find_spec(const std::string& task_spec_id) const noexcept {
+        auto it = specs_.find(task_spec_id);
+        return (it != specs_.end()) ? &it->second : nullptr;
+    }
+
+    const RouteDomainRequirement* find_route_requirement(const std::string& task_name) const noexcept {
+        auto it = route_reqs_.find(task_name);
+        return (it != route_reqs_.end()) ? &it->second : nullptr;
+    }
+
+private:
+    std::map<std::string, RefereeTaskSpec> specs_;
+    std::map<std::string, RouteDomainRequirement> route_reqs_;
+};
+
+// Event submitters submit ONLY candidate fields & proof script (NEVER `domain_guard`, `spec_fn_name`,
+// `cpp_diff_verified`, `lean_verified`, or `cert_sha256`!).
 struct ProofSubmissionRequest {
     std::string cert_id;
     std::string subject_type{"organ"};
     uint32_t    subject_id{0};
-    std::string domain_guard;
-    uint64_t    domain_upper_bound{0};
-    bool        bound_uses_int_le{false};
+    std::string task_spec_id;
+    int64_t     proved_domain_lo{0};
+    uint64_t    proved_domain_hi{0};
     uint64_t    resource_tick_bound{0};
     std::string lean_theorem;
-    std::string spec_fn_name;
     std::string lean_proof_script;
-    bool        cpp_diff_verified{true};
     uint32_t    issued_epoch{0};
 };
 
 class TrustedProofAuthority;
 
-// Unforgeable per-process proof capability registry: ONLY `TrustedProofAuthority` can register tokens!
+// Unforgeable per-process proof capability registry using standard RFC 2104 HMAC-SHA256!
 class TrustedProofRegistry {
 public:
     TrustedProofRegistry() {
@@ -260,6 +399,11 @@ public:
         secret_nonce_ = os.str();
     }
 
+    void bind_task_requirement(const std::string& task_name, const std::string& spec_fn_name,
+                               int64_t req_lo, uint64_t req_hi) {
+        route_reqs_[task_name] = RouteDomainRequirement{task_name, spec_fn_name, req_lo, req_hi};
+    }
+
     static std::string canonical_cert_str(const ProofCertRecord& pc) {
         std::ostringstream os;
         os << pc.cert_id << "|" << pc.subject_type << "#" << pc.subject_id << "|"
@@ -274,18 +418,53 @@ public:
     bool is_certified(const ProofCertRecord& pc, const std::string& expected_ast_sha256) const {
         if (pc.cert_id.empty() || pc.cert_sha256.empty()) return false;
         if (pc.ast_sha256 != expected_ast_sha256) return false;
-        if (!pc.semantic_cert || !pc.safety_cert || !pc.termination_cert || !pc.lean_verified) return false;
+        if (!pc.semantic_cert || !pc.safety_cert || !pc.termination_cert ||
+            !pc.resource_cert || !pc.lean_verified || !pc.cpp_diff_verified) {
+            return false;
+        }
         if (pc.domain_guard.empty() || pc.domain_guard == "none" ||
             pc.lean_theorem.empty() || pc.lean_theorem == "none") {
             return false;
         }
+        CanonicalCertBinding bind;
+        if (!parse_canonical_cert_domain_guard(pc.domain_guard, bind)) return false;
+        if (bind.resource_tick_bound != pc.resource_tick_bound) return false;
+
         auto it = entries_.find(pc.cert_id);
         if (it == entries_.end()) return false;
         const std::string can = canonical_cert_str(pc);
         if (it->second.canonical != can || it->second.receipt_sha256 != pc.cert_sha256) return false;
-        const std::string expected_hmac = sha256_str(
-            secret_nonce_ + "|" + it->second.canonical + "|" + it->second.proof_sha256 + "|" + it->second.receipt_sha256);
-        return it->second.runtime_hmac == expected_hmac;
+        const std::string expected_tag = hmac_sha256_hex(
+            secret_nonce_,
+            it->second.canonical + "|" + it->second.proof_sha256 + "|" + it->second.receipt_sha256);
+        return it->second.hmac_sha256_tag == expected_tag;
+    }
+
+    bool check_route_coverage(const ProofCertRecord& pc, const std::string& task_name, std::string& err_out) const {
+        CanonicalCertBinding bind;
+        if (!parse_canonical_cert_domain_guard(pc.domain_guard, bind)) {
+            err_out = "Unparseable canonical domain_guard binding on ProofCertRecord";
+            return false;
+        }
+        if (bind.resource_tick_bound != pc.resource_tick_bound) {
+            err_out = "Certificate resource_tick_bound does not match canonical binding";
+            return false;
+        }
+        if (task_name.empty()) return true;
+        auto it = route_reqs_.find(task_name);
+        if (it == route_reqs_.end()) return true;
+        const auto& req = it->second;
+        if (!req.spec_fn_name.empty() && bind.spec_fn_name != req.spec_fn_name) {
+            err_out = "Spec mismatch for task " + task_name + ": expected " + req.spec_fn_name + ", got " + bind.spec_fn_name;
+            return false;
+        }
+        if (bind.domain_lo > req.required_domain_lo || bind.domain_hi < req.required_domain_hi) {
+            err_out = "DomainTooNarrow: organ domain [" + std::to_string(bind.domain_lo) + "," +
+                      std::to_string(bind.domain_hi) + "] cannot satisfy task " + task_name +
+                      " [" + std::to_string(req.required_domain_lo) + "," + std::to_string(req.required_domain_hi) + "]";
+            return false;
+        }
+        return true;
     }
 
     const std::map<std::string, std::string>& proof_scripts() const noexcept { return proof_scripts_; }
@@ -295,31 +474,176 @@ private:
         std::string canonical;
         std::string proof_sha256;
         std::string receipt_sha256;
-        std::string runtime_hmac;
+        std::string hmac_sha256_tag;
     };
 
     friend class TrustedProofAuthority;
     std::string secret_nonce_;
     std::map<std::string, Entry> entries_;
     std::map<std::string, std::string> proof_scripts_;
+    std::map<std::string, RouteDomainRequirement> route_reqs_;
 };
+
+inline bool verify_independent_native_vs_vm_diff(
+    const OrganPayload& target_org,
+    const std::vector<OrganPayload>& all_organs,
+    int64_t dom_lo,
+    uint64_t dom_hi,
+    uint64_t tick_bound,
+    std::string& err_out) {
+    std::vector<OrganPayload> universe = all_organs;
+    bool has_target = false;
+    for (const auto& o : universe) {
+        if (o.id == target_org.id) { has_target = true; break; }
+    }
+    if (!has_target) universe.push_back(target_org);
+
+    std::ostringstream cpp;
+    emit_cpp_runtime_preamble(cpp);
+    for (const auto& o : universe) {
+        cpp << "static RTVal organ_" << o.id << "(";
+        for (uint8_t i = 0; i < o.ast.param_argc; ++i) cpp << "RTVal, ";
+        cpp << "const int64_t*, int32_t, ExecCtx&);\n";
+    }
+    for (const auto& o : universe) {
+        cpp << emit_cpp_organ_fn(o) << "\n";
+    }
+    cpp << "static RTVal dispatch_organ_by_id(int32_t oid, const RTVal* args, uint8_t argc, const int64_t* arr, int32_t n, ExecCtx& ctx) {\n"
+        << "  if (oid < 0) { ctx.status = 4; return RTVal::scalar(0); }\n"
+        << "  RTVal ps[8]{};\n"
+        << "  uint8_t na = (argc < 8) ? argc : 8;\n"
+        << "  if (args) { for (uint8_t i = 0; i < na; ++i) ps[i] = args[i]; }\n"
+        << "  switch (static_cast<uint32_t>(oid)) {\n";
+    for (const auto& o : universe) {
+        cpp << "    case " << o.id << ": return organ_" << o.id << "(";
+        for (uint8_t a = 0; a < o.ast.param_argc; ++a) cpp << "ps[" << static_cast<int>(a) << "], ";
+        cpp << "arr, n, ctx);\n";
+    }
+    cpp << "    default: ctx.status = 4; return RTVal::scalar(0);\n"
+        << "  }\n}\n";
+    cpp << "extern \"C\" int32_t fn_eval_organ_i128(\n"
+        << "    uint32_t organ_id, const int64_t* params, uint8_t num_params,\n"
+        << "    const int64_t* arr, int32_t n, uint64_t tick_budget,\n"
+        << "    __int128* lanes128_out, uint8_t* arity_out, uint64_t* ticks_out, int32_t* status_out) {\n"
+        << "  ExecCtx ctx{0, tick_budget, 0, 0};\n"
+        << "  RTVal res = RTVal::scalar(0);\n"
+        << "  std::array<RTVal, 8> ps{};\n"
+        << "  uint8_t np = (num_params < 8) ? num_params : 8;\n"
+        << "  if (params) { for (uint8_t i = 0; i < np; ++i) ps[i] = RTVal::scalar(params[i]); }\n"
+        << "  res = dispatch_organ_by_id(static_cast<int32_t>(organ_id), ps.data(), np, arr, n, ctx);\n"
+        << "  if (ticks_out) *ticks_out = ctx.ticks;\n"
+        << "  if (ctx.status != 0) { if (status_out) *status_out = ctx.status; if (arity_out) *arity_out = 0; return ctx.status; }\n"
+        << "  if (arity_out) *arity_out = res.arity;\n"
+        << "  if (lanes128_out) { for (uint8_t k = 0; k < res.arity && k < 4; ++k) lanes128_out[k] = res.lanes[k]; }\n"
+        << "  if (status_out) *status_out = 0;\n"
+        << "  return 0;\n"
+        << "}\n";
+
+    static uint64_t diff_seq = 0;
+    const std::string tag = std::to_string(::getpid()) + "_" + std::to_string(++diff_seq);
+    const fs::path cpp_p = fs::temp_directory_path() / ("fn_auth_diff_" + tag + ".cpp");
+    const fs::path so_p  = fs::temp_directory_path() / ("fn_auth_diff_" + tag + ".so");
+    {
+        std::ofstream ofs(cpp_p, std::ios::binary | std::ios::trunc);
+        ofs << cpp.str();
+    }
+    const std::string comp = "g++ -std=c++20 -O2 -shared -fPIC \"" + cpp_p.string() +
+                             "\" -o \"" + so_p.string() + "\" >/dev/null 2>&1";
+    int crc = std::system(comp.c_str());
+    std::error_code ec;
+    fs::remove(cpp_p, ec);
+    if (crc != 0) {
+        fs::remove(so_p, ec);
+        err_out = "Independent native C++ compilation failed for organ#" + std::to_string(target_org.id);
+        return false;
+    }
+
+    void* h = ::dlopen(so_p.c_str(), RTLD_NOW | RTLD_LOCAL);
+    fs::remove(so_p, ec);
+    if (!h) {
+        err_out = "dlopen failed for independent native diff library";
+        return false;
+    }
+    using EvalI128 = int32_t(*)(uint32_t, const int64_t*, uint8_t, const int64_t*, int32_t, uint64_t, __int128*, uint8_t*, uint64_t*, int32_t*);
+    auto f128 = reinterpret_cast<EvalI128>(::dlsym(h, "fn_eval_organ_i128"));
+    if (!f128) {
+        ::dlclose(h);
+        err_out = "Missing fn_eval_organ_i128 symbol in independent diff library";
+        return false;
+    }
+
+    std::vector<int64_t> pts;
+    pts.push_back(dom_lo);
+    for (int64_t c : {1LL, 2LL, 5LL, 10LL, 37LL, 100LL}) {
+        if (c >= dom_lo && static_cast<uint64_t>(c) <= dom_hi) pts.push_back(c);
+    }
+    if (dom_hi <= 10000ULL && dom_hi > 100ULL && static_cast<int64_t>(dom_hi) >= dom_lo) {
+        pts.push_back(static_cast<int64_t>(dom_hi));
+    }
+
+    std::vector<int64_t> trace{1, 3, 6, 10, 15};
+    bool all_ok = true;
+    for (int64_t x : pts) {
+        int64_t ps[4]{x, 2, 3, 7};
+        auto vm = evaluate_program(target_org.ast, ps, target_org.ast.param_argc,
+                                   trace.data(), static_cast<int32_t>(trace.size()), &universe, tick_bound);
+        __int128 l128[4]{}; uint8_t ar128 = 0; uint64_t tk128 = 0; int32_t st128 = -1;
+        f128(target_org.id, ps, target_org.ast.param_argc, trace.data(), static_cast<int32_t>(trace.size()),
+             tick_bound, l128, &ar128, &tk128, &st128);
+        if (vm.status != ExecStatus::Ok || st128 != 0 ||
+            vm.vm_ticks != tk128 || tk128 > tick_bound ||
+            ar128 != vm.val.arity) {
+            all_ok = false;
+            err_out = "Independent C++ vs VM parity/budget mismatch at p0=" + std::to_string(x);
+            break;
+        }
+        for (uint8_t k = 0; k < ar128 && k < 4; ++k) {
+            if (l128[k] != vm.val.lanes[k]) {
+                all_ok = false;
+                err_out = "Independent C++ vs VM value mismatch at p0=" + std::to_string(x);
+                break;
+            }
+        }
+        if (!all_ok) break;
+    }
+    ::dlclose(h);
+    return all_ok;
+}
 
 class TrustedProofAuthority {
 public:
     static bool verify_and_issue(
         const ProofSubmissionRequest& req,
         const OrganPayload& target_org,
+        const std::vector<OrganPayload>& all_organs,
         const fs::path& constitution_dir,
-        const std::string& spec_preamble_lean,
+        const RefereeTaskSpecRegistry& spec_reg,
         TrustedProofRegistry& registry,
         ProofCertRecord& cert_out,
         std::string& error_out) {
         if (req.cert_id.empty() || req.subject_id != target_org.id ||
-            req.domain_guard.empty() || req.domain_guard == "none" ||
+            req.task_spec_id.empty() ||
             req.lean_theorem.empty() || req.lean_theorem == "none" ||
-            req.spec_fn_name.empty() || req.lean_proof_script.empty() ||
-            req.resource_tick_bound == 0) {
+            req.lean_proof_script.empty() || req.resource_tick_bound == 0) {
             error_out = "Missing required submission request fields";
+            return false;
+        }
+
+        const RefereeTaskSpec* spec = spec_reg.find_spec(req.task_spec_id);
+        if (!spec || spec->spec_fn_name.empty() || spec->preamble_lean.empty()) {
+            error_out = "Unknown or incomplete referee task_spec_id: " + req.task_spec_id;
+            return false;
+        }
+        if (req.proved_domain_lo != 0 ||
+            req.proved_domain_lo > spec->required_domain_lo ||
+            req.proved_domain_hi < spec->required_domain_hi ||
+            req.resource_tick_bound > spec->max_resource_ticks) {
+            error_out = "DomainOrResourceViolation: proved [" + std::to_string(req.proved_domain_lo) +
+                        "," + std::to_string(req.proved_domain_hi) + "] ticks=" + std::to_string(req.resource_tick_bound) +
+                        " does not satisfy referee task " + req.task_spec_id +
+                        " [" + std::to_string(spec->required_domain_lo) + "," +
+                        std::to_string(spec->required_domain_hi) + "] max_ticks=" +
+                        std::to_string(spec->max_resource_ticks);
             return false;
         }
 
@@ -354,7 +678,7 @@ public:
         if (has_forbidden ||
             redefines_prefix("decodedOrgan_") ||
             redefines_prefix("evalProgram") ||
-            redefines_prefix(req.spec_fn_name) ||
+            redefines_prefix(spec->spec_fn_name) ||
             stripped.find("_authority_sig_bind") != std::string::npos) {
             error_out = "Submitted Lean script contains forbidden keyword or redefinition";
             return false;
@@ -368,6 +692,7 @@ public:
         std::ostringstream pss;
         pss << pifs.rdbuf();
         const std::string prim_src = pss.str();
+        const std::string sem_sha16 = sha256_str(prim_src).substr(0, 16);
 
         // Sanitize cert_id for Lean namespace
         std::string ns_suffix;
@@ -376,23 +701,23 @@ public:
         }
         const std::string organ_def_name = "decodedOrgan_" + std::to_string(target_org.id);
 
-        // Extract local theorem name (suffix after last '.') if qualified
         std::string local_thm = req.lean_theorem;
         auto dot_pos = local_thm.rfind('.');
         if (dot_pos != std::string::npos) local_thm = local_thm.substr(dot_pos + 1);
 
+        const bool uses_int_le = (req.proved_domain_hi > 100000ULL);
         std::ostringstream lean_doc;
         lean_doc << prim_src << "\nnamespace FNTrustedCert_" << ns_suffix << "\nopen FNConstitutional\n\n"
-                 << spec_preamble_lean << "\n"
+                 << spec->preamble_lean << "\n"
                  << emit_lean_ast_program(target_org.ast, organ_def_name) << "\n"
                  << req.lean_proof_script << "\n\n";
-        if (req.bound_uses_int_le) {
-            lean_doc << "theorem _authority_sig_bind (k : Nat) (hk : (k : Int) ≤ " << req.domain_upper_bound << ") :\n";
+        if (uses_int_le) {
+            lean_doc << "theorem _authority_sig_bind (k : Nat) (hk : (k : Int) ≤ " << req.proved_domain_hi << ") :\n";
         } else {
-            lean_doc << "theorem _authority_sig_bind (k : Nat) (hk : k ≤ " << req.domain_upper_bound << ") :\n";
+            lean_doc << "theorem _authority_sig_bind (k : Nat) (hk : k ≤ " << req.proved_domain_hi << ") :\n";
         }
         lean_doc << "    evalProgram " << organ_def_name << " [(k : Int)] [] [] "
-                 << req.resource_tick_bound << " 8 true = .ok (Value.scalar (" << req.spec_fn_name << " k)) :=\n"
+                 << req.resource_tick_bound << " 8 true = .ok (Value.scalar (" << spec->spec_fn_name << " k)) :=\n"
                  << "  " << local_thm << " k hk\n\n"
                  << "#print axioms _authority_sig_bind\n"
                  << "end FNTrustedCert_" << ns_suffix << "\n";
@@ -428,7 +753,16 @@ public:
             return false;
         }
 
-        // Authority mints the verified ProofCertRecord (deterministic receipt + private runtime HMAC)
+        // Independent native C++ vs CheckedInt128 VM differential check (P1-04)
+        std::string diff_err;
+        if (!verify_independent_native_vs_vm_diff(
+                target_org, all_organs, req.proved_domain_lo, req.proved_domain_hi,
+                req.resource_tick_bound, diff_err)) {
+            error_out = diff_err;
+            return false;
+        }
+
+        // Authority mints the verified ProofCertRecord binding (AST, Spec, Domain, Resources, Semantics)
         ProofCertRecord pc;
         pc.cert_id = req.cert_id;
         pc.subject_type = req.subject_type;
@@ -439,23 +773,28 @@ public:
         pc.termination_cert = true;
         pc.resource_cert = true;
         pc.resource_tick_bound = req.resource_tick_bound;
-        pc.domain_guard = req.domain_guard;
+        pc.domain_guard = format_canonical_cert_domain_guard(CanonicalCertBinding{
+            req.task_spec_id, spec->spec_fn_name,
+            req.proved_domain_lo, req.proved_domain_hi,
+            req.resource_tick_bound, sem_sha16
+        });
         pc.lean_theorem = req.lean_theorem;
         pc.lean_verified = true;
-        pc.cpp_diff_verified = req.cpp_diff_verified;
+        pc.cpp_diff_verified = true;
         pc.issued_epoch = req.issued_epoch;
 
         const std::string can = TrustedProofRegistry::canonical_cert_str(pc);
         const std::string proof_sha = sha256_str(req.lean_proof_script);
-        pc.cert_sha256 = "FN_ISSUED_V3:" + proof_sha.substr(0, 32) + ":" +
-                         sha256_str("FN_CERT_V3|" + can + "|" + proof_sha).substr(0, 32);
+        pc.cert_sha256 = "FN_ISSUED_V4:" + proof_sha.substr(0, 32) + ":" +
+                         sha256_str("FN_CERT_V4|" + can + "|" + proof_sha).substr(0, 32);
 
         TrustedProofRegistry::Entry ent;
         ent.canonical = can;
         ent.proof_sha256 = proof_sha;
         ent.receipt_sha256 = pc.cert_sha256;
-        ent.runtime_hmac = sha256_str(
-            registry.secret_nonce_ + "|" + can + "|" + proof_sha + "|" + pc.cert_sha256);
+        ent.hmac_sha256_tag = hmac_sha256_hex(
+            registry.secret_nonce_,
+            can + "|" + proof_sha + "|" + pc.cert_sha256);
         registry.entries_[pc.cert_id] = std::move(ent);
         registry.proof_scripts_[pc.cert_id] = req.lean_proof_script;
 
@@ -483,13 +822,28 @@ struct PerOrganProofCoverageResult {
 
 inline PerOrganProofCoverageResult verify_all_organs_via_proof_authority(
     const OrganomeState& st,
-    const fs::path& certs_dir,
+    const fs::path& snap_dir,
     const fs::path& constitution_dir,
-    const std::string& spec_preamble_lean,
-    const std::string& spec_fn_name) {
+    const RefereeTaskSpecRegistry& spec_reg) {
     PerOrganProofCoverageResult rep;
     rep.all_active_or_routed_proved = !st.organs.empty();
     TrustedProofRegistry cold_reg;
+    const fs::path certs_dir = snap_dir / "proof_certificates";
+
+    std::ifstream prim_ifs(constitution_dir / "primitive_semantics.lean", std::ios::binary);
+    std::ostringstream prim_ss;
+    if (prim_ifs) prim_ss << prim_ifs.rdbuf();
+    const std::string cur_sem_sha16 = sha256_str(prim_ss.str()).substr(0, 16);
+
+    std::string disk_manifest;
+    {
+        std::ifstream mifs(certs_dir / "proof_coverage_manifest.json", std::ios::binary);
+        if (mifs) {
+            std::ostringstream mss;
+            mss << mifs.rdbuf();
+            disk_manifest = mss.str();
+        }
+    }
 
     for (const auto& org : st.organs) {
         OrganCoverageSummary item;
@@ -497,8 +851,13 @@ inline PerOrganProofCoverageResult verify_all_organs_via_proof_authority(
         const auto* se = st.find_status(org.id);
         bool is_active = (se && se->state == LifecycleState::Active);
         bool is_routed = false;
+        std::string routed_task_name;
         for (const auto& rt : st.routing_table) {
-            if (rt.active_organ_id == static_cast<int32_t>(org.id)) { is_routed = true; break; }
+            if (rt.active_organ_id == static_cast<int32_t>(org.id)) {
+                is_routed = true;
+                routed_task_name = rt.task_name;
+                break;
+            }
         }
         item.is_active_or_routed = is_active || is_routed;
 
@@ -510,7 +869,8 @@ inline PerOrganProofCoverageResult verify_all_organs_via_proof_authority(
             }
         }
         if (!matched || matched->cert_sha256.empty() || !matched->lean_verified ||
-            !matched->semantic_cert || !matched->safety_cert || !matched->termination_cert) {
+            !matched->cpp_diff_verified || !matched->semantic_cert ||
+            !matched->safety_cert || !matched->termination_cert || !matched->resource_cert) {
             item.coverage_status = "UnknownUnproved";
             item.detail = "No valid certificate record for organ#" + std::to_string(org.id);
             ++rep.unknown_unproved_count;
@@ -519,6 +879,32 @@ inline PerOrganProofCoverageResult verify_all_organs_via_proof_authority(
             continue;
         }
         item.has_cert = true;
+
+        CanonicalCertBinding bind;
+        if (!parse_canonical_cert_domain_guard(matched->domain_guard, bind) ||
+            bind.resource_tick_bound != matched->resource_tick_bound ||
+            bind.semantics_sha16 != cur_sem_sha16) {
+            item.coverage_status = "UnknownUnproved";
+            item.detail = "Invalid or stale canonical cert binding for organ#" + std::to_string(org.id);
+            ++rep.unknown_unproved_count;
+            rep.all_active_or_routed_proved = false;
+            rep.per_organ.push_back(std::move(item));
+            continue;
+        }
+
+        if (is_routed && !routed_task_name.empty()) {
+            const auto* req_dom = spec_reg.find_route_requirement(routed_task_name);
+            if (req_dom && (bind.spec_fn_name != req_dom->spec_fn_name ||
+                            bind.domain_lo > req_dom->required_domain_lo ||
+                            bind.domain_hi < req_dom->required_domain_hi)) {
+                item.coverage_status = "UnknownUnproved";
+                item.detail = "Routed domain mismatch on task " + routed_task_name;
+                ++rep.unknown_unproved_count;
+                rep.all_active_or_routed_proved = false;
+                rep.per_organ.push_back(std::move(item));
+                continue;
+            }
+        }
 
         std::ifstream pifs(certs_dir / (matched->cert_id + ".lean"), std::ios::binary);
         if (!pifs) {
@@ -536,27 +922,20 @@ inline PerOrganProofCoverageResult verify_all_organs_via_proof_authority(
         req.cert_id = matched->cert_id;
         req.subject_type = matched->subject_type;
         req.subject_id = org.id;
-        req.domain_guard = matched->domain_guard;
-        if (!parse_domain_upper_bound(req.domain_guard, req.domain_upper_bound, req.bound_uses_int_le)) {
-            item.coverage_status = "UnknownUnproved";
-            item.detail = "Unparseable domain_guard: " + req.domain_guard;
-            ++rep.unknown_unproved_count;
-            rep.all_active_or_routed_proved = false;
-            rep.per_organ.push_back(std::move(item));
-            continue;
-        }
-        req.resource_tick_bound = matched->resource_tick_bound;
+        req.task_spec_id = bind.task_spec_id;
+        req.proved_domain_lo = bind.domain_lo;
+        req.proved_domain_hi = bind.domain_hi;
+        req.resource_tick_bound = bind.resource_tick_bound;
         req.lean_theorem = matched->lean_theorem;
-        req.spec_fn_name = spec_fn_name;
         req.lean_proof_script = pss.str();
-        req.cpp_diff_verified = matched->cpp_diff_verified;
         req.issued_epoch = matched->issued_epoch;
 
         ProofCertRecord issued;
         std::string err;
         if (!TrustedProofAuthority::verify_and_issue(
-                req, org, constitution_dir, spec_preamble_lean, cold_reg, issued, err) ||
-            issued.cert_sha256 != matched->cert_sha256) {
+                req, org, st.organs, constitution_dir, spec_reg, cold_reg, issued, err) ||
+            issued.cert_sha256 != matched->cert_sha256 ||
+            issued.domain_guard != matched->domain_guard) {
             item.coverage_status = "UnknownUnproved";
             item.detail = err.empty() ? "Receipt mismatch against Lean-issued cert" : err;
             ++rep.unknown_unproved_count;
@@ -568,6 +947,34 @@ inline PerOrganProofCoverageResult verify_all_organs_via_proof_authority(
             ++rep.proved_count;
         }
         rep.per_organ.push_back(std::move(item));
+    }
+
+    if (!disk_manifest.empty()) {
+        if (disk_manifest.find("\"authority_backed\": true") == std::string::npos) {
+            rep.all_active_or_routed_proved = false;
+            rep.detail = "proof_coverage_manifest.json is not authority_backed";
+            return rep;
+        }
+        for (const auto& po : rep.per_organ) {
+            std::string needle = "\"organ_id\": " + std::to_string(po.organ_id);
+            size_t pos = disk_manifest.find(needle);
+            if (pos == std::string::npos) {
+                rep.all_active_or_routed_proved = false;
+                rep.detail = "proof_coverage_manifest.json missing organ#" + std::to_string(po.organ_id);
+                return rep;
+            }
+            size_t eol = disk_manifest.find('\n', pos);
+            std::string row = disk_manifest.substr(pos, (eol == std::string::npos ? disk_manifest.size() : eol) - pos);
+            if (row.find(std::string("\"coverage_status\": \"") + po.coverage_status + "\"") == std::string::npos) {
+                rep.all_active_or_routed_proved = false;
+                rep.detail = "proof_coverage_manifest.json disagrees with verified status for organ#" + std::to_string(po.organ_id);
+                return rep;
+            }
+        }
+    } else if (!st.organs.empty()) {
+        rep.all_active_or_routed_proved = false;
+        rep.detail = "Missing proof_coverage_manifest.json";
+        return rep;
     }
 
     std::ostringstream dss;

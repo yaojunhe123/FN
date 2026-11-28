@@ -344,12 +344,14 @@ struct LeanKraftCorrResult {
     std::string         label;
 };
 
+inline constexpr size_t kMaxLeanKraftDecideBits = 8192;
+
 // Bounded kernel-decide Kraft correspondence check: NEVER returns verified=true on unverified organs!
 inline LeanKraftCorrResult verify_lean_kraft_correspondence_exact(
     const OrganomeState& st,
     const fs::path& constitution_dir,
     const std::string& label,
-    size_t max_decide_bits = 8192,
+    size_t max_decide_bits = kMaxLeanKraftDecideBits,
     bool flip_last_bit_for_test = false) {
     LeanKraftCorrResult res;
     res.organ_count = st.organs.size();
@@ -823,20 +825,49 @@ inline MdlBreakdown write_full_snapshot(
             << "  return lanes[0];\n"
             << "}\n";
 
-        // Strict routing check: NEVER convert active_organ_id == -1 into organ 0! Also enforce Active L5 status.
+        // Strict routing check: NEVER convert active_organ_id == -1 into organ 0!
+        // Also enforce Active L5 status, verified CanonicalCertBinding, input domain bounds, and tick budget cap.
         cpp << "extern \"C\" int32_t fn_eval_task_i128(\n"
             << "    uint32_t task_idx, const int64_t* params, uint8_t num_params,\n"
             << "    const int64_t* arr, int32_t n, uint64_t tick_budget,\n"
             << "    __int128* lanes128_out, uint8_t* arity_out, uint64_t* ticks_out, int32_t* status_out) {\n"
             << "  switch (task_idx) {\n";
         for (const auto& rt : st.routing_table) {
+            const OrganPayload* routed_org = nullptr;
+            if (rt.active_organ_id >= 0) {
+                for (const auto& o : st.organs) {
+                    if (o.id == static_cast<uint32_t>(rt.active_organ_id)) { routed_org = &o; break; }
+                }
+            }
             const auto* se = (rt.active_organ_id >= 0) ? st.find_status(static_cast<uint32_t>(rt.active_organ_id)) : nullptr;
-            bool routable = (rt.active_organ_id >= 0) && se && (se->state == LifecycleState::Active);
-            if (!routable) {
+            CanonicalCertBinding bind;
+            bool cert_ok = false;
+            if (routed_org && se && se->state == LifecycleState::Active) {
+                for (const auto& c : st.proof_certs) {
+                    if (c.subject_id == routed_org->id && c.ast_sha256 == routed_org->ast_sha256 &&
+                        c.semantic_cert && c.safety_cert && c.termination_cert && c.resource_cert &&
+                        c.lean_verified && c.cpp_diff_verified && !c.cert_sha256.empty() &&
+                        parse_canonical_cert_domain_guard(c.domain_guard, bind) &&
+                        bind.resource_tick_bound == c.resource_tick_bound) {
+                        cert_ok = true;
+                        break;
+                    }
+                }
+            }
+            if (!cert_ok) {
                 cpp << "    case " << rt.task_idx << ": if (status_out) *status_out = 4; if (arity_out) *arity_out = 0; if (ticks_out) *ticks_out = 0; return 4;\n";
             } else {
-                cpp << "    case " << rt.task_idx << ": return fn_eval_organ_i128(" << static_cast<uint32_t>(rt.active_organ_id)
-                    << "u, params, num_params, arr, n, tick_budget, lanes128_out, arity_out, ticks_out, status_out);\n";
+                int64_t hi_cap = (bind.domain_hi <= static_cast<uint64_t>(kSafeI64Max))
+                                     ? static_cast<int64_t>(bind.domain_hi)
+                                     : kSafeI64Max;
+                cpp << "    case " << rt.task_idx << ": {\n"
+                    << "      if (num_params < 1 || !params || params[0] < " << bind.domain_lo << "LL || params[0] > " << hi_cap << "LL) {\n"
+                    << "        if (status_out) *status_out = 4; if (arity_out) *arity_out = 0; if (ticks_out) *ticks_out = 0; return 4;\n"
+                    << "      }\n"
+                    << "      uint64_t eff_budget = (tick_budget < " << bind.resource_tick_bound << "ULL) ? tick_budget : " << bind.resource_tick_bound << "ULL;\n"
+                    << "      return fn_eval_organ_i128(" << static_cast<uint32_t>(rt.active_organ_id)
+                    << "u, params, num_params, arr, n, eff_budget, lanes128_out, arity_out, ticks_out, status_out);\n"
+                    << "    }\n";
             }
         }
         cpp << "    default: if (status_out) *status_out = 4; if (arity_out) *arity_out = 0; if (ticks_out) *ticks_out = 0; return 4;\n"
@@ -847,19 +878,19 @@ inline MdlBreakdown write_full_snapshot(
             << "    uint32_t task_idx, const int64_t* params, uint8_t num_params,\n"
             << "    const int64_t* arr, int32_t n, uint64_t tick_budget,\n"
             << "    int64_t* lanes_out, uint8_t* arity_out, uint64_t* ticks_out, int32_t* status_out) {\n"
-            << "  switch (task_idx) {\n";
-        for (const auto& rt : st.routing_table) {
-            const auto* se = (rt.active_organ_id >= 0) ? st.find_status(static_cast<uint32_t>(rt.active_organ_id)) : nullptr;
-            bool routable = (rt.active_organ_id >= 0) && se && (se->state == LifecycleState::Active);
-            if (!routable) {
-                cpp << "    case " << rt.task_idx << ": if (status_out) *status_out = 4; if (arity_out) *arity_out = 0; if (ticks_out) *ticks_out = 0; return 4;\n";
-            } else {
-                cpp << "    case " << rt.task_idx << ": return fn_eval_organ_full(" << static_cast<uint32_t>(rt.active_organ_id)
-                    << "u, params, num_params, arr, n, tick_budget, lanes_out, arity_out, ticks_out, status_out);\n";
-            }
-        }
-        cpp << "    default: if (status_out) *status_out = 4; if (arity_out) *arity_out = 0; if (ticks_out) *ticks_out = 0; return 4;\n"
+            << "  __int128 lanes128[4]{0, 0, 0, 0};\n"
+            << "  uint8_t ar = 0; int32_t st = 0;\n"
+            << "  fn_eval_task_i128(task_idx, params, num_params, arr, n, tick_budget, lanes128, &ar, ticks_out, &st);\n"
+            << "  if (st != 0) { if (status_out) *status_out = st; if (arity_out) *arity_out = 0; return st; }\n"
+            << "  for (uint8_t k = 0; k < ar && k < 4; ++k) {\n"
+            << "    if (lanes128[k] < kSafeI64Min || lanes128[k] > kSafeI64Max) {\n"
+            << "      if (status_out) *status_out = 1; if (arity_out) *arity_out = 0; return 1;\n"
+            << "    }\n"
             << "  }\n"
+            << "  if (arity_out) *arity_out = ar;\n"
+            << "  if (lanes_out) { for (uint8_t k = 0; k < ar && k < 4; ++k) lanes_out[k] = static_cast<int64_t>(lanes128[k]); }\n"
+            << "  if (status_out) *status_out = 0;\n"
+            << "  return 0;\n"
             << "}\n";
         cpp << "extern \"C\" int64_t fn_eval_task(uint32_t task_idx, const int64_t* params, const int64_t* arr, int32_t n, int32_t* status_out) {\n"
             << "  int64_t lanes[4]{0, 0, 0, 0};\n"
@@ -1171,9 +1202,11 @@ inline MdlBreakdown write_full_snapshot(
             }
         }
 
-        // Explicit per-organ proof coverage manifest (R3-P0-02: UnknownUnproved vs UniversalDomainProved)
+        // Explicit authority-backed per-organ proof coverage manifest (R3-P0-02 + R4-P1-02)
+        // Never trust raw certificate booleans unless TrustedProofRegistry confirms cryptographic tag!
         std::ostringstream cov;
-        cov << "{\n  \"total_organs\": " << st.organs.size() << ",\n  \"organs\": [\n";
+        cov << "{\n  \"authority_backed\": " << (proof_registry ? "true" : "false")
+            << ",\n  \"total_organs\": " << st.organs.size() << ",\n  \"organs\": [\n";
         for (size_t i = 0; i < st.organs.size(); ++i) {
             const auto& o = st.organs[i];
             const auto* se = st.find_status(o.id);
@@ -1182,10 +1215,14 @@ inline MdlBreakdown write_full_snapshot(
                 if (rt.active_organ_id == static_cast<int32_t>(o.id)) { routed = true; break; }
             }
             const ProofCertRecord* matched_cert = nullptr;
+            CanonicalCertBinding bind;
             for (const auto& c : st.proof_certs) {
                 if (c.subject_id == o.id && c.ast_sha256 == o.ast_sha256 &&
-                    c.semantic_cert && c.safety_cert && c.termination_cert && c.lean_verified &&
-                    !c.cert_sha256.empty()) {
+                    c.semantic_cert && c.safety_cert && c.termination_cert &&
+                    c.resource_cert && c.lean_verified && c.cpp_diff_verified &&
+                    !c.cert_sha256.empty() &&
+                    parse_canonical_cert_domain_guard(c.domain_guard, bind) &&
+                    proof_registry != nullptr && proof_registry->is_certified(c, o.ast_sha256)) {
                     matched_cert = &c;
                     break;
                 }
@@ -1195,9 +1232,17 @@ inline MdlBreakdown write_full_snapshot(
                 << ", \"name\": \"" << json_escape(o.name)
                 << "\", \"lifecycle_state\": \"" << (se ? lifecycle_name(se->state) : "Unknown")
                 << "\", \"is_routed\": " << (routed ? "true" : "false")
+                << ", \"authority_verified\": " << (matched_cert ? "true" : "false")
                 << ", \"coverage_status\": \"" << (matched_cert ? "UniversalDomainProved" : "UnknownUnproved")
                 << "\", \"cert_id\": \"" << json_escape(matched_cert ? matched_cert->cert_id : "")
-                << "\", \"lean_theorem\": \"" << json_escape(matched_cert ? matched_cert->lean_theorem : "")
+                << "\", \"task_spec_id\": \"" << json_escape(matched_cert ? bind.task_spec_id : "")
+                << "\", \"spec_fn_name\": \"" << json_escape(matched_cert ? bind.spec_fn_name : "")
+                << "\", \"proved_domain_lo\": " << (matched_cert ? bind.domain_lo : 0)
+                << ", \"proved_domain_hi\": " << (matched_cert ? bind.domain_hi : 0ULL)
+                << ", \"resource_tick_bound\": " << (matched_cert ? bind.resource_tick_bound : 0ULL)
+                << ", \"semantics_sha16\": \"" << json_escape(matched_cert ? bind.semantics_sha16 : "")
+                << "\", \"cpp_diff_verified\": " << ((matched_cert && matched_cert->cpp_diff_verified) ? "true" : "false")
+                << ", \"lean_theorem\": \"" << json_escape(matched_cert ? matched_cert->lean_theorem : "")
                 << "\", \"domain_guard\": \"" << json_escape(matched_cert ? matched_cert->domain_guard : "")
                 << "\", \"proof_file\": \"" << json_escape(pfile) << "\"}"
                 << (i + 1 < st.organs.size() ? "," : "") << "\n";

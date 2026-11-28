@@ -193,6 +193,92 @@ struct ProofCertRecord {
     }
 };
 
+struct CanonicalCertBinding {
+    std::string task_spec_id;
+    std::string spec_fn_name;
+    int64_t     domain_lo{0};
+    uint64_t    domain_hi{0};
+    uint64_t    resource_tick_bound{0};
+    std::string semantics_sha16;
+};
+
+inline std::string format_canonical_cert_domain_guard(const CanonicalCertBinding& b) {
+    return "spec=" + b.task_spec_id + ":" + b.spec_fn_name +
+           "|0<=p0<=" + std::to_string(b.domain_hi) +
+           "|lo=" + std::to_string(b.domain_lo) +
+           "|ticks<=" + std::to_string(b.resource_tick_bound) +
+           "|sem=" + b.semantics_sha16;
+}
+
+inline bool parse_canonical_cert_domain_guard(const std::string& s, CanonicalCertBinding& out) {
+    auto parse_u64 = [](const std::string& tok, uint64_t& val) -> bool {
+        if (tok.empty()) return false;
+        for (char c : tok) {
+            if (c < '0' || c > '9') return false;
+        }
+        try {
+            size_t idx = 0;
+            val = std::stoull(tok, &idx, 10);
+            return idx == tok.size();
+        } catch (...) {
+            return false;
+        }
+    };
+    auto parse_i64 = [](const std::string& tok, int64_t& val) -> bool {
+        if (tok.empty()) return false;
+        size_t start = (tok[0] == '-') ? 1 : 0;
+        if (start >= tok.size()) return false;
+        for (size_t i = start; i < tok.size(); ++i) {
+            if (tok[i] < '0' || tok[i] > '9') return false;
+        }
+        try {
+            size_t idx = 0;
+            val = std::stoll(tok, &idx, 10);
+            return idx == tok.size();
+        } catch (...) {
+            return false;
+        }
+    };
+
+    std::array<std::string, 5> parts;
+    size_t start = 0;
+    for (size_t i = 0; i < 4; ++i) {
+        size_t sep = s.find('|', start);
+        if (sep == std::string::npos) return false;
+        parts[i] = s.substr(start, sep - start);
+        start = sep + 1;
+    }
+    if (s.find('|', start) != std::string::npos) return false;
+    parts[4] = s.substr(start);
+
+    if (parts[0].rfind("spec=", 0) != 0) return false;
+    std::string spec_pair = parts[0].substr(5);
+    size_t colon = spec_pair.find(':');
+    if (colon == std::string::npos) return false;
+    out.task_spec_id = spec_pair.substr(0, colon);
+    out.spec_fn_name = spec_pair.substr(colon + 1);
+    if (out.task_spec_id.empty() || out.spec_fn_name.empty()) return false;
+    if (out.spec_fn_name.find(':') != std::string::npos) return false;
+
+    if (parts[1].rfind("0<=p0<=", 0) != 0) return false;
+    if (!parse_u64(parts[1].substr(7), out.domain_hi)) return false;
+
+    if (parts[2].rfind("lo=", 0) != 0) return false;
+    if (!parse_i64(parts[2].substr(3), out.domain_lo)) return false;
+    if (out.domain_lo != 0) return false;
+
+    if (parts[3].rfind("ticks<=", 0) != 0) return false;
+    if (!parse_u64(parts[3].substr(7), out.resource_tick_bound) || out.resource_tick_bound == 0) return false;
+
+    if (parts[4].rfind("sem=", 0) != 0) return false;
+    out.semantics_sha16 = parts[4].substr(4);
+    if (out.semantics_sha16.size() != 16) return false;
+    for (char c : out.semantics_sha16) {
+        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return false;
+    }
+    return true;
+}
+
 // ============================================================================
 // Layer 4: Append-Only Lineage Edge
 // ============================================================================
