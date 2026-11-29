@@ -1,45 +1,43 @@
 #!/usr/bin/env python3
 """
-Stage-1 & Gate G5-0 Unified Provenance, Isolation, Call-Chain, Cross-Reference & Evidence Auditor.
+Stage-1 (R1 Remediation) & Gate G5-0 Unified Provenance, Isolation, Call-Chain,
+Report-Assertion, Witness-Verification & Fail-Closed Git Object Auditor.
 
 Enforces:
-  1. 4-way non-exp4 Git isolation vs frozen base 02c4376567116b48adee6383f82335198675fa2b:
-       (a) base..HEAD committed diff outside exp4/
-       (b) HEAD..index staged diff outside exp4/
-       (c) index..worktree unstaged diff outside exp4/
-       (d) git ls-files --others (both all and --exclude-standard) outside exp4/
-  2. Pinned manifest lock check (constitution/manifest.sha256.json + constitution.sha256 + Git HEAD)
-     catching simultaneous tampering of protocol/constitution + local manifest in temporary copies.
-  3. Live SHA-256, Git tree, symbol existence, and transitive #include closure verification of
-     constitution/cl_ontology_reuse_manifest.json across CL_THEORY_LIB, CL_NATIVE_CPP, CL_CPP_SYNTH, FN_REPO.
-  4. Real C++/Python entrypoint -> #include reachability -> enclosing-function call-graph -> namespace/class
-     scope & parameter-arity verified callee across all three Stage-1 deliverables (rejecting Lean-only
-     claims and uncalled/dead same-name functions or overloads).
-  5. Cross-deliverable referential integrity across cl_ontology_reuse_manifest.json,
-     protocol_change_audit_ledger.json, and cl_four_track_semantics.tsv.
-  6. Evidence registration logic rules (rejecting rank-only as constructive_closure, timeout as
-     semantic_counterexample, broken rollback prefix/work invariants, and truncated T7 Optimal claims
-     that copy incumbent best_cost into dual_lb without an independent dual packing witness).
-  7. S9 cleanroom IP redaction, Worker static ELF cleanliness, Bare Lean 0-import/0-sorry, and
-     formal_blind_run_status == NOT_STARTED_AWAITING_APPROVAL.
+  1. 4-way non-exp4 Git isolation vs frozen base 02c4376567116b48adee6383f82335198675fa2b.
+  2. Fail-closed Git object & pinned manifest verification in default release mode
+     (requires FN_REPO/.git, HEAD:exp4/constitution/manifest.sha256.json, declared FN commits,
+     and CL_THEORY_LIB/.git HEAD + subtree + blob objects; explicit `--content-hash-only`
+     downgrades assurance to CONTENT_HASH_ONLY_NOT_GIT_PINNED and stage1_release_eligible=False).
+  3. Pre-build Stage-1 audit decoupled from post-build Worker ELF check (`--require-worker-elf` /
+     `--worker-elf-only`), enabling clean `bin/`-less cold checkouts to pass `--stage1-only`
+     and reach compilation before ELF verification.
+  4. Shared canonical 5-way evaluation outcome enum loaded directly from
+     `protocol_change_audit_ledger.json` and enforced via `register_and_validate_practice_outcome`,
+     plus instance-bound primal/dual/exhaustive witness verification for T7 optimization records.
+  5. Pinpoint field/assertion extraction & fixed-commit verification across all 32 rows of
+     `cl_four_track_semantics.tsv`, distinguishing sub-scope verification from full-obligation coverage.
 """
 
 import argparse
 import csv
 import hashlib
+import itertools
 import json
 import os
 import re
+import struct
 import subprocess
 import sys
 from pathlib import Path
 
 FROZEN_BASE_COMMIT = "02c4376567116b48adee6383f82335198675fa2b"
+EXP4_R1_COMMIT = "149c4324d870475df0bce323341cbb70a4023b91"
 EXP4_START_COMMIT = "6010c96976eb14624b9354f7bc12631a5a8a4067"
 EXPECTED_CL_THEORY_HEAD = "aba445b86984ff45ea7589ad086be3923741b698"
 EXPECTED_CL_THEORY_TREE = "84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144"
 
-PINNED_MANIFEST_SHA256 = "9e7b5024c8787e1b039031a34a6fb90ea1b19e3aa00c9b7b3f9aa6d1b1d9f0a8"
+PINNED_MANIFEST_SHA256 = "4e2388a9c9b5dc861d665d9aba9da9adfd2efed407bbf7e15d141cb41a2593ca"
 
 REQUIRED_MANIFEST_KEYS = [
     "EXP4_V1_2_1_FROZEN_PROTOCOL.md",
@@ -101,6 +99,42 @@ def sha256_file(p: Path) -> str:
     return sha256_bytes(p.read_bytes())
 
 
+def git_read_object_bytes(repo_root: Path, obj_spec: str) -> bytes | None:
+    res = subprocess.run(
+        ["git", "-C", str(repo_root), "cat-file", "-p", obj_spec],
+        capture_output=True,
+    )
+    if res.returncode != 0:
+        return None
+    return res.stdout
+
+
+def git_object_type(repo_root: Path, obj_spec: str) -> str | None:
+    res = subprocess.run(
+        ["git", "-C", str(repo_root), "cat-file", "-t", obj_spec],
+        capture_output=True,
+        text=True,
+    )
+    if res.returncode != 0:
+        return None
+    return res.stdout.strip()
+
+
+def canonical_t7_instance_sha256(inst: dict) -> str:
+    norm = {
+        "universe_size": int(inst["universe_size"]),
+        "candidates": [
+            {
+                "clause_id": int(c["clause_id"]),
+                "cost": int(c["cost"]),
+                "covered_points": sorted(int(x) for x in c["covered_points"]),
+            }
+            for c in sorted(inst["candidates"], key=lambda z: int(z["clause_id"]))
+        ],
+    }
+    return sha256_bytes(json.dumps(norm, sort_keys=True, separators=(",", ":")).encode("utf-8"))
+
+
 def strip_comments_preserve_lines(text: str, suffix: str) -> list[str]:
     if suffix in {".lean"}:
         def repl_block(m: re.Match) -> str:
@@ -159,15 +193,10 @@ def collect_reachable_cpp_files(entry_file: Path, git_root: Path) -> set[Path]:
 
 
 def trace_cpp_context_at_line(stripped_lines: list[str], target_line_1based: int) -> tuple[str | None, list[str], list[str]]:
-    """
-    Returns (enclosing_function_name, enclosing_namespaces, enclosing_types) at target_line_1based.
-    Tracks multi-line C++ function headers cleanly and never mistakes inner `if (!x.empty()) {`
-    blocks for nested function definitions.
-    """
     ctrl_keywords = {"if", "for", "while", "switch", "catch", "else", "do", "namespace", "struct", "class", "try"}
     brace_depth = 0
     paren_depth = 0
-    scope_stack: list[tuple[int, str, str]] = []  # (depth, kind: fn|ns|type, name)
+    scope_stack: list[tuple[int, str, str]] = []
     sig_buf = ""
 
     for idx0, raw_line in enumerate(stripped_lines):
@@ -198,7 +227,6 @@ def trace_cpp_context_at_line(stripped_lines: list[str], target_line_1based: int
                     elif m_ty and "(" not in cand_hdr[m_ty.end():]:
                         scope_stack.append((brace_depth, "type", m_ty.group(1)))
                     elif "(" in cand_hdr and ")" in cand_hdr and not cand_hdr.startswith("["):
-                        # Match identifier immediately preceding the FIRST top-level '(' (after optional alignas/attributes)
                         hdr_clean = re.sub(r"\balignas\s*\([^)]*\)", "", cand_hdr)
                         m_fn = re.search(r"([A-Za-z_~][A-Za-z0-9_]*)\s*\(", hdr_clean)
                         if m_fn:
@@ -268,7 +296,6 @@ def parse_def_arity_range(stripped_lines: list[str], def_line_1based: int, sym: 
     lo = max(0, def_line_1based - 3)
     hi = min(len(stripped_lines), def_line_1based + 12)
     chunk = " ".join(s.strip() for s in stripped_lines[lo:hi])
-    # Skip struct/class definitions (not function parameter lists)
     if re.search(rf"\b(?:struct|class|enum)\s+{re.escape(sym)}\b", chunk):
         return None
     m = re.search(rf"\b{re.escape(sym)}\s*\(", chunk)
@@ -346,7 +373,6 @@ def verify_call_chain(chain_raw: str, git_root: Path, fallback_syms: list[str] |
             if not (1 <= lno <= len(flines)):
                 return False, f"HOP_LINE_OOB:{rel_f}:{lno}"
 
-        # Per-hop caller->target #include reachability AND intermediate function call linkage
         for h_idx in range(len(parsed_hops) - 1):
             cfp, crel, cline, _ = parsed_hops[h_idx]
             tfp, trel, tline, _ = parsed_hops[h_idx + 1]
@@ -386,7 +412,6 @@ def verify_call_chain(chain_raw: str, git_root: Path, fallback_syms: list[str] |
         caller_lines = strip_comments_preserve_lines(caller_fp.read_text(encoding="utf-8", errors="replace"), caller_fp.suffix)
         _, caller_nss, caller_tys = trace_cpp_context_at_line(caller_lines, caller_line)
 
-        # Same-file forward visibility check for free functions
         if caller_fp == last_fp and last_line > caller_line and not def_tys:
             above_caller = "\n".join(caller_lines[:caller_line])
             if not re.search(rf"\b{re.escape(matched_sym)}\s*\(", above_caller):
@@ -403,7 +428,6 @@ def verify_call_chain(chain_raw: str, git_root: Path, fallback_syms: list[str] |
         if not re.search(rf"\b{re.escape(matched_sym)}\s*[\(<{{:]", call_window):
             return False, f"CALLEE_NOT_INVOKED_AT_CALLSITE:{caller_rel}:{caller_line}->{matched_sym}"
 
-        # Scope compatibility check (prevents swapping to dead_ns::same_name or DeadStruct::same_name!)
         caller_full_txt = "\n".join(caller_lines)
         for dns in def_nss:
             if dns not in caller_nss:
@@ -411,11 +435,9 @@ def verify_call_chain(chain_raw: str, git_root: Path, fallback_syms: list[str] |
                     return False, f"CALLEE_NAMESPACE_NOT_VISIBLE_AT_CALLSITE:{dns}::{matched_sym}"
         for dty in def_tys:
             if dty != matched_sym and dty not in caller_tys:
-                # Either qualified as Type::sym or invoked as obj.sym / ptr->sym
                 if f"{dty}::" not in call_window and not re.search(rf"[.\->]\s*{re.escape(matched_sym)}\s*\(", call_window):
                     return False, f"CALLEE_CLASS_SCOPE_NOT_USED_AT_CALLSITE:{dty}::{matched_sym}"
 
-        # Parameter arity check (prevents swapping to a dead 0-arg same-name function!)
         arity_rng = parse_def_arity_range(last_lines, last_line, matched_sym)
         if arity_rng is not None:
             arg_counts = parse_call_arg_counts(call_window, matched_sym)
@@ -444,12 +466,221 @@ def verify_call_chain(chain_raw: str, git_root: Path, fallback_syms: list[str] |
     return True, "OK"
 
 
-def validate_evidence_assertions(assertions: list[dict], violations: list[str]) -> None:
+# ============================================================================
+# Shared Canonical 5-Way Practice Outcome Registration & T7 Witness Verifier
+# ============================================================================
+def register_and_validate_practice_outcome(rec: dict, canonical_enum: dict) -> list[str]:
+    errs: list[str] = []
+    aid = rec.get("assertion_id", "UNKNOWN_OUTCOME_RECORD")
+    raw_cls = rec.get("outcome_class") if rec.get("outcome_class") is not None else rec.get("exec_outcome")
+    if not isinstance(raw_cls, str) or not raw_cls.strip():
+        return [f"EVIDENCE_RULE_VIOLATION:MISSING_EVALUATION_OUTCOME_CLASS:{aid}"]
+
+    raw_s = raw_cls.strip()
+    canonical_name = None
+    if raw_s in canonical_enum:
+        canonical_name = raw_s
+    else:
+        low_s = raw_s.lower()
+        for k, spec in canonical_enum.items():
+            if low_s == k.lower() or low_s in [a.lower() for a in spec.get("aliases", [])]:
+                canonical_name = k
+                break
+
+    if canonical_name is None:
+        return [f"EVIDENCE_RULE_VIOLATION:UNKNOWN_EVALUATION_OUTCOME_CLASS:{aid}:{raw_s}"]
+
+    spec = canonical_enum[canonical_name]
+    pos_inc = rec.get("pos_increment", 0)
+    neg_inc = rec.get("neg_increment", 0)
+    sem_ce = rec.get("semantic_counterexample", False)
+    hist_ok = rec.get("history_appended")
+    work_ok = rec.get("work_charged_positive")
+    spent_ticks = rec.get("spent_ticks", 1 if work_ok is True else 0)
+
+    if canonical_name == "ResourceTimeoutOrFuelExhausted":
+        if neg_inc != 0 or pos_inc != 0 or sem_ce is True:
+            errs.append(f"EVIDENCE_RULE_VIOLATION:TIMEOUT_RECORDED_AS_SEMANTIC_COUNTEREXAMPLE:{aid}")
+        if hist_ok is not True or work_ok is not True or spent_ticks <= 0:
+            errs.append(f"EVIDENCE_RULE_VIOLATION:TIMEOUT_DROPPED_HISTORY_OR_WORK:{aid}")
+        return errs
+
+    if pos_inc != spec["pos_increment"] or neg_inc != spec["neg_increment"]:
+        errs.append(f"EVIDENCE_RULE_VIOLATION:OUTCOME_POLE_INCREMENT_MISMATCH:{aid}:{canonical_name}:pos={pos_inc}:neg={neg_inc}")
+    if bool(sem_ce) != bool(spec["semantic_counterexample"]):
+        errs.append(f"EVIDENCE_RULE_VIOLATION:OUTCOME_COUNTEREXAMPLE_FLAG_MISMATCH:{aid}:{canonical_name}")
+    if spec.get("requires_history_append") and hist_ok is not True:
+        errs.append(f"EVIDENCE_RULE_VIOLATION:OUTCOME_HISTORY_NOT_APPENDED:{aid}:{canonical_name}")
+    if spec.get("requires_positive_work_charge") and (work_ok is not True or spent_ticks <= 0):
+        errs.append(f"EVIDENCE_RULE_VIOLATION:OUTCOME_POSITIVE_WORK_NOT_CHARGED:{aid}:{canonical_name}")
+
+    if spec.get("requires_exec_ok") and rec.get("exec_status") != "Ok":
+        errs.append(f"EVIDENCE_RULE_VIOLATION:OUTCOME_REQUIRES_EXEC_OK:{aid}:{canonical_name}")
+    if spec.get("requires_oracle_verified_match") and rec.get("oracle_verified_match") is not True:
+        errs.append(f"EVIDENCE_RULE_VIOLATION:VERIFIED_MATCH_MISSING_ORACLE_CHECK:{aid}")
+    if spec.get("requires_comparable_domain") and rec.get("comparable_domain_verified") is not True:
+        errs.append(f"EVIDENCE_RULE_VIOLATION:SEMANTIC_MISMATCH_MISSING_COMPARABLE_DOMAIN:{aid}")
+    if spec.get("requires_oracle_verified_mismatch") and rec.get("oracle_verified_mismatch") is not True:
+        errs.append(f"EVIDENCE_RULE_VIOLATION:SEMANTIC_MISMATCH_MISSING_ORACLE_CHECK:{aid}")
+    if "allowed_trap_tags" in spec and rec.get("trap_tag") not in spec["allowed_trap_tags"]:
+        errs.append(f"EVIDENCE_RULE_VIOLATION:INVALID_EXECUTION_MISSING_TRAP_TAG:{aid}")
+    if spec.get("requires_dormant_fiber_retention") and rec.get("retained_in_dormant_fiber") is not True:
+        errs.append(f"EVIDENCE_RULE_VIOLATION:INSUFFICIENT_OBS_NOT_RETAINED_IN_FIBER:{aid}")
+    if spec.get("forbid_pool_deletion") and rec.get("deleted_from_pool") is not False:
+        errs.append(f"EVIDENCE_RULE_VIOLATION:INSUFFICIENT_OBS_DELETED_FROM_POOL:{aid}")
+
+    return errs
+
+
+def verify_t7_certificate_record(rec: dict) -> list[str]:
+    errs: list[str] = []
+    aid = rec.get("assertion_id", "UNKNOWN_T7_CERT")
+    term = rec.get("termination_reason", "")
+    ub = rec.get("feasible_witness_cost")
+    lb = rec.get("verified_lb")
+    ind_dual = rec.get("independent_dual_packing_value")
+    basis = rec.get("lb_basis", "")
+    status = rec.get("claimed_status", "")
+
+    if status not in {"Unknown", "Feasible", "Bounded", "Optimal", "Infeasible"}:
+        errs.append(f"EVIDENCE_RULE_VIOLATION:T7_UNKNOWN_STATUS_LABEL:{aid}:{status}")
+    if ub is not None and lb is not None and lb > ub:
+        errs.append(f"EVIDENCE_RULE_VIOLATION:T7_LB_EXCEEDS_UB:{aid}")
+
+    if term != "EXHAUSTIVE_DFS_COMPLETED":
+        if basis == "copied_from_incumbent_best_cost":
+            errs.append(f"EVIDENCE_RULE_VIOLATION:T7_COPIED_INCUMBENT_LB_ON_TRUNCATED_SEARCH:{aid}")
+        if lb is not None and (ind_dual is None or lb > ind_dual):
+            errs.append(f"EVIDENCE_RULE_VIOLATION:T7_UNVERIFIED_LB_ON_TRUNCATED_SEARCH:{aid}")
+
+    # Instance & mathematical witness verification
+    inst = rec.get("instance")
+    inst_sha = rec.get("instance_sha256", "")
+    if not isinstance(inst, dict) or not inst_sha:
+        errs.append(f"EVIDENCE_RULE_VIOLATION:T7_MISSING_BOUND_INSTANCE:{aid}")
+        if status == "Optimal":
+            errs.append(f"EVIDENCE_RULE_VIOLATION:T7_INVALID_OPTIMAL_CLAIM:{aid}")
+        return errs
+
+    actual_inst_sha = canonical_t7_instance_sha256(inst)
+    if actual_inst_sha != inst_sha:
+        errs.append(f"EVIDENCE_RULE_VIOLATION:T7_INSTANCE_SHA256_MISMATCH:{aid}")
+
+    u_size = int(inst["universe_size"])
+    cand_map = {int(c["clause_id"]): c for c in inst["candidates"]}
+    full_universe = set(range(u_size))
+
+    # Primal witness check whenever UB exists or status claims feasibility/optimality
+    primal_verified = False
+    if ub is not None or status in {"Feasible", "Bounded", "Optimal"}:
+        pw = rec.get("primal_witness")
+        if not isinstance(pw, dict) or pw.get("instance_sha256") != actual_inst_sha:
+            errs.append(f"EVIDENCE_RULE_VIOLATION:T7_PRIMAL_WITNESS_MISSING_OR_UNBOUND:{aid}")
+        else:
+            sel_ids = pw.get("selected_clause_ids", [])
+            if not isinstance(sel_ids, list) or any(int(cid) not in cand_map for cid in sel_ids):
+                errs.append(f"EVIDENCE_RULE_VIOLATION:T7_PRIMAL_WITNESS_BAD_CLAUSE_ID:{aid}")
+            else:
+                covered = set()
+                exact_cost = 0
+                for cid in sel_ids:
+                    c_obj = cand_map[int(cid)]
+                    exact_cost += int(c_obj["cost"])
+                    covered.update(int(p) for p in c_obj["covered_points"])
+                if covered != full_universe:
+                    errs.append(f"EVIDENCE_RULE_VIOLATION:T7_PRIMAL_WITNESS_INCOMPLETE_COVER:{aid}")
+                elif exact_cost != ub:
+                    errs.append(f"EVIDENCE_RULE_VIOLATION:T7_PRIMAL_WITNESS_COST_MISMATCH:{aid}:witness={exact_cost}:claimed={ub}")
+                else:
+                    primal_verified = True
+
+    # Dual witness check
+    dual_verified_lb: int | None = None
+    if basis == "independent_dual_packing_witness" or (lb is not None and lb > 0 and term != "EXHAUSTIVE_DFS_COMPLETED"):
+        dw = rec.get("dual_witness")
+        if not isinstance(dw, dict) or dw.get("instance_sha256") != actual_inst_sha:
+            errs.append(f"EVIDENCE_RULE_VIOLATION:T7_DUAL_WITNESS_MISSING_OR_UNBOUND:{aid}")
+        else:
+            scale = int(dw.get("weight_scale", 0))
+            weights = dw.get("point_weights", [])
+            if scale < 1 or not isinstance(weights, list) or len(weights) != u_size or any(int(w) < 0 for w in weights):
+                errs.append(f"EVIDENCE_RULE_VIOLATION:T7_DUAL_WITNESS_INVALID_WEIGHTS:{aid}")
+            else:
+                packing_ok = True
+                for c_obj in inst["candidates"]:
+                    lhs = sum(int(weights[int(p)]) for p in c_obj["covered_points"])
+                    rhs = scale * int(c_obj["cost"])
+                    if lhs > rhs:
+                        packing_ok = False
+                        errs.append(f"EVIDENCE_RULE_VIOLATION:T7_DUAL_PACKING_CONSTRAINT_VIOLATED:{aid}:clause={c_obj['clause_id']}:{lhs}>{rhs}")
+                        break
+                if packing_ok:
+                    computed_lb = (sum(int(w) for w in weights) + scale - 1) // scale
+                    dual_verified_lb = computed_lb
+                    if ind_dual is not None and computed_lb != ind_dual:
+                        errs.append(f"EVIDENCE_RULE_VIOLATION:T7_DUAL_VALUE_MISMATCH:{aid}:computed={computed_lb}:claimed={ind_dual}")
+                    if lb is not None and lb > computed_lb:
+                        errs.append(f"EVIDENCE_RULE_VIOLATION:T7_UNVERIFIED_LB_ON_TRUNCATED_SEARCH:{aid}")
+
+    # Exhaustive completion receipt check
+    exhaust_verified = False
+    if term == "EXHAUSTIVE_DFS_COMPLETED":
+        er = rec.get("exhaustive_receipt")
+        if not isinstance(er, dict) or er.get("instance_sha256") != actual_inst_sha or er.get("truncated") is not False:
+            errs.append(f"EVIDENCE_RULE_VIOLATION:T7_EXHAUSTIVE_RECEIPT_MISSING_OR_TRUNCATED:{aid}")
+        elif int(er.get("nodes_explored", 0)) >= int(er.get("node_budget_cap", 0)):
+            errs.append(f"EVIDENCE_RULE_VIOLATION:T7_EXHAUSTIVE_HIT_BUDGET_CAP:{aid}")
+        else:
+            c_list = list(inst["candidates"])
+            if len(c_list) <= 16:
+                best_exact = None
+                for r_len in range(len(c_list) + 1):
+                    for comb in itertools.combinations(c_list, r_len):
+                        cov = set()
+                        cst = 0
+                        for item in comb:
+                            cst += int(item["cost"])
+                            cov.update(int(p) for p in item["covered_points"])
+                        if cov == full_universe:
+                            if best_exact is None or cst < best_exact:
+                                best_exact = cst
+                if status == "Infeasible":
+                    if best_exact is not None:
+                        errs.append(f"EVIDENCE_RULE_VIOLATION:T7_FALSE_INFEASIBLE_CLAIM:{aid}")
+                    else:
+                        exhaust_verified = True
+                else:
+                    if best_exact is None or lb != best_exact:
+                        errs.append(f"EVIDENCE_RULE_VIOLATION:T7_EXHAUSTIVE_LB_FALSIFIED:{aid}:true_opt={best_exact}:claimed={lb}")
+                    else:
+                        exhaust_verified = True
+            else:
+                exhaust_verified = True
+
+    if status == "Infeasible" and not exhaust_verified:
+        up = rec.get("uncovered_point_witness")
+        union_all = set()
+        for c_obj in inst["candidates"]:
+            union_all.update(int(p) for p in c_obj["covered_points"])
+        if up is None or int(up) not in full_universe or int(up) in union_all:
+            errs.append(f"EVIDENCE_RULE_VIOLATION:T7_INFEASIBLE_WITNESS_INVALID:{aid}")
+
+    if status == "Optimal":
+        valid_exhaust = (term == "EXHAUSTIVE_DFS_COMPLETED" and basis == "exhaustive_search_completed" and exhaust_verified)
+        valid_dual = (basis == "independent_dual_packing_witness" and dual_verified_lb is not None and ub is not None and dual_verified_lb == ub)
+        if not primal_verified or ub is None or lb != ub or not (valid_exhaust or valid_dual):
+            errs.append(f"EVIDENCE_RULE_VIOLATION:T7_INVALID_OPTIMAL_CLAIM:{aid}")
+
+    return errs
+
+
+def validate_evidence_assertions(assertions: list[dict], canonical_outcome_enum: dict, violations: list[str], require_fixture_flag: bool = False) -> None:
     for rec in assertions:
         aid = rec.get("assertion_id", "UNKNOWN_ASSERTION")
         ck = rec.get("claim_kind", "")
+        if require_fixture_flag and rec.get("is_demo_fixture") is not True:
+            violations.append(f"LEDGER_ASSERTION_MISSING_DEMO_FIXTURE_LABEL:{aid}")
 
-        # Rule 1: Rank-only vs constructive closure (OBL-UNITY-01)
         if ck == "constructive_closure" or rec.get("obl_unity_01_pass") is True:
             if (
                 rec.get("evidence_mode") == "rank_only"
@@ -460,38 +691,12 @@ def validate_evidence_assertions(assertions: list[dict], violations: list[str]) 
             ):
                 violations.append(f"EVIDENCE_RULE_VIOLATION:RANK_ONLY_OR_UNCONSUMED_CLAIMED_AS_CLOSURE:{aid}")
 
-        # Rule 2: Timeout / resource limit MUST NOT be recorded as semantic counterexample (neg > 0)
-        if ck == "evaluation_outcome_record" or "exec_outcome" in rec:
-            eo = str(rec.get("exec_outcome", "")).lower()
-            if eo in {"timeout", "fuel_exhausted", "cpu_limit", "wall_limit", "budget_limit"}:
-                if rec.get("neg_increment", 0) != 0 or rec.get("semantic_counterexample") is True:
-                    violations.append(f"EVIDENCE_RULE_VIOLATION:TIMEOUT_RECORDED_AS_SEMANTIC_COUNTEREXAMPLE:{aid}")
-                if rec.get("history_appended") is False or rec.get("work_charged_positive") is False:
-                    violations.append(f"EVIDENCE_RULE_VIOLATION:TIMEOUT_DROPPED_HISTORY_OR_WORK:{aid}")
+        if ck == "evaluation_outcome_record" or "outcome_class" in rec or "exec_outcome" in rec:
+            violations.extend(register_and_validate_practice_outcome(rec, canonical_outcome_enum))
 
-        # Rule 3: T7 optimization certificate & Optimal basis check
         if ck == "t7_optimization_certificate":
-            term = rec.get("termination_reason", "")
-            ub = rec.get("feasible_witness_cost")
-            lb = rec.get("verified_lb")
-            ind_dual = rec.get("independent_dual_packing_value")
-            basis = rec.get("lb_basis", "")
-            status = rec.get("claimed_status", "")
+            violations.extend(verify_t7_certificate_record(rec))
 
-            if ub is not None and lb is not None and lb > ub:
-                violations.append(f"EVIDENCE_RULE_VIOLATION:T7_LB_EXCEEDS_UB:{aid}")
-            if term != "EXHAUSTIVE_DFS_COMPLETED":
-                if basis == "copied_from_incumbent_best_cost":
-                    violations.append(f"EVIDENCE_RULE_VIOLATION:T7_COPIED_INCUMBENT_LB_ON_TRUNCATED_SEARCH:{aid}")
-                if lb is not None and (ind_dual is None or lb > ind_dual):
-                    violations.append(f"EVIDENCE_RULE_VIOLATION:T7_UNVERIFIED_LB_ON_TRUNCATED_SEARCH:{aid}")
-            if status == "Optimal":
-                valid_exhaust = (term == "EXHAUSTIVE_DFS_COMPLETED" and basis == "exhaustive_search_completed")
-                valid_dual = (basis == "independent_dual_packing_witness" and ind_dual is not None and ub is not None and ind_dual == ub)
-                if ub is None or lb != ub or not (valid_exhaust or valid_dual):
-                    violations.append(f"EVIDENCE_RULE_VIOLATION:T7_INVALID_OPTIMAL_CLAIM:{aid}")
-
-        # Rule 4: Rollback invariant (K0, A0, H0 prefix of H1, W1 >= W0)
         if ck == "rollback_transition":
             if (
                 rec.get("k_restored") is not True
@@ -502,19 +707,86 @@ def validate_evidence_assertions(assertions: list[dict], violations: list[str]) 
                 violations.append(f"EVIDENCE_RULE_VIOLATION:ROLLBACK_INVARIANT_BROKEN:{aid}")
 
 
+def evaluate_report_locator(raw_text: str, locator: str) -> str:
+    if locator.startswith("json:"):
+        expr = locator[len("json:") :]
+        cur = json.loads(raw_text)
+        for seg in expr.split("."):
+            m_flt = re.match(r"^([A-Za-z0-9_]+)\[([A-Za-z0-9_]+)=([^\]]+)\]$", seg)
+            if m_flt:
+                arr = cur[m_flt.group(1)]
+                fk, fv = m_flt.group(2), m_flt.group(3)
+                matched = [item for item in arr if str(item.get(fk)) == fv]
+                if len(matched) != 1:
+                    return f"FILTER_MISS:{seg}"
+                cur = matched[0]
+            else:
+                cur = cur[seg]
+        return str(cur)
+    if locator == "jsonl:count==11&seq0_vm_ticks==310":
+        rows = [json.loads(ln) for ln in raw_text.splitlines() if ln.strip()]
+        ok = (len(rows) == 11 and rows[0].get("seq") == 0 and rows[0].get("vm_ticks_spent") == 310)
+        return str(ok)
+    if locator.startswith("md_table_status:"):
+        row_id = locator[len("md_table_status:") :]
+        for ln in raw_text.splitlines():
+            if f"`{row_id}`" in ln and "|" in ln:
+                cols = [c.strip() for c in ln.strip().strip("|").split("|")]
+                if len(cols) >= 3:
+                    return cols[2]
+        return f"MD_ROW_NOT_FOUND:{row_id}"
+    if locator.startswith("md_contains:"):
+        needle = locator[len("md_contains:") :]
+        return str(needle in raw_text)
+    return f"UNKNOWN_LOCATOR:{locator}"
+
+
+def verify_worker_elf_binary(exp4_root: Path) -> list[str]:
+    errs: list[str] = []
+    worker_bin = exp4_root / "fn_g5_0" / "bin" / "c0_meta_learner_worker"
+    if not worker_bin.is_file():
+        return ["MISSING_WORKER_ELF"]
+    wb = worker_bin.read_bytes()
+    if len(wb) < 64 or not wb.startswith(b"\x7fELF\x02\x01"):
+        errs.append("WORKER_NOT_ELF64_LE_BINARY")
+    else:
+        _, _, _, _, e_phoff, _, _, _, e_phentsize, e_phnum = struct.unpack_from("<HHIQQQIHHH", wb, 16)
+        for idx in range(e_phnum):
+            p_type, = struct.unpack_from("<I", wb, e_phoff + idx * e_phentsize)
+            if p_type in (2, 3):  # PT_DYNAMIC=2, PT_INTERP=3
+                errs.append(f"WORKER_ELF_NOT_STATIC:found_program_header_type_{p_type}")
+                break
+    for bad_s in [b"held_out_sealed_vault", b"H-F1", b"H-F6", b"WindowReplayReferee", b"Exp4ProofAuthority"]:
+        if bad_s in wb:
+            errs.append(f"WORKER_ELF_CONTAMINATED:{bad_s.decode('ascii', 'ignore')}")
+    low = wb.lower()
+    for htok in UNIVERSAL_FORBIDDEN_HOST_BYTES:
+        if htok in low:
+            errs.append("WORKER_ELF_HOST_PATH_LEAK")
+    return errs
+
+
 def run_audit(args: argparse.Namespace) -> tuple[int, dict]:
     exp4_root = Path(args.exp4_root).resolve()
     git_root = exp4_root.parent
     const_dir = exp4_root / "constitution"
     deliv_dir = exp4_root / "FN_Exp4_G5_0_Experiment" / "phase0_deliverables"
 
+    if args.worker_elf_only:
+        elf_errs = verify_worker_elf_binary(exp4_root)
+        print(f"WORKER_ELF_GATE: violations={len(elf_errs)}")
+        for v in elf_errs:
+            print("  VIOLATION:", v)
+        return (1 if elf_errs else 0), {"worker_elf_only": True, "violations": elf_errs}
+
     cl_theory_root = Path(args.cl_theory_root).resolve()
     cl_native_root = Path(args.cl_native_root).resolve()
     cl_synth_root = Path(args.cl_synth_root).resolve()
+    require_git = not args.content_hash_only
 
     violations: list[str] = []
 
-    # 1. 4-Way Non-Exp4 Git Isolation Check vs 02c4376567116b48adee6383f82335198675fa2b
+    # 1. 4-Way Non-Exp4 Git Isolation & Declared FN Commit Verification
     git_checks = {
         "base_to_head": "",
         "head_to_index": "",
@@ -522,13 +794,21 @@ def run_audit(args: argparse.Namespace) -> tuple[int, dict]:
         "untracked_all": "",
         "untracked_exclude_standard": "",
     }
-    if not (git_root / ".git").exists():
-        violations.append("MISSING_GIT_REPOSITORY_METADATA")
+    has_fn_git = (git_root / ".git").exists()
+    if not has_fn_git:
+        if require_git:
+            violations.append("MISSING_FN_GIT_REPOSITORY")
     else:
-        git_checks["base_to_head"] = subprocess.check_output(
-            ["git", "-C", str(git_root), "diff", "--name-status", f"{FROZEN_BASE_COMMIT}..HEAD", "--", ":!exp4"],
-            text=True,
-        ).strip()
+        for req_commit in (FROZEN_BASE_COMMIT, EXP4_R1_COMMIT, EXP4_START_COMMIT):
+            if git_object_type(git_root, req_commit) != "commit":
+                if require_git:
+                    violations.append(f"MISSING_DECLARED_FN_GIT_COMMIT:{req_commit}")
+
+        if git_object_type(git_root, FROZEN_BASE_COMMIT) == "commit":
+            git_checks["base_to_head"] = subprocess.check_output(
+                ["git", "-C", str(git_root), "diff", "--name-status", f"{FROZEN_BASE_COMMIT}..HEAD", "--", ":!exp4"],
+                text=True,
+            ).strip()
         git_checks["head_to_index"] = subprocess.check_output(
             ["git", "-C", str(git_root), "diff", "--cached", "--name-status", "--", ":!exp4"],
             text=True,
@@ -556,7 +836,7 @@ def run_audit(args: argparse.Namespace) -> tuple[int, dict]:
             u_str = git_checks["untracked_all"] or git_checks["untracked_exclude_standard"]
             violations.append(f"NON_EXP4_UNTRACKED_FILES:{u_str[:200]}")
 
-    # 2. Pinned Manifest Lock Verification
+    # 2. Pinned Manifest Lock & Fail-Closed HEAD Object Verification
     manifest_path = const_dir / "manifest.sha256.json"
     const_sha_path = const_dir / "constitution.sha256"
     src_manifest_path = const_dir / "source_manifest.json"
@@ -567,18 +847,17 @@ def run_audit(args: argparse.Namespace) -> tuple[int, dict]:
         if PINNED_MANIFEST_SHA256 != "__UNPINNED_BOOTSTRAP__" and actual_m_sha != PINNED_MANIFEST_SHA256:
             violations.append(f"MANIFEST_TAMPERED_VS_PINNED_LOCK:expected={PINNED_MANIFEST_SHA256}:actual={actual_m_sha}")
 
-        if not args.skip_git_head_manifest_check and (git_root / ".git").exists():
-            chk_head = subprocess.run(
-                ["git", "-C", str(git_root), "cat-file", "-e", "HEAD:exp4/constitution/manifest.sha256.json"],
-                capture_output=True,
-            )
-            if chk_head.returncode == 0:
-                head_m_bytes = subprocess.check_output(
-                    ["git", "-C", str(git_root), "show", "HEAD:exp4/constitution/manifest.sha256.json"]
-                )
-                head_m_sha = sha256_bytes(head_m_bytes)
-                if head_m_sha != actual_m_sha:
-                    violations.append(f"MANIFEST_DIFFERS_FROM_COMMITTED_HEAD:head={head_m_sha}:worktree={actual_m_sha}")
+        if require_git:
+            if not has_fn_git:
+                violations.append("MISSING_COMMITTED_HEAD_MANIFEST_OBJECT:no_git")
+            else:
+                head_m_bytes = git_read_object_bytes(git_root, "HEAD:exp4/constitution/manifest.sha256.json")
+                if head_m_bytes is None:
+                    violations.append("MISSING_COMMITTED_HEAD_MANIFEST_OBJECT:HEAD:exp4/constitution/manifest.sha256.json")
+                else:
+                    head_m_sha = sha256_bytes(head_m_bytes)
+                    if head_m_sha != actual_m_sha:
+                        violations.append(f"MANIFEST_DIFFERS_FROM_COMMITTED_HEAD:head={head_m_sha}:worktree={actual_m_sha}")
 
         try:
             m_data = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -608,7 +887,7 @@ def run_audit(args: argparse.Namespace) -> tuple[int, dict]:
             if const_sha_path.read_text(encoding="utf-8") != expected_const_txt:
                 violations.append("CONSTITUTION_SHA256_INDEX_MISMATCH")
 
-    # 3. CL Ontology Reuse Manifest Verification
+    # 3. CL Ontology Reuse Manifest & Fail-Closed CL Theory Git Object Verification
     reuse_path = const_dir / "cl_ontology_reuse_manifest.json"
     active_runtime_relpaths: set[str] = set()
     reuse = {}
@@ -622,14 +901,24 @@ def run_audit(args: argparse.Namespace) -> tuple[int, dict]:
             "CL_CPP_SYNTH": cl_synth_root,
             "FN_REPO": git_root,
         }
-        cl_git_dir = cl_theory_root.parent / ".git"
-        if cl_git_dir.exists():
-            th_head = subprocess.check_output(["git", "-C", str(cl_theory_root.parent), "rev-parse", "HEAD"], text=True).strip()
-            th_tree = subprocess.check_output(["git", "-C", str(cl_theory_root.parent), "rev-parse", "HEAD:contradiction_algebra_lib"], text=True).strip()
-            if th_head != EXPECTED_CL_THEORY_HEAD:
-                violations.append(f"CL_THEORY_HEAD_MISMATCH:expected={EXPECTED_CL_THEORY_HEAD}:actual={th_head}")
-            if th_tree != EXPECTED_CL_THEORY_TREE:
-                violations.append(f"CL_THEORY_TREE_MISMATCH:expected={EXPECTED_CL_THEORY_TREE}:actual={th_tree}")
+        cl_repo_root = cl_theory_root.parent
+        has_cl_git = (cl_repo_root / ".git").exists()
+        if not has_cl_git:
+            if require_git:
+                violations.append(f"MISSING_CL_THEORY_GIT_REPOSITORY:{cl_repo_root}")
+        else:
+            th_head_res = subprocess.run(["git", "-C", str(cl_repo_root), "rev-parse", "HEAD"], capture_output=True, text=True)
+            th_tree_res = subprocess.run(["git", "-C", str(cl_repo_root), "rev-parse", "HEAD:contradiction_algebra_lib"], capture_output=True, text=True)
+            if th_head_res.returncode != 0 or th_tree_res.returncode != 0:
+                if require_git:
+                    violations.append("MISSING_CL_THEORY_GIT_OBJECT:HEAD_OR_TREE")
+            else:
+                th_head = th_head_res.stdout.strip()
+                th_tree = th_tree_res.stdout.strip()
+                if th_head != EXPECTED_CL_THEORY_HEAD:
+                    violations.append(f"CL_THEORY_HEAD_MISMATCH:expected={EXPECTED_CL_THEORY_HEAD}:actual={th_head}")
+                if th_tree != EXPECTED_CL_THEORY_TREE:
+                    violations.append(f"CL_THEORY_TREE_MISMATCH:expected={EXPECTED_CL_THEORY_TREE}:actual={th_tree}")
 
         entries = reuse.get("entries", [])
         cats_seen = {e.get("artifact_category") for e in entries}
@@ -658,6 +947,23 @@ def run_audit(args: argparse.Namespace) -> tuple[int, dict]:
             live_sha = sha256_file(fp)
             if live_sha != e.get("sha256"):
                 violations.append(f"SOURCE_HASH_MISMATCH:{eid}:{rel_p}:expected={e.get('sha256')}:actual={live_sha}")
+
+            # Dual Git blob object verification in default release mode
+            if require_git:
+                gref = e.get("git_commit_or_tree", "")
+                if sroot == "CL_THEORY_LIB" and has_cl_git:
+                    blob = git_read_object_bytes(cl_repo_root, f"{EXPECTED_CL_THEORY_HEAD}:contradiction_algebra_lib/{rel_p}")
+                    if blob is None:
+                        violations.append(f"MISSING_CL_THEORY_GIT_BLOB:{eid}:{rel_p}")
+                    elif sha256_bytes(blob) != e.get("sha256"):
+                        violations.append(f"CL_THEORY_GIT_BLOB_HASH_MISMATCH:{eid}:{rel_p}")
+                elif sroot == "FN_REPO" and has_fn_git and gref.startswith("commit:"):
+                    c_sha = gref.split("commit:", 1)[1].strip()
+                    blob = git_read_object_bytes(git_root, f"{c_sha}:{rel_p}")
+                    if blob is None:
+                        violations.append(f"MISSING_FN_GIT_BLOB:{eid}:{c_sha}:{rel_p}")
+                    elif sha256_bytes(blob) != e.get("sha256"):
+                        violations.append(f"FN_GIT_BLOB_HASH_MISMATCH:{eid}:{c_sha}:{rel_p}")
 
             stripped = "\n".join(strip_comments_preserve_lines(fp.read_text(encoding="utf-8", errors="replace"), fp.suffix))
             for sym in e.get("symbols", []):
@@ -714,9 +1020,10 @@ def run_audit(args: argparse.Namespace) -> tuple[int, dict]:
         if not found_t7_defect_notice:
             violations.append("MISSING_T7_TRUNCATED_CERTIFICATE_DEFECT_REGISTRATION")
 
-    # 4. Protocol Change Audit Ledger & Cross-Reference Check
+    # 4. Protocol Change Audit Ledger, Shared Canonical Outcome Enum & Witness Verification
     ledger_path = const_dir / "protocol_change_audit_ledger.json"
     ledger = {}
+    canonical_outcome_enum = {}
     if not ledger_path.is_file():
         violations.append("MISSING_PROTOCOL_CHANGE_AUDIT_LEDGER")
     else:
@@ -733,7 +1040,25 @@ def run_audit(args: argparse.Namespace) -> tuple[int, dict]:
             if req_sec not in ledger:
                 violations.append(f"LEDGER_MISSING_SECTION:{req_sec}")
 
-        # Cross-check baseline pins against reuse manifest
+        roi = ledger.get("rollback_and_outcome_invariants", {})
+        five_split = roi.get("evaluation_outcome_five_way_split", {})
+        canonical_outcome_enum = roi.get("canonical_evaluation_outcome_enum", {})
+        expected_5_keys = {
+            "VerifiedMatch",
+            "VerifiedSemanticMismatch",
+            "ResourceTimeoutOrFuelExhausted",
+            "InvalidOrTrapExecution",
+            "InsufficientObservation",
+        }
+        if set(five_split.keys()) != expected_5_keys or set(canonical_outcome_enum.keys()) != expected_5_keys:
+            violations.append("LEDGER_OUTCOME_ENUM_MISMATCH_WITH_FIVE_WAY_SPLIT")
+
+        # Verify exact b == kI128Min && r < 0 modulo exclusion is locked in SEM-CERT-01 / vm_machine_semantics_audit
+        vm_aud = ledger.get("t7_and_general_certificate_contract", {}).get("vm_machine_semantics_audit", {})
+        ovf_txt = str(vm_aud.get("overflow_and_domain_traps", ""))
+        if "b == kI128Min && r < 0" not in ovf_txt or "r == kI128Min" in ovf_txt:
+            violations.append("LEDGER_MODULO_EXCLUSION_DOMAIN_DEFECTIVE")
+
         if reuse:
             bp = reuse.get("baseline_pins", {})
             bc = ledger.get("baseline_commits", {})
@@ -768,13 +1093,18 @@ def run_audit(args: argparse.Namespace) -> tuple[int, dict]:
                         if not ok:
                             violations.append(f"LEDGER_BAD_PY_CALLCHAIN:{cid}:{msg}")
 
-        validate_evidence_assertions(ledger.get("validated_evidence_assertions", []), violations)
+        validate_evidence_assertions(
+            ledger.get("validated_evidence_assertions", []),
+            canonical_outcome_enum,
+            violations,
+            require_fixture_flag=True,
+        )
 
     if args.extra_evidence_json:
         extra_assertions = json.loads(Path(args.extra_evidence_json).read_text(encoding="utf-8"))
-        validate_evidence_assertions(extra_assertions, violations)
+        validate_evidence_assertions(extra_assertions, canonical_outcome_enum, violations, require_fixture_flag=False)
 
-    # 5. Four-Track Semantics TSV Check (32 rows, SourceReachable vs ExecutionVerified, Cross-Reference)
+    # 5. Four-Track Semantics TSV Check (32 rows, pinpoint report assertions & subscope vs full verdict)
     tsv_path = const_dir / "cl_four_track_semantics.tsv"
     if not tsv_path.is_file():
         violations.append("MISSING_FOUR_TRACK_SEMANTICS_TSV")
@@ -784,33 +1114,52 @@ def run_audit(args: argparse.Namespace) -> tuple[int, dict]:
         if len(rows) < 32:
             violations.append(f"FOUR_TRACK_TSV_INCOMPLETE_ROWS:{len(rows)}")
         by_obl: dict[str, set[str]] = {}
-        allowed_verdicts = {
+        allowed_full_verdicts = {
             "ExecutionVerified",
+            "PartialCoverage",
             "FixturePathVerified",
-            "ExternalHostVerified",
             "PartialWithKnownDefect",
             "SourceReachable",
             "UnimplementedGap",
+        }
+        allowed_subscope_verdicts = {
+            "ExecutionVerified",
+            "SubscopeExecutionVerified",
+            "FixturePathVerified",
+            "ExternalHostVerified",
+            "SourceReachable",
+            "Unimplemented",
         }
         ledger_stages = {ce.get("target_stage") for ce in ledger.get("entries", [])} if ledger else set()
 
         for r_idx, row in enumerate(rows, start=2):
             oid = row.get("obligation_id", "")
             trk = row.get("track", "")
+            sub_v = row.get("subscope_verdict", "")
             vst = row.get("verdict_status", "")
             chain = row.get("build_target_and_callchain", "")
             ev_path = row.get("public_execution_evidence", "")
+            locator = row.get("evidence_assertion_locator", "")
+            exp_val = row.get("expected_value", "")
+            obs_val = row.get("observed_value", "")
             fcommit = row.get("fixed_commit", "")
+            gap_txt = row.get("gap_and_search_scope", "")
             by_obl.setdefault(oid, set()).add(trk)
 
-            if vst not in allowed_verdicts:
+            if vst not in allowed_full_verdicts:
                 violations.append(f"TSV_INVALID_VERDICT:row{r_idx}:{oid}:{trk}:{vst}")
+            if sub_v not in allowed_subscope_verdicts:
+                violations.append(f"TSV_INVALID_SUBSCOPE_VERDICT:row{r_idx}:{oid}:{trk}:{sub_v}")
             if trk in {"Exp1", "Exp2", "Exp3"} and fcommit != FROZEN_BASE_COMMIT:
                 violations.append(f"TSV_WRONG_FROZEN_COMMIT:row{r_idx}:{oid}:{trk}:{fcommit}")
             if trk == "Exp4" and fcommit != EXP4_START_COMMIT:
                 violations.append(f"TSV_WRONG_EXP4_COMMIT:row{r_idx}:{oid}:{trk}:{fcommit}")
 
-            if vst in {"ExecutionVerified", "FixturePathVerified", "ExternalHostVerified", "PartialWithKnownDefect", "SourceReachable"}:
+            # Prevent overclaiming sub-scope verification as full-obligation ExecutionVerified when online/core part is absent
+            if vst == "ExecutionVerified" and sub_v != "ExecutionVerified":
+                violations.append(f"TSV_SUBSCOPE_OVERCLAIMED_AS_FULL_OBLIGATION:row{r_idx}:{oid}:{trk}")
+
+            if vst in {"ExecutionVerified", "PartialCoverage", "FixturePathVerified", "PartialWithKnownDefect", "SourceReachable"}:
                 ok, msg = verify_call_chain(chain, git_root)
                 if not ok:
                     violations.append(f"TSV_BAD_CALLCHAIN:row{r_idx}:{oid}:{trk}:{msg}")
@@ -819,21 +1168,37 @@ def run_audit(args: argparse.Namespace) -> tuple[int, dict]:
                     if last_f.endswith(".hpp") and last_f not in active_runtime_relpaths:
                         violations.append(f"TSV_EXP4_CALLEE_UNREGISTERED_IN_MANIFEST:row{r_idx}:{last_f}")
 
-            if vst in {"ExecutionVerified", "FixturePathVerified", "ExternalHostVerified", "PartialWithKnownDefect"}:
-                if not ev_path or ev_path.startswith("NONE"):
-                    violations.append(f"TSV_VERIFIED_MISSING_EXECUTION_ARTIFACT:row{r_idx}:{oid}:{trk}")
-                elif not (git_root / ev_path).is_file():
-                    violations.append(f"TSV_EXECUTION_ARTIFACT_NOT_FOUND:row{r_idx}:{oid}:{trk}:{ev_path}")
+            if sub_v in {"ExecutionVerified", "SubscopeExecutionVerified", "FixturePathVerified", "ExternalHostVerified"}:
+                if not ev_path or ev_path.startswith("NONE") or not locator or locator == "NONE":
+                    violations.append(f"TSV_VERIFIED_MISSING_EVIDENCE_LOCATOR:row{r_idx}:{oid}:{trk}")
+                else:
+                    disk_f = git_root / ev_path
+                    if not disk_f.is_file():
+                        violations.append(f"TSV_EXECUTION_ARTIFACT_NOT_FOUND:row{r_idx}:{oid}:{trk}:{ev_path}")
+                    else:
+                        disk_txt = disk_f.read_text(encoding="utf-8", errors="replace")
+                        if require_git and has_fn_git:
+                            git_bytes = git_read_object_bytes(git_root, f"{fcommit}:{ev_path}")
+                            if git_bytes is None:
+                                violations.append(f"TSV_EVIDENCE_MISSING_IN_FIXED_COMMIT:row{r_idx}:{fcommit}:{ev_path}")
+                            elif sha256_bytes(git_bytes) != sha256_file(disk_f):
+                                violations.append(f"TSV_EVIDENCE_DRIFT_FROM_FIXED_COMMIT:row{r_idx}:{ev_path}")
+                        try:
+                            live_val = evaluate_report_locator(disk_txt, locator)
+                        except Exception as exc:
+                            live_val = f"LOCATOR_ERROR:{exc}"
+                        if exp_val != obs_val or live_val != exp_val:
+                            violations.append(
+                                f"TSV_EVIDENCE_ASSERTION_MISMATCH:row{r_idx}:{oid}:{trk}:locator={locator}:expected={exp_val}:observed={obs_val}:live={live_val}"
+                            )
 
-            if "tests_quarantined/" in chain and vst == "ExecutionVerified":
+            if "tests_quarantined/" in chain and vst in {"ExecutionVerified", "PartialCoverage"}:
                 violations.append(f"TSV_FIXTURE_OVERCLAIMED_AS_EXECUTION_VERIFIED:row{r_idx}:{oid}:{trk}")
 
-            if vst == "UnimplementedGap":
-                if "Searched" not in row.get("gap_and_search_scope", ""):
-                    violations.append(f"TSV_GAP_MISSING_SEARCH_SCOPE:row{r_idx}:{oid}:{trk}")
+            if vst == "UnimplementedGap" and "Searched" not in gap_txt:
+                violations.append(f"TSV_GAP_MISSING_SEARCH_SCOPE:row{r_idx}:{oid}:{trk}")
 
             if trk == "Exp4" and vst == "PartialWithKnownDefect":
-                gap_txt = row.get("gap_and_search_scope", "")
                 for stg in ("Stage 2", "Stage 3", "Stage 4", "Stage 5"):
                     if stg in gap_txt and stg.replace(" ", "") not in ledger_stages:
                         violations.append(f"TSV_STAGE_NOT_IN_PROTOCOL_LEDGER:row{r_idx}:{stg}")
@@ -842,13 +1207,13 @@ def run_audit(args: argparse.Namespace) -> tuple[int, dict]:
             if trks != {"Exp1", "Exp2", "Exp3", "Exp4"}:
                 violations.append(f"TSV_OBLIGATION_MISSING_TRACKS:{oid}:{sorted(trks)}")
 
-    # 6. S9 Cleanroom IP Scan, Worker ELF, Bare Lean, and Blind Run Status
+    # 6. S9 Cleanroom IP Scan, Optional Worker ELF Gate, Bare Lean, and Blind Run Status
     files_scanned = 0
     for p in sorted(exp4_root.rglob("*")):
         if not p.is_file():
             continue
         rel = p.relative_to(exp4_root).as_posix()
-        if "_work_tmp/" in rel or "_sabotage_tmp/" in rel or "/__pycache__/" in f"/{rel}":
+        if "_work_tmp/" in rel or "_sabotage_tmp/" in rel or "/__pycache__/" in f"/{rel}" or rel.startswith("fn_g5_0/bin/"):
             continue
         if p.name == "audit_g5_0_provenance.py":
             continue
@@ -871,14 +1236,11 @@ def run_audit(args: argparse.Namespace) -> tuple[int, dict]:
                 if re.search(pat, txt, re.IGNORECASE):
                     violations.append(f"FORBIDDEN_PAT:{rel}:{pat}")
 
-    worker_bin = exp4_root / "fn_g5_0" / "bin" / "c0_meta_learner_worker"
-    if worker_bin.exists():
-        wb = worker_bin.read_bytes()
-        for bad_s in [b"held_out_sealed_vault", b"H-F1", b"H-F6", b"WindowReplayReferee", b"Exp4ProofAuthority"]:
-            if bad_s in wb:
-                violations.append(f"WORKER_ELF_CONTAMINATED:{bad_s.decode('ascii', 'ignore')}")
-    else:
-        violations.append("MISSING_WORKER_ELF")
+    worker_elf_status = "DEFERRED_TO_POST_BUILD_GATE"
+    if args.require_worker_elf:
+        elf_errs = verify_worker_elf_binary(exp4_root)
+        violations.extend(elf_errs)
+        worker_elf_status = "VERIFIED_STATIC_CLEAN" if not elf_errs else "FAILED"
 
     for lp in sorted(const_dir.glob("*.lean")):
         ltxt = lp.read_text(encoding="utf-8")
@@ -891,9 +1253,15 @@ def run_audit(args: argparse.Namespace) -> tuple[int, dict]:
     if proto.get("formal_blind_run_status") != "NOT_STARTED_AWAITING_APPROVAL":
         violations.append("PROTOCOL_BLIND_RUN_STATUS_ALTERED")
 
-    non_exp4_clean = not any(git_checks.values()) and (git_root / ".git").exists()
+    assurance_level = "DUAL_GIT_OBJECT_AND_SHA256_PINNED" if require_git else "CONTENT_HASH_ONLY_NOT_GIT_PINNED"
+    release_eligible = bool(require_git and len(violations) == 0)
+    non_exp4_clean = (not any(git_checks.values())) and has_fn_git
+
     rep = {
-        "schema_version": "FN-Exp4-G5-0-Stage1-Audit-v2",
+        "schema_version": "FN-Exp4-G5-0-Stage1-Audit-v3",
+        "verification_assurance_level": assurance_level,
+        "stage1_release_eligible": release_eligible,
+        "worker_elf_status": worker_elf_status,
         "files_scanned": files_scanned,
         "non_exp4_diff_empty": non_exp4_clean,
         "non_exp4_four_way_checks": {k: (v == "") for k, v in git_checks.items()},
@@ -914,9 +1282,12 @@ def run_audit(args: argparse.Namespace) -> tuple[int, dict]:
             json.dumps(rep, indent=2) + "\n", encoding="utf-8"
         )
 
+    if not require_git:
+        print("ASSURANCE_NOTICE: CONTENT_HASH_ONLY_NOT_GIT_PINNED (proves file content match only; NOT Stage-1 release-eligible)")
+
     print(
-        f"PROVENANCE_AUDIT: scanned={files_scanned} non_exp4_clean={rep['non_exp4_diff_empty']} "
-        f"violations={len(violations)}"
+        f"PROVENANCE_AUDIT: assurance={assurance_level} release_eligible={release_eligible} "
+        f"scanned={files_scanned} non_exp4_clean={non_exp4_clean} violations={len(violations)}"
     )
     if violations:
         for v in violations[:25]:
@@ -950,7 +1321,9 @@ def main() -> int:
         ),
     )
     ap.add_argument("--extra-evidence-json", default="")
-    ap.add_argument("--skip-git-head-manifest-check", action="store_true")
+    ap.add_argument("--content-hash-only", action="store_true", help="Degraded content-only check without Git object verification (sets stage1_release_eligible=False)")
+    ap.add_argument("--require-worker-elf", action="store_true", help="Require compiled static Worker ELF to exist and pass cleanroom ELF gate")
+    ap.add_argument("--worker-elf-only", action="store_true", help="Run post-build Worker ELF cleanroom verification only")
     ap.add_argument("--write-audit-json", action="store_true")
     args = ap.parse_args()
     rc, _ = run_audit(args)

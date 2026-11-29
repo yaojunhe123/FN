@@ -1,5 +1,14 @@
 {
-  "schema_version": "FN-Exp4-G5-0-Stage1-CLOntologyReuseManifest-v1",
+  "schema_version": "FN-Exp4-G5-0-Stage1-CLOntologyReuseManifest-v2",
+  "entry_counts": {
+    "total": 74,
+    "lean_theorem": 28,
+    "contract_declaration": 15,
+    "native_reference_impl": 18,
+    "active_runtime_impl_total": 13,
+    "active_runtime_shared_kernel": 4,
+    "active_runtime_exp4": 9
+  },
   "baseline_pins": {
     "fn_branch": "exp4-g5-0",
     "exp4_round2_start_commit": "6010c96976eb14624b9354f7bc12631a5a8a4067",
@@ -602,7 +611,7 @@
       "actual_dependencies": [],
       "enters_exp4_cpp_build": false,
       "exp4_usage_sites": [
-        "active_gate:exp4/fn_g5_0/run_g5_0_all.py:110"
+        "active_gate:exp4/fn_g5_0/run_g5_0_all.py:113"
       ],
       "supported_proposition": "Multi-frame spendFuel monotone deduction across nested frames and constructive roundtrip replay of ProgObj build commands.",
       "theoretical_boundary": "Replays pre-recorded ConstructCmd list; does NOT yet model polymorphic LearnerProg->A_t DAG call or prove closed-loop OBL-UNITY-01.",
@@ -624,7 +633,7 @@
       "actual_dependencies": [],
       "enters_exp4_cpp_build": false,
       "exp4_usage_sites": [
-        "active_gate:exp4/fn_g5_0/run_g5_0_all.py:110"
+        "active_gate:exp4/fn_g5_0/run_g5_0_all.py:113"
       ],
       "supported_proposition": "Prefix-free uniqueness of MetaNodeWire list encoding under arbitrary trailing bitstreams.",
       "theoretical_boundary": "Covers MetaNodeWire list prefix-freeness; full 15-layer cold state recovery requires atomic root manifest in Stage 4.",
@@ -1392,9 +1401,9 @@
         "exp4/fn_g5_0/src/run_g5_0_verification_and_redteam.cpp:81 -> exp4/fn_g5_0/src/run_g5_0_verification_and_redteam.cpp:167 -> exp4/fn_g5_0/include/dsl_meta_vm.hpp:905 -> shared_kernel/include/fn_shared/unified_ast_vm.hpp:1319 -> shared_kernel/include/fn_shared/unified_ast_vm.hpp:1076 -> shared_kernel/include/fn_shared/unified_ast_vm.hpp:860 -> shared_kernel/include/fn_shared/carriers_and_wide256.hpp:84::checked_add_i128"
       ],
       "supported_proposition": "Frozen 4-carrier exact/interval arithmetic (Int128, ModM, ExactRat, IntervalQ64_64).",
-      "theoretical_boundary": "Int128 div/0 and mod/0 return 0; +/-/* and MIN/-1 trap; negative remainder on kI128Min in checked_emod_i128 must be excluded in Lean domain preconditions.",
+      "theoretical_boundary": "Int128 div/0 and mod/0 return 0 (lines 103, 112); +/-/* and a==kI128Min && b==-1 trap (lines 86, 92, 98, 104, 113); checked_emod_i128 at lines 115-117 computes -b when r < 0, which overflows on reachable inputs with b == kI128Min && r < 0 (e.g. a = -1, b = kI128Min where r = -1).",
       "known_defects": [
-        "checked_emod_i128 negates r when r < 0, which overflows if r == kI128Min; frozen file cannot be edited in Exp4, so Stage-4 proof domain must exclude that unreachable remainder case."
+        "checked_emod_i128 (lines 115-117) negates divisor b (`abs_b = (b < 0) ? -b : b`) when r < 0; for b == kI128Min and a in [kI128Min + 1, -1] (test vector a = -1, b = kI128Min -> r = -1), -b overflows signed __int128. Shared kernel stays frozen; Stage-4 Lean proof preconditions and differential vectors must explicitly exclude b == kI128Min && r < 0."
       ]
     },
     {

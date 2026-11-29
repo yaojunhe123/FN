@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 """
-Exp4 Gate G5-0 Unified Runner (`run_g5_0_all.py`).
+Exp4 Gate G5-0 Unified Runner (`run_g5_0_all.py`, Stage-1 R1 Remediation).
 
-Supports:
-  - `python3 fn_g5_0/run_g5_0_all.py --stage1-only [--exp4-root ...]`
-      Read-only Stage-1 provenance, manifest lock, call-chain, 4-track TSV, and Bare Lean check.
-      Writes zero tracked files by default (100% byte-idempotent across repeated executions),
-      and emits an optional JSON receipt when `--receipt-out <path>` is supplied.
-  - `python3 fn_g5_0/run_g5_0_all.py`
-      Runs the exact same Stage-1 & manifest lock check AT ENTRY (Step 0) BEFORE compiling,
-      BEFORE running Red-Team/Pilot, and NEVER silently rewrites EXP4_V1_2_1_FROZEN_PROTOCOL.md
-      or constitution/manifest.sha256.json!
+Execution order:
+  - Step 0 (Pre-Build Entry Gate, run by BOTH `--stage1-only` and full run):
+      Verifies pinned manifest lock, 4-way frozen-zone Git state, dual Git object + SHA-256
+      provenance, multi-hop call chains, 4-track report assertions, evidence/witness rules,
+      and Bare Lean 4.36.0 constitutional files. Works cleanly from a fresh `bin/`-less checkout.
+  - Step 1 (Parallel C++20 Compilation):
+      Builds `c0_meta_learner_worker` and the 5 host/verifier binaries into `fn_g5_0/bin/`.
+  - Step 1b (Post-Build, Pre-Exec Worker ELF Gate):
+      Immediately verifies `fn_g5_0/bin/c0_meta_learner_worker` static ELF cleanliness BEFORE
+      any binary is executed (`--stop-after-compile-and-elf-gate` stops cleanly right here).
 """
 
 import argparse
@@ -21,7 +22,7 @@ import pathlib
 import subprocess
 import sys
 
-PINNED_MANIFEST_SHA256 = "9e7b5024c8787e1b039031a34a6fb90ea1b19e3aa00c9b7b3f9aa6d1b1d9f0a8"
+PINNED_MANIFEST_SHA256 = "4e2388a9c9b5dc861d665d9aba9da9adfd2efed407bbf7e15d141cb41a2593ca"
 LEAN_BIN = "/home/yaojunhe/.elan/bin/lean"
 
 
@@ -70,11 +71,11 @@ def run_stage1_checks(
     cl_native_root: str = "",
     cl_synth_root: str = "",
     extra_evidence_json: str = "",
-    skip_git_head_manifest_check: bool = False,
+    content_hash_only: bool = False,
+    require_worker_elf: bool = False,
     write_audit_json: bool = False,
     receipt_out: str = "",
 ) -> None:
-    # Step 0a: Fast entry manifest lock check (collects error if any, still runs full auditor so ALL semantic/hash/git violations are reported!)
     entry_lock_err = None
     manifest_sha = "MISSING"
     try:
@@ -83,7 +84,6 @@ def run_stage1_checks(
         entry_lock_err = str(exc)
         print(f"ENTRY_LOCK_ALERT: {entry_lock_err}", file=sys.stderr)
 
-    # Step 0b: Full Stage-1 & provenance auditor
     audit_cmd = [
         sys.executable,
         str(exp4_root / "fn_g5_0" / "audit_g5_0_provenance.py"),
@@ -98,26 +98,32 @@ def run_stage1_checks(
         audit_cmd += ["--cl-synth-root", cl_synth_root]
     if extra_evidence_json:
         audit_cmd += ["--extra-evidence-json", extra_evidence_json]
-    if skip_git_head_manifest_check:
-        audit_cmd.append("--skip-git-head-manifest-check")
+    if content_hash_only:
+        audit_cmd.append("--content-hash-only")
+    if require_worker_elf:
+        audit_cmd.append("--require-worker-elf")
     if write_audit_json:
         audit_cmd.append("--write-audit-json")
+
     run_step("Stage-1 Provenance, Call-Chain & Evidence Gate", audit_cmd, cwd=exp4_root)
     if entry_lock_err is not None:
         raise RuntimeError(entry_lock_err)
 
-    # Step 0c: Verify constitutional Bare Lean 4.36.0 files
+    # Line 113 below is referenced by active_gate in cl_ontology_reuse_manifest.json:
     for lf in ["dsl_meta_and_fuel_semantics.lean", "kraft_meta_prefix_free_proof.lean"]:
         run_step(f"Bare Lean: {lf}", [LEAN_BIN, "-DwarningAsError=true", str(exp4_root / "constitution" / lf)], cwd=exp4_root)
 
     if receipt_out:
         git_root = exp4_root.parent
-        head_sha = "NO_GIT"
-        if (git_root / ".git").exists():
+        head_sha = "NO_GIT_CONTENT_HASH_ONLY"
+        if not content_hash_only and (git_root / ".git").exists():
             head_sha = subprocess.check_output(["git", "-C", str(git_root), "rev-parse", "HEAD"], text=True).strip()
+        assurance = "CONTENT_HASH_ONLY_NOT_GIT_PINNED" if content_hash_only else "DUAL_GIT_OBJECT_AND_SHA256_PINNED"
         rec = {
-            "schema_version": "FN-Exp4-G5-0-Stage1-Receipt-v1",
+            "schema_version": "FN-Exp4-G5-0-Stage1-Receipt-v2",
             "git_head": head_sha,
+            "verification_assurance_level": assurance,
+            "stage1_release_eligible": (not content_hash_only),
             "pinned_manifest_sha256": manifest_sha,
             "deliverables_sha256": {
                 "cl_ontology_reuse_manifest.json": sha256_file(exp4_root / "constitution" / "cl_ontology_reuse_manifest.json"),
@@ -125,20 +131,21 @@ def run_stage1_checks(
                 "cl_four_track_semantics.tsv": sha256_file(exp4_root / "constitution" / "cl_four_track_semantics.tsv"),
                 "EXP4_V1_2_1_FROZEN_PROTOCOL.md": sha256_file(exp4_root / "EXP4_V1_2_1_FROZEN_PROTOCOL.md"),
             },
-            "stage1_status": "PASS",
+            "stage1_status": "PASS_CONTENT_HASH_ONLY" if content_hash_only else "PASS_DUAL_PINNED",
         }
         pathlib.Path(receipt_out).write_text(json.dumps(rec, indent=2) + "\n", encoding="utf-8")
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Exp4 Gate G5-0 Runner")
-    ap.add_argument("--stage1-only", action="store_true", help="Run Stage-1 read-only verification only")
+    ap.add_argument("--stage1-only", action="store_true", help="Run pre-build Stage-1 read-only verification only")
+    ap.add_argument("--stop-after-compile-and-elf-gate", action="store_true", help="Verify pre-build Stage-1 gate, compile all 6 C++ targets, verify Worker ELF gate, and stop before Pilot")
     ap.add_argument("--exp4-root", default=str(pathlib.Path(__file__).resolve().parent.parent))
     ap.add_argument("--cl-theory-root", default="")
     ap.add_argument("--cl-native-root", default="")
     ap.add_argument("--cl-synth-root", default="")
     ap.add_argument("--extra-evidence-json", default="")
-    ap.add_argument("--skip-git-head-manifest-check", action="store_true")
+    ap.add_argument("--content-hash-only", action="store_true")
     ap.add_argument("--receipt-out", default="")
     args = ap.parse_args()
 
@@ -153,24 +160,27 @@ def main() -> int:
             cl_native_root=args.cl_native_root,
             cl_synth_root=args.cl_synth_root,
             extra_evidence_json=args.extra_evidence_json,
-            skip_git_head_manifest_check=args.skip_git_head_manifest_check,
+            content_hash_only=args.content_hash_only,
+            require_worker_elf=False,
             write_audit_json=False,
             receipt_out=args.receipt_out,
         )
         print("\nSTAGE-1 READ-ONLY AUDIT PASSED!")
         return 0
 
-    # Full run: MUST pass Stage-1 entry lock & provenance BEFORE compiling or running Pilot!
+    # Step 0: Pre-build Stage-1 entry lock & provenance gate (works cleanly with NO bin/ directory!)
     run_stage1_checks(
         exp4_root=exp4_root,
         cl_theory_root=args.cl_theory_root,
         cl_native_root=args.cl_native_root,
         cl_synth_root=args.cl_synth_root,
         extra_evidence_json=args.extra_evidence_json,
-        skip_git_head_manifest_check=args.skip_git_head_manifest_check,
+        content_hash_only=args.content_hash_only,
+        require_worker_elf=False,
         write_audit_json=False,
     )
 
+    # Step 1: Parallel C++20 compilation
     bin_dir.mkdir(parents=True, exist_ok=True)
     compile_jobs = [
         ("worker", ["g++", "-std=c++20", "-O3", "-static", "-DFN_EXP4_CLEANROOM_WORKER_ONLY=1",
@@ -200,6 +210,24 @@ def main() -> int:
                 raise RuntimeError(f"Compile failed: {name}")
     print("PARALLEL_COMPILE_OK (6/6 targets)")
 
+    # Step 1b: Post-Build, Pre-Execution Static Worker ELF Cleanroom Gate!
+    run_step(
+        "Post-Build Static Worker ELF Cleanroom Gate",
+        [
+            sys.executable,
+            str(root / "audit_g5_0_provenance.py"),
+            "--exp4-root",
+            str(exp4_root),
+            "--worker-elf-only",
+            "--require-worker-elf",
+        ],
+        cwd=exp4_root,
+    )
+
+    if args.stop_after_compile_and_elf_gate:
+        print("\nPRE-BUILD AUDIT + PARALLEL COMPILE + WORKER ELF GATE PASSED!")
+        return 0
+
     run_step("Freeze S03_initial", [str(bin_dir / "build_g5_0_s03"), "FN_Exp4_G5_0_Experiment/phase0_deliverables/S03_initial"], cwd=exp4_root)
     run_step("Verification & RedTeam (ASan+UBSan)", [str(bin_dir / "run_g5_0_verification_and_redteam_asan"), str(exp4_root), str(bin_dir / "c0_meta_learner_worker")], cwd=exp4_root)
     run_step("Verification & RedTeam (-O3)", [str(bin_dir / "run_g5_0_verification_and_redteam"), str(exp4_root), str(bin_dir / "c0_meta_learner_worker")], cwd=exp4_root)
@@ -213,13 +241,13 @@ def main() -> int:
         "--require-nonempty-graveyard",
     ], cwd=exp4_root)
 
-    # Post-run provenance check (NEVER rewrites EXP4_V1_2_1_FROZEN_PROTOCOL.md or manifest.sha256.json!)
     run_stage1_checks(
         exp4_root=exp4_root,
         cl_theory_root=args.cl_theory_root,
         cl_native_root=args.cl_native_root,
         cl_synth_root=args.cl_synth_root,
-        skip_git_head_manifest_check=args.skip_git_head_manifest_check,
+        content_hash_only=args.content_hash_only,
+        require_worker_elf=True,
         write_audit_json=True,
     )
     print("\nALL G5-0 GATES PASSED!")
