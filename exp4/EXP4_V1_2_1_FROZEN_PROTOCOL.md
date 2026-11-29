@@ -1,7 +1,11 @@
-# FN Exp4 v1.2.1 Execution Protocol (Gate G5-0 Prototype)
+# FN Exp4 v1.2.1 Execution Protocol (Gate G5-0 Frozen Specification)
 
-- **Branch / Base**: `exp4-g5-0` from `02c4376567116b48adee6383f82335198675fa2b` (isolated from `main`).
+- **Branch / Base**: `exp4-g5-0` from `02c4376567116b48adee6383f82335198675fa2b` (strictly isolated from `main`; `exp1..exp3` and `shared_kernel` frozen at `0` bytes diff).
 - **Formal Blind Run Status**: `NOT_STARTED_AWAITING_APPROVAL`.
-- **Mandate #3 Shared-Proof Integration Blocker**: `ACTIVE` (Exp4 remains quarantined from `main`).
-- **C0 Kernel Boundary**: Standalone `-static` ELF inside `CLONE_NEWUSER|CLONE_NEWNS` + `pivot_root`, `/h_syn` RO (`TaskPracticeTrace` only), `/h_val` `ENOENT`, 40-byte `ReplaySummaryWire40` IPC.
-- **Co-Primary Statistical Design**: Paired-seed (`S=20`) Hall-calibrated Studentized Bootstrap-t (`R=100,000`), FWER `0.01`, co-primary alpha `0.005`, Gate C2 4-hypothesis Holm step-down, SESOI `Delta_Y >= +0.05` & cost ratio `<= 0.85`.
+- **Mandate #3 Shared-Proof Integration Blocker**: `ACTIVE` (awaiting `exp1..exp3` shared proof `P0` sign-off prior to any merge into `main`).
+- **Scale**: `24` continual families (`600` tasks across `M1..M5`) + `6` sealed families (`150` retrospective tasks) x `20` dev seeds (`S_formal` pre-blind freeze item) x `6` arms (`Frozen`, `Library-only`, `Structure-only`, `Full_FN`, `Bandit-L1`, `WakeSleep-LibRec`).
+- **Core Frozen P0 Contracts & Stage-1 Clarified Bindings**:
+  1. **C0 Kernel Boundary**: `(K, A, H)` isolated standalone `-static` ELF inside `CLONE_NEWUSER|CLONE_NEWNS` + `pivot_root` + `memfd_create`, `/h_syn` RO (`TaskPracticeTrace` only), `/h_val` `ENOENT`, `40`-byte little-endian `ReplaySummaryWire40` IPC, and `14:6` deterministic window split.
+  2. **Unified AST/Meta Semantics & Fuel**: `15` `DSL-Core11/Memory4` + `6` `DSL-Meta` primitives (`21` total), multi-frame ancestor-bounded `FuelStack`, per-node loop/meta billing, Bare Lean `4.36.0` (`0 import`, `0 sorry`) constitutional proofs, starting from `O_0 = empty`.
+  3. **Dual Resource Ledgers & Irreversible Rollback**: Censored task penalty `D_i^(B)`, deterministic (`L_alg`) and physical (`L_phys`) ledgers under parent-authorized `B_aux` (`3,000,000` ticks / `15.0s` CPU per 20-task window; `2,000,000` ticks, `64` probes, `16` Lean calls, `5.0s` wall, `512 MB` RSS per task). Rejected speculation restores `(K_0, A_0)` while preserving history prefix `H_0 <= H_1` and spent work `W_1 >= W_0`; timeouts never count as semantic counterexamples.
+  4. **Five-State Causal Surgery & Statistical Contract**: Five surgical states (`S_00, S_10, S_01_Flat, S_01, S_11`), `Clean Transplant (0 K-organs)`, `Parent Ablation` (`16` matched substreams/seed + sham burn), and paired-seed mean `mu_Delta = E[d_s]` tested via `p_comb = max(p_valid_bounded, p_boot_t_R100000)` (`FWER 0.01`, co-primary `alpha = 0.005`, `Gate C2` 4-hypothesis Holm step-down, `SESOI Delta_Y >= +0.05` & cost ratio `<= 0.85`, secondary `99.0%` dual-protected `TOST`).

@@ -1,0 +1,1716 @@
+{
+  "schema_version": "FN-Exp4-G5-0-Stage1-CLOntologyReuseManifest-v1",
+  "baseline_pins": {
+    "fn_branch": "exp4-g5-0",
+    "exp4_round2_start_commit": "6010c96976eb14624b9354f7bc12631a5a8a4067",
+    "frozen_non_exp4_comparison_commit": "02c4376567116b48adee6383f82335198675fa2b",
+    "cl_theory_repo_head": "aba445b86984ff45ea7589ad086be3923741b698",
+    "cl_contradiction_algebra_lib_git_tree": "84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144",
+    "cl_theory_lean_module_count": 26,
+    "cl_theory_recompiled_in_stage1": false
+  },
+  "source_roots": {
+    "CL_THEORY_LIB": {
+      "description": "Read-only Calculus-L formal Bare Lean 4.28 Init library and cl_stdlib contract declarations",
+      "revision_kind": "git_tree_and_per_file_sha256",
+      "git_head": "aba445b86984ff45ea7589ad086be3923741b698",
+      "git_subtree_hash": "84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144",
+      "default_env_override": "FN_STAGE1_CL_THEORY_ROOT"
+    },
+    "CL_NATIVE_CPP": {
+      "description": "Read-only native C++20 reference headers (currently untracked directory inside parent CL repo; pinned per file including transitive #includes)",
+      "revision_kind": "per_file_sha256_with_transitive_closure",
+      "parent_repo_git_head": "aba445b86984ff45ea7589ad086be3923741b698",
+      "default_env_override": "FN_STAGE1_CL_NATIVE_ROOT"
+    },
+    "CL_CPP_SYNTH": {
+      "description": "Read-only standalone C++ synthesis & T7 set-cover directory (no Git metadata; pinned per file including cl_unity_page_abi.hpp and oracle/oracle_abi.h)",
+      "revision_kind": "per_file_sha256_no_git",
+      "default_env_override": "FN_STAGE1_CL_SYNTH_ROOT"
+    },
+    "FN_REPO": {
+      "description": "FN repository worktree on isolated branch exp4-g5-0",
+      "revision_kind": "git_commit_and_per_file_sha256",
+      "frozen_base_commit": "02c4376567116b48adee6383f82335198675fa2b",
+      "exp4_start_commit": "6010c96976eb14624b9354f7bc12631a5a8a4067"
+    }
+  },
+  "entries": [
+    {
+      "entry_id": "CL_LEAN_01",
+      "artifact_category": "lean_theorem",
+      "source_root_id": "CL_THEORY_LIB",
+      "rel_path": "lean/01_five_primitives_and_galois.lean",
+      "symbols": [
+        "orth_projector_direct_sum",
+        "galois_adjunction_canonical_theorems",
+        "natCeilDiv_ossification_canonical"
+      ],
+      "sha256": "c7466f631f4835bcc4ea7860fa259721942b3fc412d6cf118b7125391738ddc9",
+      "git_commit_or_tree": "commit:aba445b86984ff45ea7589ad086be3923741b698|tree:84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "planned_stage3:exp4/fn_g5_0/include/cl_epistemic_closure.hpp"
+      ],
+      "supported_proposition": "Galois adjunction unit/counit/idempotence and orthogonal projector direct-sum decomposition.",
+      "theoretical_boundary": "Proved over exact integer/discrete lattices; excludes floating-point rounding.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CL_LEAN_02",
+      "artifact_category": "lean_theorem",
+      "source_root_id": "CL_THEORY_LIB",
+      "rel_path": "lean/02_latent_contradiction_and_odd_maps.lean",
+      "symbols": [
+        "antiCommN_self_zero",
+        "odd_map_preserves_signed_contradiction",
+        "intRelu_zero_fixed_but_not_odd"
+      ],
+      "sha256": "494c0bfa8f04f04b61d05eeaa1d41e44a2429c3e8007ca8dfa8cb9923061f880",
+      "git_commit_or_tree": "commit:aba445b86984ff45ea7589ad086be3923741b698|tree:84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "reference_only:not_invoked_in_exp4_discrete_ast_runtime"
+      ],
+      "supported_proposition": "Antisymmetric bracket self-annihilation and sign-preserving odd maps vs non-odd ReLU counterexample.",
+      "theoretical_boundary": "Discrete algebraic proof; excludes continuous neural attention weights.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CL_LEAN_03",
+      "artifact_category": "lean_theorem",
+      "source_root_id": "CL_THEORY_LIB",
+      "rel_path": "lean/03_port_hamiltonian_flow_and_shield.lean",
+      "symbols": [
+        "skew_symmetric_cancellation",
+        "vector_port_hamiltonian_euler_descent"
+      ],
+      "sha256": "f5ffd59dd4c79a38bd97f961e50efc7a4082020c5cc8e65cbad440a716a39da6",
+      "git_commit_or_tree": "commit:aba445b86984ff45ea7589ad086be3923741b698|tree:84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "reference_only:not_invoked_in_exp4_discrete_ast_runtime"
+      ],
+      "supported_proposition": "Skew-symmetric energy conservation and explicit Euler dissipative descent.",
+      "theoretical_boundary": "Excludes FP32 spectral norm estimation and NaN/Inf hardware faults.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CL_LEAN_04",
+      "artifact_category": "lean_theorem",
+      "source_root_id": "CL_THEORY_LIB",
+      "rel_path": "lean/04_orthogonal_lanes_and_block_norm.lean",
+      "symbols": [
+        "product_lane_readonly_ossified_noninterference",
+        "decoupled_invariance_wakeup_and_noise_immunity"
+      ],
+      "sha256": "4064e6dde0e3717d6df4bd8d6856b55ad8d6979a3ccd817b6cd1cda068578093",
+      "git_commit_or_tree": "commit:aba445b86984ff45ea7589ad086be3923741b698|tree:84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "planned_stage3:exp4/fn_g5_0/include/cl_epistemic_closure.hpp"
+      ],
+      "supported_proposition": "Read-only ossified lane experiences zero drift during plastic exploration.",
+      "theoretical_boundary": "Discrete product-state proof; runtime C++ const-handle discipline must still be enforced.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CL_LEAN_05",
+      "artifact_category": "lean_theorem",
+      "source_root_id": "CL_THEORY_LIB",
+      "rel_path": "lean/05_fiber_bundle_dual_loop_and_ossify.lean",
+      "symbols": [
+        "process_congruence_iter",
+        "atomic_ossify_slot_release_sound"
+      ],
+      "sha256": "84c30a374f2133ae36d48ff90959c2cb84f3eefd2ca9eab41c7a4433cf7453c4",
+      "git_commit_or_tree": "commit:aba445b86984ff45ea7589ad086be3923741b698|tree:84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "planned_stage3_and_stage4:exp4/fn_g5_0/include/cl_epistemic_closure.hpp;exp4/fn_g5_0/include/exp4_proof_authority.hpp"
+      ],
+      "supported_proposition": "Single-step semiconjugacy implies multi-step trajectory congruence; atomic ossify binds executable digest and zeros released plastic slots.",
+      "theoretical_boundary": "Total-function semiconjugacy; machine Int128 overflow/div0 parity requires separate VM obligation.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CL_LEAN_06",
+      "artifact_category": "lean_theorem",
+      "source_root_id": "CL_THEORY_LIB",
+      "rel_path": "lean/06_dynamic_quotient_ddd_farkas.lean",
+      "symbols": [
+        "fixed_carrier_no_ping_pong",
+        "lazy_tree_no_ping_pong",
+        "farkas_infeasibility_certificate_sound",
+        "multiplicity_weighted_quotient_sum_exact"
+      ],
+      "sha256": "736cc19d93cc47997c5b49e892751834595f95d20ce3045dc0aa5331f263fee8",
+      "git_commit_or_tree": "commit:aba445b86984ff45ea7589ad086be3923741b698|tree:84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "planned_stage3:exp4/fn_g5_0/include/cl_epistemic_closure.hpp"
+      ],
+      "supported_proposition": "Well-founded rank drop prevents split/merge ping-pong on fixed or lazy predicate trees; multiplicity-weighted quotient sum conservation.",
+      "theoretical_boundary": "Does not specify dynamic open-stream object index table growth or predicate synthesis.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CL_LEAN_07",
+      "artifact_category": "lean_theorem",
+      "source_root_id": "CL_THEORY_LIB",
+      "rel_path": "lean/07_belnap4_paraconsistent_quarantine.lean",
+      "symbols": [
+        "Belnap4",
+        "belnap4_strict_non_explosion",
+        "belnap_clean_partition_payload_noninterference"
+      ],
+      "sha256": "eed44e02b54ca0ed42a2d66dfe84b69275d541a5f871285dfbcae033898ad1a7",
+      "git_commit_or_tree": "commit:aba445b86984ff45ea7589ad086be3923741b698|tree:84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "planned_stage3:exp4/fn_g5_0/include/cl_epistemic_closure.hpp"
+      ],
+      "supported_proposition": "Four-valued truth/knowledge lattice non-explosion and zero interference of quarantined Both slots on Clean aggregation.",
+      "theoretical_boundary": "Finite partition model; runtime routing switch must be wired without side-channel leaks.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CL_LEAN_08",
+      "artifact_category": "lean_theorem",
+      "source_root_id": "CL_THEORY_LIB",
+      "rel_path": "lean/08_synergetics_slaving_and_bifurcation.lean",
+      "symbols": [
+        "synergetics_moving_target_one_step",
+        "bifurcation_barrier_blocks_monotone_descent"
+      ],
+      "sha256": "53ef91fb9d5eabbae28babd317e5105e62ec3e911300029fd332bb506635c8e4",
+      "git_commit_or_tree": "commit:aba445b86984ff45ea7589ad086be3923741b698|tree:84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "planned_stage3:exp4/fn_g5_0/include/cl_epistemic_closure.hpp"
+      ],
+      "supported_proposition": "Single-step strictly monotone descent is blocked by intermediate potential barriers, justifying reversible non-monotone expansion L(S1) > L(S0).",
+      "theoretical_boundary": "1D discrete barrier theorem; does not guarantee finite-budget discovery rate on arbitrary tasks.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CL_LEAN_09",
+      "artifact_category": "lean_theorem",
+      "source_root_id": "CL_THEORY_LIB",
+      "rel_path": "lean/09_cbf_invariance_and_krylov_obstruction.lean",
+      "symbols": [
+        "cbf_discrete_forward_invariance_sound",
+        "krylov_uncontrollable_orthogonal_certificate_sound"
+      ],
+      "sha256": "79c162ec33e59e1f60299cb4e1c569fa612c23fe5f0a078502a2c92d39df033e",
+      "git_commit_or_tree": "commit:aba445b86984ff45ea7589ad086be3923741b698|tree:84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "reference_only:not_invoked_in_exp4_discrete_ast_runtime"
+      ],
+      "supported_proposition": "Discrete control barrier forward invariance and orthogonal uncontrollability witness.",
+      "theoretical_boundary": "Requires explicit actuator feasibility check outside this module.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CL_LEAN_10",
+      "artifact_category": "lean_theorem",
+      "source_root_id": "CL_THEORY_LIB",
+      "rel_path": "lean/10_contradiction_retrieval_full_coverage.lean",
+      "symbols": [
+        "visibility_commutes",
+        "sound_inclusion_and_lazy_refinement",
+        "trace_reachability_of_sound_pool"
+      ],
+      "sha256": "4449b0a72d0bf69ad5dee01ddc8c3a32f941918d119bdb5e4fc8c1a6f6388d5e",
+      "git_commit_or_tree": "commit:aba445b86984ff45ea7589ad086be3923741b698|tree:84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "planned_stage3:exp4/fn_g5_0/include/cl_epistemic_closure.hpp;exp4/fn_g5_0/include/window_replay_referee.hpp"
+      ],
+      "supported_proposition": "100% single-step legal action coverage and inductive reachability of finite traces when unpruned cursor advances fairly.",
+      "theoretical_boundary": "Guarantees reachability under unbounded fair pagination ONLY; does NOT erase Omega(m) search cost or guarantee hit within 2M ticks.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CL_LEAN_11",
+      "artifact_category": "lean_theorem",
+      "source_root_id": "CL_THEORY_LIB",
+      "rel_path": "lean/11_conflict_sensitive_complexity.lean",
+      "symbols": [
+        "sepSearch_exact_and_additive_per_context",
+        "macro_swamping_break_even",
+        "budgeted_speculation_worst_case_cap"
+      ],
+      "sha256": "ab94efe9b684694d7459cea1551293f1e58c49953901beec9e55ed27d18e89dc",
+      "git_commit_or_tree": "commit:aba445b86984ff45ea7589ad086be3923741b698|tree:84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "planned_stage3:exp4/fn_g5_0/include/cl_epistemic_closure.hpp"
+      ],
+      "supported_proposition": "Funding speculative work from completed baseline work via q*A <= p*B + K caps worst-case total work at q*W_CL <= (q+p)*B + K.",
+      "theoretical_boundary": "Bounds worst-case overhead; empirical speedup depends on domain structure.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CL_LEAN_12",
+      "artifact_category": "lean_theorem",
+      "source_root_id": "CL_THEORY_LIB",
+      "rel_path": "lean/12_three_fundamental_theorems.lean",
+      "symbols": [
+        "zero_net_divergence_not_zero_gross_tension",
+        "homomorphic_quotient_iter_invariance",
+        "bisimulation_finite_horizon_bellman_exact"
+      ],
+      "sha256": "36ef72405414f429b67ab72384ce21317df6eaba799fc1fe45fee2acb2a87ce9",
+      "git_commit_or_tree": "commit:aba445b86984ff45ea7589ad086be3923741b698|tree:84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "planned_stage3_and_stage4:exp4/fn_g5_0/include/cl_epistemic_closure.hpp;exp4/fn_g5_0/include/exp4_proof_authority.hpp"
+      ],
+      "supported_proposition": "Zero net sum does not imply zero gross contradiction; deterministic quotient iteration and finite-horizon bisimulation invariance.",
+      "theoretical_boundary": "Deterministic transitions only; excludes stochastic transitions and machine arithmetic traps.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CL_LEAN_13",
+      "artifact_category": "lean_theorem",
+      "source_root_id": "CL_THEORY_LIB",
+      "rel_path": "lean/13_self_iteration_contract.lean",
+      "symbols": [
+        "SpecLedger",
+        "commit_preserves_semantics_and_strictly_drops_cost",
+        "reject_or_fallback_restores_exact_baseline",
+        "failed_pair_recorded_and_never_retried",
+        "strict_well_founded_termination_rank"
+      ],
+      "sha256": "3edc888f812989597e09dead9be673869745a1a517e11d14b5031a131b2be4f6",
+      "git_commit_or_tree": "commit:aba445b86984ff45ea7589ad086be3923741b698|tree:84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "planned_stage3:exp4/fn_g5_0/include/cl_epistemic_closure.hpp"
+      ],
+      "supported_proposition": "Verified self-iteration preserves semantics, strictly drops natural-number work on commit, restores baseline structure on reject, and terminates over finite rules.",
+      "theoretical_boundary": "Assumes externally supplied finite rule catalog and sound equivalence oracle; history prefix H0 <= H1 and cumulative spent work W1 >= W0 must be tracked explicitly.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CL_LEAN_14",
+      "artifact_category": "lean_theorem",
+      "source_root_id": "CL_THEORY_LIB",
+      "rel_path": "lean/14_cllp_semantic_quotient.lean",
+      "symbols": [
+        "sem_canon_preserves_belnap",
+        "abduction_findBest_sound"
+      ],
+      "sha256": "401f150c1fe7c444e9db09ea7918db7be3aa67044e510c42a2b25396176d5ed7",
+      "git_commit_or_tree": "commit:aba445b86984ff45ea7589ad086be3923741b698|tree:84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "reference_only:not_invoked_in_exp4_discrete_ast_runtime"
+      ],
+      "supported_proposition": "Bidirectional semantic canonicalization and finite hypothesis abduction soundness.",
+      "theoretical_boundary": "Finite lexicon/hypothesis bank only.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CL_LEAN_15",
+      "artifact_category": "lean_theorem",
+      "source_root_id": "CL_THEORY_LIB",
+      "rel_path": "lean/15_five_op_stl_and_topology.lean",
+      "symbols": [
+        "BipolarLedger",
+        "bipolar_add_comm_assoc_zero_and_cancellative",
+        "bipolar_zero_sum_free_and_opposing_no_cancel",
+        "quotient_fiber_sigma_roundtrip_and_congruence_descent"
+      ],
+      "sha256": "2390e8af467636271f4f270b3034e7ccd941ad50e1b1d1a5f1629c55ef78f168",
+      "git_commit_or_tree": "commit:aba445b86984ff45ea7589ad086be3923741b698|tree:84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "planned_stage3:exp4/fn_g5_0/include/cl_epistemic_closure.hpp"
+      ],
+      "supported_proposition": "Positive and negative evidence form a zero-sum-free commutative monoid where opposing poles never cancel.",
+      "theoretical_boundary": "Unbounded Nat pairs; fixed-width C++ requires 128-bit overflow checks.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CL_LEAN_16",
+      "artifact_category": "lean_theorem",
+      "source_root_id": "CL_THEORY_LIB",
+      "rel_path": "lean/16_implicit_contradiction_algebra.lean",
+      "symbols": [
+        "cond_gap_nonmonotone_evidence_manifest_and_discharge",
+        "tree_plus_chords_zero_fundamental_cycles_iff_global_potential",
+        "implicit_hypothesis_read_only_on_evidence"
+      ],
+      "sha256": "8d70f24933a1979295c34c0869e3698ff7d75ae8657fd00a986d594794dfe155",
+      "git_commit_or_tree": "commit:aba445b86984ff45ea7589ad086be3923741b698|tree:84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "planned_stage3:exp4/fn_g5_0/include/cl_epistemic_closure.hpp"
+      ],
+      "supported_proposition": "Non-monotone manifestation/discharge of implicit premise gaps as evidence grows; discrete cycle curl obstructs global potential.",
+      "theoretical_boundary": "Certifies inconsistency of current projection/premises without uniquely identifying which unobserved variable caused it.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CL_LEAN_17",
+      "artifact_category": "lean_theorem",
+      "source_root_id": "CL_THEORY_LIB",
+      "rel_path": "lean/17_measure_quantity_quality_adt.lean",
+      "symbols": [
+        "CheckedCut",
+        "hidden_nodal_rupture_zero_net_and_need_split_contract",
+        "checked_cut_rupture_cover_disjoint_mass_and_probe_sep",
+        "budgeted_structural_commits_strictly_bounded"
+      ],
+      "sha256": "d1b706b62e2ccb3fd23749faa50a30438d8a3a6c37a0a39a7c089b7312979cd2",
+      "git_commit_or_tree": "commit:aba445b86984ff45ea7589ad086be3923741b698|tree:84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "planned_stage3:exp4/fn_g5_0/include/cl_epistemic_closure.hpp"
+      ],
+      "supported_proposition": "CheckedCut partition split preserves cover, pairwise disjointness, per-pole mass conservation, witness separation, and rank-bounded commit count.",
+      "theoretical_boundary": "Proves properties on a fixed finite evidence snapshot ONLY; does not prove equivalence outside observed points.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CL_LEAN_18",
+      "artifact_category": "lean_theorem",
+      "source_root_id": "CL_THEORY_LIB",
+      "rel_path": "lean/18_higher_order_motion_closure.lean",
+      "symbols": [
+        "CLType",
+        "cantor_no_surjection_and_no_injection",
+        "higher_order_apply_valid_closure",
+        "generation_incompleteness_three_barriers",
+        "dynamic_obs_eq_coarsest_stable_refinement",
+        "higher_order_quotient_descent_and_lr_comp",
+        "all_order_evidence_preservation"
+      ],
+      "sha256": "4e17c9e6d5427b77a2b2ea803c4249b31f0aa42002a3bb748239ef1b0e55cf70",
+      "git_commit_or_tree": "commit:aba445b86984ff45ea7589ad086be3923741b698|tree:84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "planned_stage2_and_stage3:exp4/fn_g5_0/include/dsl_meta_vm.hpp;exp4/fn_g5_0/include/cl_epistemic_closure.hpp"
+      ],
+      "supported_proposition": "Untyped C^C <= C is impossible by Cantor; stratified typed arrows close under application while preserving evidence; monotone capacity-bounded generators have strict incompleteness barriers.",
+      "theoretical_boundary": "Conditional closure theorem on typed functions; does NOT provide executable AST reflection bytecode or guarantee finite-budget synthesis of complex learners.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CL_LEAN_19",
+      "artifact_category": "lean_theorem",
+      "source_root_id": "CL_THEORY_LIB",
+      "rel_path": "lean/19_causal_quotient_lang_kernel.lean",
+      "symbols": [
+        "causal_lift_zero_future_leakage",
+        "causal_prefix_invariance"
+      ],
+      "sha256": "7c4af6d50348058e47b1ecd63b326da4d4ee4c3857ee8b24ae864f4af5d6dcd7",
+      "git_commit_or_tree": "commit:aba445b86984ff45ea7589ad086be3923741b698|tree:84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "reference_only:not_invoked_in_exp4_discrete_ast_runtime"
+      ],
+      "supported_proposition": "Causal bucket quotienting prevents future leakage and preserves prefix invariance.",
+      "theoretical_boundary": "Discrete sequence model.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CL_LEAN_20",
+      "artifact_category": "lean_theorem",
+      "source_root_id": "CL_THEORY_LIB",
+      "rel_path": "lean/20_diffcl_macro_kernel.lean",
+      "symbols": [
+        "diffcl_four_channel_priority_both_wins",
+        "diffcl_nonplastic_exact_invariance"
+      ],
+      "sha256": "a480e33bf1ae943a2f97efafb35e7b5cc81c95bfc0e8d904f6cde479171a7009",
+      "git_commit_or_tree": "commit:aba445b86984ff45ea7589ad086be3923741b698|tree:84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "planned_stage3:exp4/fn_g5_0/include/cl_epistemic_closure.hpp"
+      ],
+      "supported_proposition": "Channel priority Both > Frozen > Observed > Plastic and zero drift on non-plastic coordinates.",
+      "theoretical_boundary": "Excludes continuous Langevin sampling dynamics.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CL_LEAN_21",
+      "artifact_category": "lean_theorem",
+      "source_root_id": "CL_THEORY_LIB",
+      "rel_path": "lean/21_cl_v11_unified_kernel.lean",
+      "symbols": [
+        "vmm_cas_publish_sound",
+        "bootstrap_exact",
+        "crash_gc_safe"
+      ],
+      "sha256": "cc3f32a3f731faf67c7ad04ecdfd395335cb956f3605eacbec1767ecfe648af6",
+      "git_commit_or_tree": "commit:aba445b86984ff45ea7589ad086be3923741b698|tree:84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "planned_stage4:exp4/fn_g5_0/include/exp4_cow_and_whitebox.hpp;exp4/fn_g5_0/src/replay_exp4_cold_cli.cpp"
+      ],
+      "supported_proposition": "Write-immutable-pages-then-switch-single-root protocol preserves crash recovery safety and zero frozen drift.",
+      "theoretical_boundary": "Abstract IOState machine; POSIX per-file fsync, directory fsync, and same-filesystem atomic rename must be enforced in C++.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CL_LEAN_22",
+      "artifact_category": "lean_theorem",
+      "source_root_id": "CL_THEORY_LIB",
+      "rel_path": "lean/22_learning_dialectics_kernel.lean",
+      "symbols": [
+        "zone_obs_fiber_iff_and_ledger_blindness",
+        "prereq_closure_least_fixed_point_and_demotion_split",
+        "aufhebung_semantic_preservation_and_two_trap_counterexamples",
+        "transfer_query_exact_bounds_nfl_and_negative_transfer"
+      ],
+      "sha256": "899512b0b828e3f914bef9ff0419042dd86dfb10e04ca252ab03a6a8c37ec948",
+      "git_commit_or_tree": "commit:aba445b86984ff45ea7589ad086be3923741b698|tree:84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "planned_stage3_and_stage4:exp4/fn_g5_0/include/cl_epistemic_closure.hpp;exp4/fn_g5_0/include/phi0_meta_evolver.hpp"
+      ],
+      "supported_proposition": "Observational fiber blindness characterization, prerequisite demotion split, multi-step Aufhebung preservation, and NFL/negative-transfer bounds.",
+      "theoretical_boundary": "Finite deterministic hypothesis spaces.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CL_LEAN_23",
+      "artifact_category": "lean_theorem",
+      "source_root_id": "CL_THEORY_LIB",
+      "rel_path": "lean/23_stateful_identifiability_and_reconfig.lean",
+      "symbols": [
+        "FormalToken",
+        "EmpiricalToken",
+        "vk_inductive_identifiability_and_readonly_reduction",
+        "cold_repair_unpinning_2n_bound_and_zero_frozen_drift",
+        "self_ref_three_property_separation_belnap4_and_stratified_kernel"
+      ],
+      "sha256": "3ab14c5cdaef68437eb93b50723f5dc6d8d1174f677abca36870fc2636b722c9",
+      "git_commit_or_tree": "commit:aba445b86984ff45ea7589ad086be3923741b698|tree:84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "planned_stage3_and_stage4:exp4/fn_g5_0/include/cl_epistemic_closure.hpp;exp4/fn_g5_0/include/exp4_proof_authority.hpp"
+      ],
+      "supported_proposition": "Strict stratification separating FormalToken (proved claims) from EmpiricalToken (finite conformance) and bounded depth-k stateful identifiability.",
+      "theoretical_boundary": "Proves finite tests remain EmpiricalToken and can never substitute for FormalToken universal domain proof.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CL_LEAN_24",
+      "artifact_category": "lean_theorem",
+      "source_root_id": "CL_THEORY_LIB",
+      "rel_path": "lean/24_bipolar_language_semiring.lean",
+      "symbols": [
+        "bipolar_semiring_and_extension",
+        "product_routed_prefix_noninterference"
+      ],
+      "sha256": "2d4f0d3cb62b33c24c36dc0a0db974ff143db69fd7436027f2a92acc89f38173",
+      "git_commit_or_tree": "commit:aba445b86984ff45ea7589ad086be3923741b698|tree:84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "reference_only:not_invoked_in_exp4_discrete_ast_runtime"
+      ],
+      "supported_proposition": "Non-commutative dual-pole semiring universal extension and routed prefix non-interference.",
+      "theoretical_boundary": "Algebraic semiring level.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CL_LEAN_25",
+      "artifact_category": "lean_theorem",
+      "source_root_id": "CL_THEORY_LIB",
+      "rel_path": "lean/25_anytime_eprocess_ossification_budget.lean",
+      "symbols": [
+        "finite_stopped_supermartingale_and_ville",
+        "adaptive_pathwise_budget_ville",
+        "rare_evidence_bayes_stopping_and_divergence",
+        "ossification_permit_budget_invariant"
+      ],
+      "sha256": "e63e08c109d51a95db0f5b9aee28fe002a2660b9c273ad50924b7ee9d9b8e609",
+      "git_commit_or_tree": "commit:aba445b86984ff45ea7589ad086be3923741b698|tree:84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "planned_stage5:exp4/fn_g5_0/include/bootstrap_stats_engine.hpp"
+      ],
+      "supported_proposition": "Exact finite-horizon Ville inequality and rare-evidence Bayes error floor c^n / stopping lower bound E[tau] >= (1-2*delta)/((a+b)/N).",
+      "theoretical_boundary": "Formally proves why S=20 seeds cannot simultaneously guard against arbitrary 1% rare reverse outliers and achieve high power at +0.05..+0.10.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CL_LEAN_26",
+      "artifact_category": "lean_theorem",
+      "source_root_id": "CL_THEORY_LIB",
+      "rel_path": "lean/26_bipolar_parallel_scan_and_minimization.lean",
+      "symbols": [
+        "ordered_tree_reduction_and_prefix_scan",
+        "bipolar_observational_quotient_minimal",
+        "bipolar_false_merge_counterexamples"
+      ],
+      "sha256": "0146447e5845b94ec90eabeea12558a1140a83c9a6ee7a9c32dfb95eebf4689a",
+      "git_commit_or_tree": "commit:aba445b86984ff45ea7589ad086be3923741b698|tree:84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "planned_stage3:exp4/fn_g5_0/include/cl_epistemic_closure.hpp"
+      ],
+      "supported_proposition": "Full-word observational quotient minimality and explicit counterexample showing finite-prefix observational equality fails under 1-step extension.",
+      "theoretical_boundary": "Establishes why finite-observation quotient classes must retain dormant members for counterexample-driven splitting.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "EXP4_LEAN_META_FUEL",
+      "artifact_category": "lean_theorem",
+      "source_root_id": "FN_REPO",
+      "rel_path": "exp4/constitution/dsl_meta_and_fuel_semantics.lean",
+      "symbols": [
+        "spendFuel",
+        "spendFuel_nonincreasing",
+        "grandChild_spend_bounds_parent_and_root",
+        "obl_meta_01_progobj_constructive_roundtrip"
+      ],
+      "sha256": "40dcfc78196a3e352bde1d67947bbb5cbd6595f11685e2eaca9212e4d8a33bac",
+      "git_commit_or_tree": "commit:6010c96976eb14624b9354f7bc12631a5a8a4067",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "active_gate:exp4/fn_g5_0/run_g5_0_all.py:110"
+      ],
+      "supported_proposition": "Multi-frame spendFuel monotone deduction across nested frames and constructive roundtrip replay of ProgObj build commands.",
+      "theoretical_boundary": "Replays pre-recorded ConstructCmd list; does NOT yet model polymorphic LearnerProg->A_t DAG call or prove closed-loop OBL-UNITY-01.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "EXP4_LEAN_KRAFT",
+      "artifact_category": "lean_theorem",
+      "source_root_id": "FN_REPO",
+      "rel_path": "exp4/constitution/kraft_meta_prefix_free_proof.lean",
+      "symbols": [
+        "encodeMetaNodeWire",
+        "decodeMetaNodeWire",
+        "decodeNodeList_append",
+        "meta_node_list_prefix_free"
+      ],
+      "sha256": "5e9aed92e4abec57ee78094a996a39b786c62ea0e2d53c82d2cbd3dbf802bc9c",
+      "git_commit_or_tree": "commit:6010c96976eb14624b9354f7bc12631a5a8a4067",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "active_gate:exp4/fn_g5_0/run_g5_0_all.py:110"
+      ],
+      "supported_proposition": "Prefix-free uniqueness of MetaNodeWire list encoding under arbitrary trailing bitstreams.",
+      "theoretical_boundary": "Covers MetaNodeWire list prefix-freeness; full 15-layer cold state recovery requires atomic root manifest in Stage 4.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CL_CONTRACT_NORTH_STAR",
+      "artifact_category": "contract_declaration",
+      "source_root_id": "CL_THEORY_LIB",
+      "rel_path": "CL_STL_NORTH_STAR_CONTRACT.md",
+      "symbols": [
+        "Resolver",
+        "NeedSplit",
+        "CanFreeze",
+        "deopt_narrow",
+        "begin_paired_tick"
+      ],
+      "sha256": "dabe51c21299fc6a924fcab28f412c05c4a401334f06a62535f19981b47ab3fc",
+      "git_commit_or_tree": "commit:aba445b86984ff45ea7589ad086be3923741b698|tree:84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "planned_stage3:exp4/fn_g5_0/include/cl_epistemic_closure.hpp"
+      ],
+      "supported_proposition": "Two-speed CL-STL dispatch contract, NeedSplit full-bucket dual-pole conditions, SpecBudget reservation, ossify 4-gate commit, and monotone deopt_narrow.",
+      "theoretical_boundary": "Specification document; C++ execution must separately enforce integer bounds and parent process lease.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CL_CONTRACT_INDEX",
+      "artifact_category": "contract_declaration",
+      "source_root_id": "CL_THEORY_LIB",
+      "rel_path": "INDEX.md",
+      "symbols": [
+        "M01_to_M26_Index"
+      ],
+      "sha256": "985646c7a8e62a7241ec96de468f833ceb8083a2468ed0eaf0e3c46b5e23a993",
+      "git_commit_or_tree": "commit:aba445b86984ff45ea7589ad086be3923741b698|tree:84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "planned_stage3:exp4/fn_g5_0/include/cl_epistemic_closure.hpp"
+      ],
+      "supported_proposition": "Master catalog of 26 Bare Lean modules and explicit non-Lean engineering boundaries.",
+      "theoretical_boundary": "Catalog index only.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CL_STDLIB_01",
+      "artifact_category": "contract_declaration",
+      "source_root_id": "CL_THEORY_LIB",
+      "rel_path": "cl_stdlib/01_primitives_and_lanes.cl",
+      "symbols": [
+        "Exact",
+        "Approx",
+        "Checked",
+        "Compact"
+      ],
+      "sha256": "f4a8a1e9b9383cdfe6e0a9a39fd2a360c59bff0885fd534d2bfe1a4d34d1e275",
+      "git_commit_or_tree": "commit:aba445b86984ff45ea7589ad086be3923741b698|tree:84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "planned_stage3:exp4/fn_g5_0/include/cl_epistemic_closure.hpp"
+      ],
+      "supported_proposition": "Declarative .cl interface contract 01_primitives_and_lanes.cl paired with M01-M18 Lean obligations.",
+      "theoretical_boundary": "Declarative contract DSL only (not executable bytecode); 07_self_iteration.cl RewriteRule stops at static rule_id: Exact<Nat>.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CL_STDLIB_02",
+      "artifact_category": "contract_declaration",
+      "source_root_id": "CL_THEORY_LIB",
+      "rel_path": "cl_stdlib/02_contradiction_v2_laws.cl",
+      "symbols": [
+        "jordan_sym",
+        "antisym_bracket",
+        "odd_map",
+        "port_hamiltonian_step",
+        "fiber_dual_loop"
+      ],
+      "sha256": "0e91c842005913c3844d76d2935999d2a472232d8179895e987c7b64c8554025",
+      "git_commit_or_tree": "commit:aba445b86984ff45ea7589ad086be3923741b698|tree:84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "planned_stage3:exp4/fn_g5_0/include/cl_epistemic_closure.hpp"
+      ],
+      "supported_proposition": "Declarative .cl interface contract 02_contradiction_v2_laws.cl paired with M01-M18 Lean obligations.",
+      "theoretical_boundary": "Declarative contract DSL only (not executable bytecode); 07_self_iteration.cl RewriteRule stops at static rule_id: Exact<Nat>.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CL_STDLIB_03",
+      "artifact_category": "contract_declaration",
+      "source_root_id": "CL_THEORY_LIB",
+      "rel_path": "cl_stdlib/03_dynamic_quotient_ddd_farkas.cl",
+      "symbols": [
+        "QuotientPartition",
+        "CongruenceCert",
+        "BreakpointCert"
+      ],
+      "sha256": "d86b1c69684c80790e5e503d4f935a9d2f82356fd55dd7a80b109e2206e51266",
+      "git_commit_or_tree": "commit:aba445b86984ff45ea7589ad086be3923741b698|tree:84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "planned_stage3:exp4/fn_g5_0/include/cl_epistemic_closure.hpp"
+      ],
+      "supported_proposition": "Declarative .cl interface contract 03_dynamic_quotient_ddd_farkas.cl paired with M01-M18 Lean obligations.",
+      "theoretical_boundary": "Declarative contract DSL only (not executable bytecode); 07_self_iteration.cl RewriteRule stops at static rule_id: Exact<Nat>.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CL_STDLIB_04",
+      "artifact_category": "contract_declaration",
+      "source_root_id": "CL_THEORY_LIB",
+      "rel_path": "cl_stdlib/04_belnap_cbf_synergetics_bifurcation.cl",
+      "symbols": [
+        "Belnap4",
+        "Clean",
+        "Quarantined",
+        "partition_belnap4",
+        "clean_reduce"
+      ],
+      "sha256": "01ddee147fe951b03c2693deed5d35d0eecc6361abe5bc09d61718489471191f",
+      "git_commit_or_tree": "commit:aba445b86984ff45ea7589ad086be3923741b698|tree:84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "planned_stage3:exp4/fn_g5_0/include/cl_epistemic_closure.hpp"
+      ],
+      "supported_proposition": "Declarative .cl interface contract 04_belnap_cbf_synergetics_bifurcation.cl paired with M01-M18 Lean obligations.",
+      "theoretical_boundary": "Declarative contract DSL only (not executable bytecode); 07_self_iteration.cl RewriteRule stops at static rule_id: Exact<Nat>.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CL_STDLIB_05",
+      "artifact_category": "contract_declaration",
+      "source_root_id": "CL_THEORY_LIB",
+      "rel_path": "cl_stdlib/05_contradiction_retrieval.cl",
+      "symbols": [
+        "RetrievalChannel",
+        "PoolPrefix",
+        "query_sound_action_pool",
+        "next_page",
+        "rank_clean_or_abstain"
+      ],
+      "sha256": "1df571e80f987906149ee7ac85005fb981bca866fcda25ba73e2c0fef115ea89",
+      "git_commit_or_tree": "commit:aba445b86984ff45ea7589ad086be3923741b698|tree:84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "planned_stage3:exp4/fn_g5_0/include/cl_epistemic_closure.hpp"
+      ],
+      "supported_proposition": "Declarative .cl interface contract 05_contradiction_retrieval.cl paired with M01-M18 Lean obligations.",
+      "theoretical_boundary": "Declarative contract DSL only (not executable bytecode); 07_self_iteration.cl RewriteRule stops at static rule_id: Exact<Nat>.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CL_STDLIB_06",
+      "artifact_category": "contract_declaration",
+      "source_root_id": "CL_THEORY_LIB",
+      "rel_path": "cl_stdlib/06_conflict_sensitive_budget.cl",
+      "symbols": [
+        "SpecBudget",
+        "CostMeter",
+        "BudgetStatus",
+        "can_fund_speculation",
+        "check_cost_meter"
+      ],
+      "sha256": "21e6afdad072af7adc8e761f751061818aef96be0b698ceaf1834e1830d46036",
+      "git_commit_or_tree": "commit:aba445b86984ff45ea7589ad086be3923741b698|tree:84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "planned_stage3:exp4/fn_g5_0/include/cl_epistemic_closure.hpp"
+      ],
+      "supported_proposition": "Declarative .cl interface contract 06_conflict_sensitive_budget.cl paired with M01-M18 Lean obligations.",
+      "theoretical_boundary": "Declarative contract DSL only (not executable bytecode); 07_self_iteration.cl RewriteRule stops at static rule_id: Exact<Nat>.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CL_STDLIB_07",
+      "artifact_category": "contract_declaration",
+      "source_root_id": "CL_THEORY_LIB",
+      "rel_path": "cl_stdlib/07_self_iteration.cl",
+      "symbols": [
+        "RewriteRule",
+        "ProgramBaseline",
+        "SelfIterWitness",
+        "SelfIterState",
+        "propose_rewrite_candidate",
+        "verify_and_commit_rewrite",
+        "ossify_rewrite_rule"
+      ],
+      "sha256": "8aa126ff6101b5b75f0d37ef695a3e563f5618408fafa3a5021f63e2fe9d7d4d",
+      "git_commit_or_tree": "commit:aba445b86984ff45ea7589ad086be3923741b698|tree:84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "planned_stage3:exp4/fn_g5_0/include/cl_epistemic_closure.hpp"
+      ],
+      "supported_proposition": "Declarative .cl interface contract 07_self_iteration.cl paired with M01-M18 Lean obligations.",
+      "theoretical_boundary": "Declarative contract DSL only (not executable bytecode); 07_self_iteration.cl RewriteRule stops at static rule_id: Exact<Nat>.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CL_STDLIB_08",
+      "artifact_category": "contract_declaration",
+      "source_root_id": "CL_THEORY_LIB",
+      "rel_path": "cl_stdlib/08_cllp.cl",
+      "symbols": [
+        "DerivationWitness",
+        "ScopedFactKey",
+        "canonicalize_sem_graph",
+        "abduce_missing_premise"
+      ],
+      "sha256": "a75fdcfcc04cab9e9db0bb61ac6b116f22854bb57ec6d2c8fd2018be3d039a5e",
+      "git_commit_or_tree": "commit:aba445b86984ff45ea7589ad086be3923741b698|tree:84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "planned_stage3:exp4/fn_g5_0/include/cl_epistemic_closure.hpp"
+      ],
+      "supported_proposition": "Declarative .cl interface contract 08_cllp.cl paired with M01-M18 Lean obligations.",
+      "theoretical_boundary": "Declarative contract DSL only (not executable bytecode); 07_self_iteration.cl RewriteRule stops at static rule_id: Exact<Nat>.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CL_STDLIB_09",
+      "artifact_category": "contract_declaration",
+      "source_root_id": "CL_THEORY_LIB",
+      "rel_path": "cl_stdlib/09_lcl.cl",
+      "symbols": [
+        "ModalAlignment",
+        "LCLWorldState",
+        "lcl_cross_modal_verify"
+      ],
+      "sha256": "99ac3c49b6b76e8a30bd47799c756f0badf5555feeb2e2b814033ace71b24b3b",
+      "git_commit_or_tree": "commit:aba445b86984ff45ea7589ad086be3923741b698|tree:84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "planned_stage3:exp4/fn_g5_0/include/cl_epistemic_closure.hpp"
+      ],
+      "supported_proposition": "Declarative .cl interface contract 09_lcl.cl paired with M01-M18 Lean obligations.",
+      "theoretical_boundary": "Declarative contract DSL only (not executable bytecode); 07_self_iteration.cl RewriteRule stops at static rule_id: Exact<Nat>.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CL_STDLIB_10",
+      "artifact_category": "contract_declaration",
+      "source_root_id": "CL_THEORY_LIB",
+      "rel_path": "cl_stdlib/10_five_op_stl_containers.cl",
+      "symbols": [
+        "BipolarLedger",
+        "bipolar_add",
+        "QuotientFiberPair",
+        "quotient_fiber_roundtrip_and_descent"
+      ],
+      "sha256": "f111994e6b8caa3ca6cb1a334a5880aef627948dc0c4947e8df1af883e2c7a68",
+      "git_commit_or_tree": "commit:aba445b86984ff45ea7589ad086be3923741b698|tree:84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "planned_stage3:exp4/fn_g5_0/include/cl_epistemic_closure.hpp"
+      ],
+      "supported_proposition": "Declarative .cl interface contract 10_five_op_stl_containers.cl paired with M01-M18 Lean obligations.",
+      "theoretical_boundary": "Declarative contract DSL only (not executable bytecode); 07_self_iteration.cl RewriteRule stops at static rule_id: Exact<Nat>.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CL_STDLIB_11",
+      "artifact_category": "contract_declaration",
+      "source_root_id": "CL_THEORY_LIB",
+      "rel_path": "cl_stdlib/11_implicit_contradiction.cl",
+      "symbols": [
+        "CondGap",
+        "HedgeFiber",
+        "CycleCurlCert",
+        "verify_cycle_curl_on_snapshot"
+      ],
+      "sha256": "1688d177f0f1a297e72ec047341364ceff91701362b9c257400a56a8c39d8522",
+      "git_commit_or_tree": "commit:aba445b86984ff45ea7589ad086be3923741b698|tree:84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "planned_stage3:exp4/fn_g5_0/include/cl_epistemic_closure.hpp"
+      ],
+      "supported_proposition": "Declarative .cl interface contract 11_implicit_contradiction.cl paired with M01-M18 Lean obligations.",
+      "theoretical_boundary": "Declarative contract DSL only (not executable bytecode); 07_self_iteration.cl RewriteRule stops at static rule_id: Exact<Nat>.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CL_STDLIB_12",
+      "artifact_category": "contract_declaration",
+      "source_root_id": "CL_THEORY_LIB",
+      "rel_path": "cl_stdlib/12_measure_phase.cl",
+      "symbols": [
+        "QualCarrier",
+        "CheckedCutProposal",
+        "MeasurePhase",
+        "NetSplitAuthority",
+        "commit_checked_cut"
+      ],
+      "sha256": "02661eae349cdbfacc38631f217cbbd4759ed84130372b94d3551d2053c61b60",
+      "git_commit_or_tree": "commit:aba445b86984ff45ea7589ad086be3923741b698|tree:84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "planned_stage3:exp4/fn_g5_0/include/cl_epistemic_closure.hpp"
+      ],
+      "supported_proposition": "Declarative .cl interface contract 12_measure_phase.cl paired with M01-M18 Lean obligations.",
+      "theoretical_boundary": "Declarative contract DSL only (not executable bytecode); 07_self_iteration.cl RewriteRule stops at static rule_id: Exact<Nat>.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CL_STDLIB_13",
+      "artifact_category": "contract_declaration",
+      "source_root_id": "CL_THEORY_LIB",
+      "rel_path": "cl_stdlib/13_higher_order_motion.cl",
+      "symbols": [
+        "CLType",
+        "LawfulMotion",
+        "LawfulArrow",
+        "apply_lawful",
+        "apply_mixed",
+        "compose_lawful",
+        "check_motion_congruence",
+        "run_all_order_evidence_safe"
+      ],
+      "sha256": "5b22627dcf22cf358c505cbf350186eeae4ee12ac8e1786112c98a011f6ec75e",
+      "git_commit_or_tree": "commit:aba445b86984ff45ea7589ad086be3923741b698|tree:84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "planned_stage3:exp4/fn_g5_0/include/cl_epistemic_closure.hpp"
+      ],
+      "supported_proposition": "Declarative .cl interface contract 13_higher_order_motion.cl paired with M01-M18 Lean obligations.",
+      "theoretical_boundary": "Declarative contract DSL only (not executable bytecode); 07_self_iteration.cl RewriteRule stops at static rule_id: Exact<Nat>.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CLN_ALGEBRA_TYPES",
+      "artifact_category": "native_reference_impl",
+      "source_root_id": "CL_NATIVE_CPP",
+      "rel_path": "include/cln/cl_algebra_types.hpp",
+      "symbols": [
+        "BipolarLedger",
+        "PartitionSnapshot",
+        "CheckedCutProposal",
+        "SplitCommitResult",
+        "QuotientFiberPartition",
+        "NetSplitAuthority",
+        "NeedSplitStatus"
+      ],
+      "sha256": "57dfb896ae22f1be70333bcc392976987d4426eee3dc7c65e82432840e403186",
+      "git_commit_or_tree": "parent_commit:aba445b86984ff45ea7589ad086be3923741b698:untracked_file",
+      "actual_dependencies": [
+        "include/cln/cl_field_stl.hpp"
+      ],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "planned_stage3_adapter:exp4/fn_g5_0/include/cl_epistemic_closure.hpp"
+      ],
+      "supported_proposition": "128-bit overflow-checked dual-pole ledger, non-copyable QuotientFiberPartition, and single-writer NetSplitAuthority::split_if_funded_and_current.",
+      "theoretical_boundary": "Fixed indexed domain uint32_t 0..n-1 per snapshot; dynamic open AST frontier requires explicit snapshot-to-dense-ID bijection.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CLN_FIELD_STL",
+      "artifact_category": "native_reference_impl",
+      "source_root_id": "CL_NATIVE_CPP",
+      "rel_path": "include/cln/cl_field_stl.hpp",
+      "symbols": [
+        "find_quotient_xor_witness",
+        "FunctionalTopology"
+      ],
+      "sha256": "f50cc223e0ff95baa4440ffdbfc0e49c3326863c94bc850ca48fd25ec057b245",
+      "git_commit_or_tree": "parent_commit:aba445b86984ff45ea7589ad086be3923741b698:untracked_file",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "transitive_reference_dep_of:CLN_ALGEBRA_TYPES"
+      ],
+      "supported_proposition": "Provides find_quotient_xor_witness used by PartitionSnapshot::diff_witness.",
+      "theoretical_boundary": "Transitive dependency of cl_algebra_types.hpp.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CLN_SELF_ITER_RUNTIME",
+      "artifact_category": "native_reference_impl",
+      "source_root_id": "CL_NATIVE_CPP",
+      "rel_path": "include/cln/cl_self_iter_runtime.hpp",
+      "symbols": [
+        "BigInt",
+        "SpecBudget",
+        "CostMeter",
+        "RewriteRule",
+        "SelfIterWitness",
+        "SelfIterState"
+      ],
+      "sha256": "2a6aed9c0accf3743493e4d14e39bb16508c8a7b4064d6bb9538e4e410623a2d",
+      "git_commit_or_tree": "parent_commit:aba445b86984ff45ea7589ad086be3923741b698:untracked_file",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "planned_stage3_adapter:exp4/fn_g5_0/include/cl_epistemic_closure.hpp"
+      ],
+      "supported_proposition": "Arbitrary-precision BigInt SpecBudget check q*(A+u) <= p*B + K (cln::self_iter::CostMeter, distinct from cln::vm::CostMeter) and SelfIterState witness loop.",
+      "theoretical_boundary": "TypedIR inside this header covers unbounded polynomial Z[x] (+,-,*) only; does NOT preserve Int128 overflow traps, div/mod, loops, or memory; charge_spec/charge_base require caller precheck.",
+      "known_defects": [
+        "charge_spec and charge_base mutate counters without internal re-check if caller skips can_fund; adapter must precheck every increment under parent B_aux lease."
+      ]
+    },
+    {
+      "entry_id": "CLN_SELF_ITER_VM",
+      "artifact_category": "native_reference_impl",
+      "source_root_id": "CL_NATIVE_CPP",
+      "rel_path": "include/cln/self_iter_vm.hpp",
+      "symbols": [
+        "GuardKey",
+        "GuardOverlay",
+        "deopt_narrow"
+      ],
+      "sha256": "ec84e53534b8590ca24a40d3ef4510a27398e26e75033206596e593d443c0070",
+      "git_commit_or_tree": "parent_commit:aba445b86984ff45ea7589ad086be3923741b698:untracked_file",
+      "actual_dependencies": [
+        "include/cln/clc.hpp",
+        "build/gen_n1_cell.hpp"
+      ],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "planned_stage3_adapter:exp4/fn_g5_0/include/cl_epistemic_closure.hpp"
+      ],
+      "supported_proposition": "Integer-keyed GuardKey(organ_epoch, regime_id, sub_id) and monotone GuardOverlay::deopt_narrow excluding boundary failures without mutating frozen organs.",
+      "theoretical_boundary": "Surrounding file includes float neural PlasticSlot (gen_n1_cell.hpp), which MUST NOT be imported into Exp4 discrete AST/Int128 runtime.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CLN_CLC",
+      "artifact_category": "native_reference_impl",
+      "source_root_id": "CL_NATIVE_CPP",
+      "rel_path": "include/cln/clc.hpp",
+      "symbols": [
+        "compile_source"
+      ],
+      "sha256": "2524d03566154dc43e9577ddd42d7115494f19a91993fc0835648448ab1d7c53",
+      "git_commit_or_tree": "parent_commit:aba445b86984ff45ea7589ad086be3923741b698:untracked_file",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "transitive_reference_dep_of:CLN_SELF_ITER_VM;CLN_COMPLEXITY_SELF_ITER"
+      ],
+      "supported_proposition": ".cl v2 static contract compiler used by local native self-iteration headers.",
+      "theoretical_boundary": "Not directly linked into Exp4 C++ binaries.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CLN_GEN_N1_CELL",
+      "artifact_category": "native_reference_impl",
+      "source_root_id": "CL_NATIVE_CPP",
+      "rel_path": "build/gen_n1_cell.hpp",
+      "symbols": [
+        "Brick_directed_skew_cell"
+      ],
+      "sha256": "1fa8b48266733941fac2bd0b9d3b65d4d46ba7de0cd2dcf0cb82bf2fb5292e7d",
+      "git_commit_or_tree": "parent_commit:aba445b86984ff45ea7589ad086be3923741b698:untracked_file",
+      "actual_dependencies": [
+        "include/cln/cell.hpp",
+        "include/cln/typed_channels.hpp"
+      ],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "excluded_transitive_dep_of:CLN_SELF_ITER_VM"
+      ],
+      "supported_proposition": "Generated float neural cell workspace included by self_iter_vm.hpp.",
+      "theoretical_boundary": "Explicitly excluded from Exp4 build to preserve integer/AST cleanroom determinism.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CLN_CELL",
+      "artifact_category": "native_reference_impl",
+      "source_root_id": "CL_NATIVE_CPP",
+      "rel_path": "include/cln/cell.hpp",
+      "symbols": [
+        "CellConfig",
+        "CellParams"
+      ],
+      "sha256": "1ae903a9ac8d1829d6b897549013dafeedb0601e89f461d09c953fd10599af0e",
+      "git_commit_or_tree": "parent_commit:aba445b86984ff45ea7589ad086be3923741b698:untracked_file",
+      "actual_dependencies": [
+        "include/cln/ops.hpp",
+        "include/cln/quotient.hpp"
+      ],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "excluded_transitive_dep_of:CLN_GEN_N1_CELL"
+      ],
+      "supported_proposition": "Neural cell parameter struct included by gen_n1_cell.hpp.",
+      "theoretical_boundary": "Explicitly excluded from Exp4 build.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CLN_HOMOICONIC",
+      "artifact_category": "native_reference_impl",
+      "source_root_id": "CL_NATIVE_CPP",
+      "rel_path": "include/cln/homoiconic_cl.hpp",
+      "symbols": [
+        "OpKind",
+        "TermNode",
+        "ParamBank"
+      ],
+      "sha256": "3f8e0532a1a04bb453b284dbb6a18ea434bb7e360234666d6aea2a9f84266916",
+      "git_commit_or_tree": "parent_commit:aba445b86984ff45ea7589ad086be3923741b698:untracked_file",
+      "actual_dependencies": [
+        "include/cln/quotient.hpp",
+        "include/cln/typed_channels.hpp"
+      ],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "planned_stage2_and_stage3_concept_ref:exp4/fn_g5_0/include/dsl_meta_vm.hpp"
+      ],
+      "supported_proposition": "Closed homoiconic term arena supporting expand, simplify, eval, and ossify with atomic zeroing of released plastic slots.",
+      "theoretical_boundary": "Matrix-valued CLVal<T> carrier; Exp4 retains ProgObj / AstProgram as its sole executable AST representation.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CLN_QUOTIENT",
+      "artifact_category": "native_reference_impl",
+      "source_root_id": "CL_NATIVE_CPP",
+      "rel_path": "include/cln/quotient.hpp",
+      "symbols": [
+        "QuotientMap",
+        "intern"
+      ],
+      "sha256": "a028610f9991766474c3b3d719a312ab05d73bf354e3e13ec8702905df092cfc",
+      "git_commit_or_tree": "parent_commit:aba445b86984ff45ea7589ad086be3923741b698:untracked_file",
+      "actual_dependencies": [
+        "include/cln/tensor.hpp"
+      ],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "transitive_reference_dep_of:CLN_HOMOICONIC;CLN_CELL"
+      ],
+      "supported_proposition": "Deterministic first-seen canonical key interning into QuotientMap.",
+      "theoretical_boundary": "Transitive dependency of homoiconic_cl.hpp.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CLN_TYPED_CHANNELS",
+      "artifact_category": "native_reference_impl",
+      "source_root_id": "CL_NATIVE_CPP",
+      "rel_path": "include/cln/typed_channels.hpp",
+      "symbols": [
+        "Op"
+      ],
+      "sha256": "f549497414d910af142c64d28a4061e85d217817e14da62f9179cba9ecfcabf4",
+      "git_commit_or_tree": "parent_commit:aba445b86984ff45ea7589ad086be3923741b698:untracked_file",
+      "actual_dependencies": [
+        "include/cln/ops.hpp"
+      ],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "transitive_reference_dep_of:CLN_HOMOICONIC;CLN_GEN_N1_CELL"
+      ],
+      "supported_proposition": "C++20 typed channel wrappers.",
+      "theoretical_boundary": "Transitive dependency of homoiconic_cl.hpp.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CLN_OPS",
+      "artifact_category": "native_reference_impl",
+      "source_root_id": "CL_NATIVE_CPP",
+      "rel_path": "include/cln/ops.hpp",
+      "symbols": [
+        "T"
+      ],
+      "sha256": "c15b2d9a8f6d9d4a75b2de65b83eed99c392659bef6d64b648ff24d1af8d3690",
+      "git_commit_or_tree": "parent_commit:aba445b86984ff45ea7589ad086be3923741b698:untracked_file",
+      "actual_dependencies": [
+        "include/cln/tensor.hpp"
+      ],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "transitive_reference_dep_of:CLN_TYPED_CHANNELS;CLN_CELL"
+      ],
+      "supported_proposition": "Matrix/tensor operator helpers.",
+      "theoretical_boundary": "Transitive dependency of typed_channels.hpp.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CLN_TENSOR",
+      "artifact_category": "native_reference_impl",
+      "source_root_id": "CL_NATIVE_CPP",
+      "rel_path": "include/cln/tensor.hpp",
+      "symbols": [
+        "Mat"
+      ],
+      "sha256": "d366fe15e2ea1dfbf9dea3b3019f6ed6929fe951d5667d605bb6ceacc956e4a1",
+      "git_commit_or_tree": "parent_commit:aba445b86984ff45ea7589ad086be3923741b698:untracked_file",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "transitive_reference_dep_of:CLN_QUOTIENT;CLN_OPS"
+      ],
+      "supported_proposition": "Dense matrix container and Adam optimizer.",
+      "theoretical_boundary": "Transitive dependency of quotient.hpp and ops.hpp.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CLN_COMPLEXITY_SELF_ITER",
+      "artifact_category": "native_reference_impl",
+      "source_root_id": "CL_NATIVE_CPP",
+      "rel_path": "include/cln/cl_complexity_self_iter.hpp",
+      "symbols": [
+        "ComplexityClass",
+        "SelfIterStep",
+        "ComplexitySelfIterEngine"
+      ],
+      "sha256": "8e67efd39eeda8c1cd13e3a1dfb152fd40169b15b67cde5e28797b7d704ce04f",
+      "git_commit_or_tree": "parent_commit:aba445b86984ff45ea7589ad086be3923741b698:untracked_file",
+      "actual_dependencies": [
+        "include/cln/cl_graph_dp.hpp",
+        "include/cln/cl_prover.hpp",
+        "include/cln/clc.hpp"
+      ],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "reference_only:not_invoked_in_exp4_discrete_ast_runtime"
+      ],
+      "supported_proposition": "Multi-round complexity-lattice descent engine backed by LCF ProofKernel.",
+      "theoretical_boundary": "Symbolic ComplexityClass prover over registered rewrite catalog; separate proof system from Exp4 Bare Lean 4.36.0.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CLN_GRAPH_DP",
+      "artifact_category": "native_reference_impl",
+      "source_root_id": "CL_NATIVE_CPP",
+      "rel_path": "include/cln/cl_graph_dp.hpp",
+      "symbols": [
+        "DPConfig",
+        "OrderedContradictionDP"
+      ],
+      "sha256": "53d0b3757a8518e35aa25dc8522a71bc22f89c1f3f32a1a0a22cea2bdc533da5",
+      "git_commit_or_tree": "parent_commit:aba445b86984ff45ea7589ad086be3923741b698:untracked_file",
+      "actual_dependencies": [
+        "include/cln/cl_prover.hpp"
+      ],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "transitive_reference_dep_of:CLN_COMPLEXITY_SELF_ITER"
+      ],
+      "supported_proposition": "Ordered contradiction hypergraph DP.",
+      "theoretical_boundary": "Transitive dependency of cl_complexity_self_iter.hpp.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CLN_PROVER",
+      "artifact_category": "native_reference_impl",
+      "source_root_id": "CL_NATIVE_CPP",
+      "rel_path": "include/cln/cl_prover.hpp",
+      "symbols": [
+        "Expr",
+        "ProofTerm",
+        "verify_proof"
+      ],
+      "sha256": "f70045c2ab1628534bc2cf76be30b56fe38ccaa234c429b9dc67ffbfee3307fd",
+      "git_commit_or_tree": "parent_commit:aba445b86984ff45ea7589ad086be3923741b698:untracked_file",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "transitive_reference_dep_of:CLN_GRAPH_DP;CLN_COMPLEXITY_SELF_ITER"
+      ],
+      "supported_proposition": "Standalone LCF proof kernel.",
+      "theoretical_boundary": "Transitive dependency of cl_graph_dp.hpp.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CL_SYNTH_T7_ENGINE",
+      "artifact_category": "native_reference_impl",
+      "source_root_id": "CL_CPP_SYNTH",
+      "rel_path": "include/cl_cpp_synth_engine.hpp",
+      "symbols": [
+        "BitMask64",
+        "T7Cand",
+        "T7CertResult",
+        "compute_dual_packing",
+        "solve_exact_t7_cover"
+      ],
+      "sha256": "9b25e21d104670c37c32da79d9bf161d6c56d6915f67f447ab7ac742f6158f39",
+      "git_commit_or_tree": "no_git_standalone_sha256_pinned",
+      "actual_dependencies": [
+        "include/cl_unity_page_abi.hpp",
+        "oracle/oracle_abi.h"
+      ],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "planned_stage3_adapter:exp4/fn_g5_0/include/cl_epistemic_closure.hpp"
+      ],
+      "supported_proposition": "Multiword BitMask64 (>64 points supported) set-cover solver with greedy primal upper bound and scaled dual packing lower bound compute_dual_packing.",
+      "theoretical_boundary": "Optimization helper ONLY; if exposed to learners, must be registered in innate_epistemic_ledger.json.",
+      "known_defects": [
+        "KNOWN_DEFECT_T7_TRUNCATED_LB (lines 151 & 210): DFS stops at budget=4096 without recording truncation status, and line 210 sets res.dual_lb = std::max(root_dual, best_cost), copying unproved incumbent cost as lower bound on truncated searches.",
+        "KNOWN_DEFECT_T7_UNCHECKED_ADD (lines 84, 95, 136, 201): int64_t cost arithmetic is not overflow-checked and positive-example preservation must be checked independently."
+      ]
+    },
+    {
+      "entry_id": "CL_SYNTH_PAGE_ABI",
+      "artifact_category": "native_reference_impl",
+      "source_root_id": "CL_CPP_SYNTH",
+      "rel_path": "include/cl_unity_page_abi.hpp",
+      "symbols": [
+        "PageHeader"
+      ],
+      "sha256": "03e47fce5595515d12782ca7d083ca2445280e0d1fc86b886e5441c68bbffa5c",
+      "git_commit_or_tree": "no_git_standalone_sha256_pinned",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "excluded_transitive_dep_of:CL_SYNTH_T7_ENGINE"
+      ],
+      "supported_proposition": "Playground page ABI header directly #included at cl_cpp_synth_engine.hpp:3.",
+      "theoretical_boundary": "Pinned for source completeness; excluded from Exp4 build (Exp4 uses shared_kernel/include/fn_shared/cow_page_store.hpp).",
+      "known_defects": []
+    },
+    {
+      "entry_id": "CL_SYNTH_ORACLE_ABI",
+      "artifact_category": "native_reference_impl",
+      "source_root_id": "CL_CPP_SYNTH",
+      "rel_path": "oracle/oracle_abi.h",
+      "symbols": [
+        "OracleMeta"
+      ],
+      "sha256": "08ad933b48d0bc0a328e99a39a57bf7a5e0a7d78f13a738d2a1e8d91fc01d404",
+      "git_commit_or_tree": "no_git_standalone_sha256_pinned",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": false,
+      "exp4_usage_sites": [
+        "excluded_transitive_dep_of:CL_SYNTH_T7_ENGINE"
+      ],
+      "supported_proposition": "Playground C oracle ABI directly #included at cl_cpp_synth_engine.hpp:4.",
+      "theoretical_boundary": "Pinned for source completeness; excluded from Exp4 build.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "SK_CARRIERS",
+      "artifact_category": "active_runtime_impl",
+      "source_root_id": "FN_REPO",
+      "rel_path": "shared_kernel/include/fn_shared/carriers_and_wide256.hpp",
+      "symbols": [
+        "checked_add_i128",
+        "checked_sub_i128",
+        "checked_mul_i128",
+        "checked_ediv_i128",
+        "checked_emod_i128",
+        "IntervalQ64_64"
+      ],
+      "sha256": "3d988a3c765b5acf222fb354d3bb3540e08837969db7fc46ed05f7c164b02224",
+      "git_commit_or_tree": "commit:02c4376567116b48adee6383f82335198675fa2b",
+      "actual_dependencies": [],
+      "enters_exp4_cpp_build": true,
+      "exp4_usage_sites": [
+        "exp4/fn_g5_0/src/run_g5_0_verification_and_redteam.cpp:81 -> exp4/fn_g5_0/src/run_g5_0_verification_and_redteam.cpp:167 -> exp4/fn_g5_0/include/dsl_meta_vm.hpp:905 -> shared_kernel/include/fn_shared/unified_ast_vm.hpp:1319 -> shared_kernel/include/fn_shared/unified_ast_vm.hpp:1076 -> shared_kernel/include/fn_shared/unified_ast_vm.hpp:860 -> shared_kernel/include/fn_shared/carriers_and_wide256.hpp:84::checked_add_i128"
+      ],
+      "supported_proposition": "Frozen 4-carrier exact/interval arithmetic (Int128, ModM, ExactRat, IntervalQ64_64).",
+      "theoretical_boundary": "Int128 div/0 and mod/0 return 0; +/-/* and MIN/-1 trap; negative remainder on kI128Min in checked_emod_i128 must be excluded in Lean domain preconditions.",
+      "known_defects": [
+        "checked_emod_i128 negates r when r < 0, which overflows if r == kI128Min; frozen file cannot be edited in Exp4, so Stage-4 proof domain must exclude that unreachable remainder case."
+      ]
+    },
+    {
+      "entry_id": "SK_UNIFIED_AST_VM",
+      "artifact_category": "active_runtime_impl",
+      "source_root_id": "FN_REPO",
+      "rel_path": "shared_kernel/include/fn_shared/unified_ast_vm.hpp",
+      "symbols": [
+        "AstProgram",
+        "eval_ast",
+        "eval_alu2"
+      ],
+      "sha256": "ee3abe64c691446c8cc8611ea21c4c538a0dffc1a6d5576196b4139853f75712",
+      "git_commit_or_tree": "commit:02c4376567116b48adee6383f82335198675fa2b",
+      "actual_dependencies": [
+        "shared_kernel/include/fn_shared/carriers_and_wide256.hpp",
+        "shared_kernel/include/fn_shared/sha256_util.hpp"
+      ],
+      "enters_exp4_cpp_build": true,
+      "exp4_usage_sites": [
+        "exp4/fn_g5_0/src/run_g5_pilot_and_power.cpp:78 -> exp4/fn_g5_0/src/run_g5_pilot_and_power.cpp:119 -> exp4/fn_g5_0/include/six_arm_continual_runner.hpp:389 -> exp4/fn_g5_0/include/window_replay_referee.hpp:188 -> exp4/fn_g5_0/include/dsl_meta_vm.hpp:905 -> shared_kernel/include/fn_shared/unified_ast_vm.hpp:1311::eval_ast"
+      ],
+      "supported_proposition": "Deterministic fuel-bounded evaluation of 15 Core11+Memory4 task primitives and TaskProg -> K_t CallOrgan.",
+      "theoretical_boundary": "Covers TaskProg -> OrganPayload (K_t) up to depth 32; does NOT evaluate MetaOp 20..25 or LearnerProg -> A_t.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "SK_COW_PAGE_STORE",
+      "artifact_category": "active_runtime_impl",
+      "source_root_id": "FN_REPO",
+      "rel_path": "shared_kernel/include/fn_shared/cow_page_store.hpp",
+      "symbols": [
+        "FnCowPageStore",
+        "commit_cow_epoch",
+        "verify_and_extract_cold_image"
+      ],
+      "sha256": "ee38ece23cd6c662c79daa619bdc6ad2761edc744748597d589cd5b4b63decb4",
+      "git_commit_or_tree": "commit:02c4376567116b48adee6383f82335198675fa2b",
+      "actual_dependencies": [
+        "shared_kernel/include/fn_shared/complete_kraft_codec.hpp"
+      ],
+      "enters_exp4_cpp_build": true,
+      "exp4_usage_sites": [
+        "exp4/fn_g5_0/src/build_g5_0_s03.cpp:4 -> exp4/fn_g5_0/src/build_g5_0_s03.cpp:12 -> exp4/fn_g5_0/include/exp4_cow_and_whitebox.hpp:419 -> shared_kernel/include/fn_shared/cow_page_store.hpp:408::commit_cow_epoch"
+      ],
+      "supported_proposition": "4KB page-aligned append-only CoW superblock/dir/blob persistence and F1..F7 fault-tolerant extraction.",
+      "theoretical_boundary": "Stores base SystemState image; Exp4-specific 15-layer state requires single atomic commit root manifest in Stage 4.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "SK_KRAFT_CODEC",
+      "artifact_category": "active_runtime_impl",
+      "source_root_id": "FN_REPO",
+      "rel_path": "shared_kernel/include/fn_shared/complete_kraft_codec.hpp",
+      "symbols": [
+        "BitWriter",
+        "BitReader",
+        "encode_ast",
+        "decode_ast"
+      ],
+      "sha256": "c4fbafaf72faa67d8c25cf277509cd6c32b6aa97291f6d36c22a42620b3771b5",
+      "git_commit_or_tree": "commit:02c4376567116b48adee6383f82335198675fa2b",
+      "actual_dependencies": [
+        "shared_kernel/include/fn_shared/unified_ast_vm.hpp"
+      ],
+      "enters_exp4_cpp_build": true,
+      "exp4_usage_sites": [
+        "exp4/fn_g5_0/src/build_g5_0_s03.cpp:4 -> exp4/fn_g5_0/src/build_g5_0_s03.cpp:12 -> exp4/fn_g5_0/include/exp4_cow_and_whitebox.hpp:419 -> shared_kernel/include/fn_shared/cow_page_store.hpp:442 -> shared_kernel/include/fn_shared/cow_page_store.hpp:169 -> shared_kernel/include/fn_shared/complete_kraft_codec.hpp:107::encode_ast"
+      ],
+      "supported_proposition": "Prefix-free bit-level serialization primitives and AST/organ codecs.",
+      "theoretical_boundary": "Base codec covers shared SystemState; Exp4 learner/MLP/bandit/frontier extensions must bind to single atomic root in Stage 4.",
+      "known_defects": []
+    },
+    {
+      "entry_id": "EXP4_KA_IPC_JAIL",
+      "artifact_category": "active_runtime_impl",
+      "source_root_id": "FN_REPO",
+      "rel_path": "exp4/fn_g5_0/include/ka_boundary_and_ipc.hpp",
+      "symbols": [
+        "Exp4JailConfig",
+        "ReplaySummaryWire40",
+        "run_exp4_isolated_worker_in_c0_jail"
+      ],
+      "sha256": "4721873d212a4ad641c1c7e52ef6460bcf256e91f3455dc9947eddda071cbb6f",
+      "git_commit_or_tree": "commit:6010c96976eb14624b9354f7bc12631a5a8a4067",
+      "actual_dependencies": [
+        "exp4/fn_g5_0/include/dsl_meta_vm.hpp"
+      ],
+      "enters_exp4_cpp_build": true,
+      "exp4_usage_sites": [
+        "exp4/fn_g5_0/src/run_g5_pilot_and_power.cpp:78 -> exp4/fn_g5_0/src/run_g5_pilot_and_power.cpp:119 -> exp4/fn_g5_0/include/six_arm_continual_runner.hpp:493 -> exp4/fn_g5_0/include/phi0_meta_evolver.hpp:456 -> exp4/fn_g5_0/include/ka_boundary_and_ipc.hpp:387::run_exp4_isolated_worker_in_c0_jail"
+      ],
+      "supported_proposition": "Exp4-internal CLONE_NEWUSER|CLONE_NEWNS + pivot_root + FD 3/4 40-byte ReplaySummaryWire40 IPC boundary (note: does NOT include shared_kernel/c0_kernel_jail.hpp).",
+      "theoretical_boundary": "Isolates VFS and network; process-tree CPU/RSS lease enforcement must be supervised by parent referee in Stage 4.",
+      "known_defects": [
+        "Blocking IPC read/write and child RUSAGE_CHILDREN accounting require monotonic poll deadlines and live process-tree supervision in Stage 4."
+      ]
+    },
+    {
+      "entry_id": "EXP4_DSL_META_VM",
+      "artifact_category": "active_runtime_impl",
+      "source_root_id": "FN_REPO",
+      "rel_path": "exp4/fn_g5_0/include/dsl_meta_vm.hpp",
+      "symbols": [
+        "MetaOp",
+        "ProgObj",
+        "FuelStack",
+        "MetaHandleArena",
+        "eval_prog_obj"
+      ],
+      "sha256": "25b7d41f99c16413bad735fe701fa0c4cac6748c76a582f4ca4059a02a492fa9",
+      "git_commit_or_tree": "commit:6010c96976eb14624b9354f7bc12631a5a8a4067",
+      "actual_dependencies": [
+        "shared_kernel/include/fn_shared/unified_ast_vm.hpp",
+        "shared_kernel/include/fn_shared/sha256_util.hpp",
+        "shared_kernel/include/fn_shared/native_cpp_codegen.hpp"
+      ],
+      "enters_exp4_cpp_build": true,
+      "exp4_usage_sites": [
+        "exp4/fn_g5_0/src/c0_meta_learner_worker.cpp:19 -> exp4/fn_g5_0/src/c0_meta_learner_worker.cpp:74 -> exp4/fn_g5_0/include/phi0_meta_evolver.hpp:120 -> exp4/fn_g5_0/include/dsl_meta_vm.hpp:858::eval_prog_obj"
+      ],
+      "supported_proposition": "Unified ProgObj representation, multi-frame FuelStack, and MetaOp 20..25 reflection interpreter.",
+      "theoretical_boundary": "In 6010c969, LearnerProg traps on AstOp::CallOrgan (line 1170), lacks 3-channel taint provenance, and lacks standalone LearnerProg commit verifier (scheduled for Stage 2).",
+      "known_defects": [
+        "LearnerProg switch lacks AstOp::CallOrgan -> A_t DAG invocation (traps at line 1170; Stage 2).",
+        "LearnerProg ForRange does not restore lexical slots on exit unlike TaskProg (line 1136; Stage 2).",
+        "No scalar/handle/control-flow provenance taint tracker yet (Stage 2)."
+      ]
+    },
+    {
+      "entry_id": "EXP4_TASK_GRAMMAR_ENUM",
+      "artifact_category": "active_runtime_impl",
+      "source_root_id": "FN_REPO",
+      "rel_path": "exp4/fn_g5_0/include/task_grammar_enumerator.hpp",
+      "symbols": [
+        "MechanismExecView",
+        "TaskGrammarEnumerator",
+        "build_atomic_exprs"
+      ],
+      "sha256": "034090558039282b466284bc3ff6dfeee1d29bdf0be66a5915772498b1b6aa2d",
+      "git_commit_or_tree": "commit:6010c96976eb14624b9354f7bc12631a5a8a4067",
+      "actual_dependencies": [
+        "exp4/fn_g5_0/include/task_family_bank.hpp"
+      ],
+      "enters_exp4_cpp_build": true,
+      "exp4_usage_sites": [
+        "exp4/fn_g5_0/src/run_g5_pilot_and_power.cpp:78 -> exp4/fn_g5_0/src/run_g5_pilot_and_power.cpp:119 -> exp4/fn_g5_0/include/six_arm_continual_runner.hpp:389 -> exp4/fn_g5_0/include/window_replay_referee.hpp:232 -> exp4/fn_g5_0/include/task_grammar_enumerator.hpp:68::build_atomic_exprs"
+      ],
+      "supported_proposition": "Atomic expression and binary/loop combinator helpers.",
+      "theoretical_boundary": "In 6010c969, caller window_replay_referee.hpp caps candidates at 260/520/640 and resets raw_cursor=0 per task (scheduled for Stage 3 replacement).",
+      "known_defects": [
+        "Capped at 640 candidates in caller; MLP 64 K_t logits not wired into CallOrgan scoring yet."
+      ]
+    },
+    {
+      "entry_id": "EXP4_PHI0_EVOLVER",
+      "artifact_category": "active_runtime_impl",
+      "source_root_id": "FN_REPO",
+      "rel_path": "exp4/fn_g5_0/include/phi0_meta_evolver.hpp",
+      "symbols": [
+        "Exp4LearnerRecord",
+        "MetaGraveyardEntry",
+        "compute_32trace_behavioral_fp",
+        "Phi0MetaEvolver",
+        "run_window_isolated_via_c0"
+      ],
+      "sha256": "c875f120386aa2a024a0ac61631d9ec061acd2f113e2f73039ec227ce4e4a76c",
+      "git_commit_or_tree": "commit:6010c96976eb14624b9354f7bc12631a5a8a4067",
+      "actual_dependencies": [
+        "exp4/fn_g5_0/include/window_replay_referee.hpp"
+      ],
+      "enters_exp4_cpp_build": true,
+      "exp4_usage_sites": [
+        "exp4/fn_g5_0/src/run_g5_pilot_and_power.cpp:78 -> exp4/fn_g5_0/src/run_g5_pilot_and_power.cpp:119 -> exp4/fn_g5_0/include/six_arm_continual_runner.hpp:493 -> exp4/fn_g5_0/include/phi0_meta_evolver.hpp:423::run_window_isolated_via_c0"
+      ],
+      "supported_proposition": "14:6 window split, C0 worker orchestration, 32-trace novelty filter, and graveyard logging.",
+      "theoretical_boundary": "In 6010c969, QuotientHypothesis reuses Tuple3(c0,c0,c0) and L4 path attaches active parent IDs after discarding anti_unify_raw result (scheduled for Stage 3 fix).",
+      "known_defects": [
+        "Line 346 discards anti_unify_raw result and attaches existing organ IDs without consumed dependency (R2-P0-02; Stage 3).",
+        "Worker phi_fuel is not deducted from parent rem_ticks master B_aux ledger (R2-P0-03; Stage 4)."
+      ]
+    },
+    {
+      "entry_id": "EXP4_WINDOW_REFEREE",
+      "artifact_category": "active_runtime_impl",
+      "source_root_id": "FN_REPO",
+      "rel_path": "exp4/fn_g5_0/include/window_replay_referee.hpp",
+      "symbols": [
+        "evaluate_task_with_mechanism",
+        "WindowReplayReferee"
+      ],
+      "sha256": "c97574f9975066c1c9f309943846217bc6d1cadee7943b0a9468889429d36bf1",
+      "git_commit_or_tree": "commit:6010c96976eb14624b9354f7bc12631a5a8a4067",
+      "actual_dependencies": [
+        "exp4/fn_g5_0/include/task_grammar_enumerator.hpp",
+        "exp4/fn_g5_0/include/ka_boundary_and_ipc.hpp",
+        "exp4/fn_g5_0/include/exp4_proof_authority.hpp"
+      ],
+      "enters_exp4_cpp_build": true,
+      "exp4_usage_sites": [
+        "exp4/fn_g5_0/src/run_g5_pilot_and_power.cpp:78 -> exp4/fn_g5_0/src/run_g5_pilot_and_power.cpp:119 -> exp4/fn_g5_0/include/six_arm_continual_runner.hpp:389 -> exp4/fn_g5_0/include/window_replay_referee.hpp:48::evaluate_task_with_mechanism"
+      ],
+      "supported_proposition": "Task evaluation under MechanismExecView and counterfactual window replay.",
+      "theoretical_boundary": "In 6010c969, caps candidate pool at 640, inserts pruned hashes into evaluated_shas before 10% reserve, and checks heldout inside active search loop (Stage 3/4 fixes).",
+      "known_defects": [
+        "Hardcoded max_l1=10 and 260/520/640 caps (lines 234-295; Stage 3).",
+        "evaluated_shas marks weighted-pruned candidates visited before raw reserve cursor (Stage 3).",
+        "Baseline replay cache omits full MechanismExecView hash and clips spent ticks to remaining_aux_ticks (Stage 4)."
+      ]
+    },
+    {
+      "entry_id": "EXP4_PROOF_AUTHORITY",
+      "artifact_category": "active_runtime_impl",
+      "source_root_id": "FN_REPO",
+      "rel_path": "exp4/fn_g5_0/include/exp4_proof_authority.hpp",
+      "symbols": [
+        "Exp4ProofAuthority",
+        "prove_surrogate_quotient_r2_cleanroom",
+        "verify_bare_lean_file"
+      ],
+      "sha256": "729c32c33bd87ff52b7a6d058e4be6415a128c6ffaf0e4df3e2a75f8ff3acdc4",
+      "git_commit_or_tree": "commit:6010c96976eb14624b9354f7bc12631a5a8a4067",
+      "actual_dependencies": [
+        "exp4/fn_g5_0/include/dsl_meta_vm.hpp"
+      ],
+      "enters_exp4_cpp_build": true,
+      "exp4_usage_sites": [
+        "exp4/fn_g5_0/src/run_g5_0_verification_and_redteam.cpp:81 -> exp4/fn_g5_0/src/run_g5_0_verification_and_redteam.cpp:393 -> exp4/fn_g5_0/include/exp4_proof_authority.hpp:245::prove_surrogate_quotient_r2_cleanroom"
+      ],
+      "supported_proposition": "Emits 5-AST Bare Lean 4.36.0 semiconjugacy obligations and HMAC-signed receipts.",
+      "theoretical_boundary": "In 6010c969, proves Option Int equality (vulnerable to none = none), maps unknown ALU ops to 0, sets max_ticks_bound=32, and is not wired into live QuotientHypothesis commit (Stage 4).",
+      "known_defects": [
+        "Option.none = Option.none vacuity in universal_semiconjugacy (lines 310-314; Stage 4).",
+        "Unbounded Int arithmetic without Int128 overflow bounds or multi-slot Var parity (Stage 4)."
+      ]
+    },
+    {
+      "entry_id": "EXP4_TASK_BANK",
+      "artifact_category": "active_runtime_impl",
+      "source_root_id": "FN_REPO",
+      "rel_path": "exp4/fn_g5_0/include/task_family_bank.hpp",
+      "symbols": [
+        "generate_task_instance",
+        "build_dev_power_120",
+        "audit_formal_and_dev_task_banks"
+      ],
+      "sha256": "e27dcaa6ebb01ad74b3cda5c747b5a75e4f86861b114503f4eb4b1906e13f79e",
+      "git_commit_or_tree": "commit:6010c96976eb14624b9354f7bc12631a5a8a4067",
+      "actual_dependencies": [
+        "exp4/fn_g5_0/include/dsl_meta_vm.hpp"
+      ],
+      "enters_exp4_cpp_build": true,
+      "exp4_usage_sites": [
+        "exp4/fn_g5_0/src/run_g5_pilot_and_power.cpp:78 -> exp4/fn_g5_0/src/run_g5_pilot_and_power.cpp:118 -> exp4/fn_g5_0/include/task_family_bank.hpp:859 -> exp4/fn_g5_0/include/task_family_bank.hpp:248::generate_task_instance"
+      ],
+      "supported_proposition": "36-family task instance generator and independent C++ reference oracles.",
+      "theoretical_boundary": "In 6010c969, D01..D06 share switch cases with F01/F07/F08/F13/F18/F19 and F16 implements a 4-cell ring sum instead of meeting quotient (Stage 4).",
+      "known_defects": [
+        "D01..D06 alias formal continual cases 1,7,8,13,18,19 (R2-P0-06; Stage 4).",
+        "F16 implements 4-cell ring buffer sum rather than periodic ring meeting quotient (R2-P0-06; Stage 4)."
+      ]
+    },
+    {
+      "entry_id": "EXP4_COW_WHITEBOX",
+      "artifact_category": "active_runtime_impl",
+      "source_root_id": "FN_REPO",
+      "rel_path": "exp4/fn_g5_0/include/exp4_cow_and_whitebox.hpp",
+      "symbols": [
+        "Exp4SnapshotState",
+        "emit_and_apply_exp4_event",
+        "write_exp4_snapshot_bundle",
+        "load_and_replay_exp4_from_disk"
+      ],
+      "sha256": "a28a7e2e21003081fe39c343cae16f4e82799a7ffa5ab232e94e0db013c907c3",
+      "git_commit_or_tree": "commit:6010c96976eb14624b9354f7bc12631a5a8a4067",
+      "actual_dependencies": [
+        "shared_kernel/include/fn_shared/cow_page_store.hpp",
+        "shared_kernel/include/fn_shared/complete_kraft_codec.hpp",
+        "exp4/fn_g5_0/include/phi0_meta_evolver.hpp"
+      ],
+      "enters_exp4_cpp_build": true,
+      "exp4_usage_sites": [
+        "exp4/fn_g5_0/src/replay_exp4_cold_cli.cpp:6 -> exp4/fn_g5_0/src/replay_exp4_cold_cli.cpp:17 -> exp4/fn_g5_0/include/exp4_cow_and_whitebox.hpp:567::load_and_replay_exp4_from_disk"
+      ],
+      "supported_proposition": "Hash-chained Exp4 event log, CoW snapshot bundle writer, and disk event replay.",
+      "theoretical_boundary": "In 6010c969, stores quantized_param_digest instead of full Bandit/MLP/Adam/frontier tensors and lacks single atomic rename root manifest (Stage 4).",
+      "known_defects": [
+        "Cold replay reads JSONL event log rather than restoring full 15 layers from atomic root manifest (R2-P0-07; Stage 4)."
+      ]
+    },
+    {
+      "entry_id": "EXP4_STATS_ENGINE",
+      "artifact_category": "active_runtime_impl",
+      "source_root_id": "FN_REPO",
+      "rel_path": "exp4/fn_g5_0/include/bootstrap_stats_engine.hpp",
+      "symbols": [
+        "studentized_bootstrap_t",
+        "secondary_tost_99",
+        "evaluate_gate_c2_holm_family"
+      ],
+      "sha256": "6dcca9bf857bb1a4dbd7625ee22ca921ebeeaa60814744d2dbcd1efa238bc8c1",
+      "git_commit_or_tree": "commit:6010c96976eb14624b9354f7bc12631a5a8a4067",
+      "actual_dependencies": [
+        "shared_kernel/include/fn_shared/sha256_util.hpp"
+      ],
+      "enters_exp4_cpp_build": true,
+      "exp4_usage_sites": [
+        "exp4/fn_g5_0/src/run_g5_pilot_and_power.cpp:78 -> exp4/fn_g5_0/src/run_g5_pilot_and_power.cpp:181 -> exp4/fn_g5_0/include/bootstrap_stats_engine.hpp:46::studentized_bootstrap_t"
+      ],
+      "supported_proposition": "Paired-seed Hall Studentized Bootstrap-t, Gate C2 Holm step-down, and TOST helper.",
+      "theoretical_boundary": "In 6010c969, uses invalid constant-sample Sign Test, post-hoc 0.23 scale factor, all-zero [0,0] TOST pass, and lacks exact bounded-mean p_comb = max(p_valid, p_boot) protection (Stage 5).",
+      "known_defects": [
+        "Constant nonzero branch uses Sign Test on mean estimand (>80% Type-I error on 0.99*(+0.01)+0.01*(-0.99); Stage 5).",
+        "Non-degenerate rare reverse outlier 0.99*U(0.009,0.011)+0.01*(-0.99) triggers >80% false rejection without p_valid bounded-mean guard (Stage 5).",
+        "All-zero branch returns [0,0] causing automatic TOST equivalence pass at S=20 (Stage 5)."
+      ]
+    }
+  ]
+}

@@ -1,7 +1,20 @@
 {
-  "schema_version": "FN-Exp4-G5-0-Audit",
-  "files_scanned": 63,
+  "schema_version": "FN-Exp4-G5-0-Stage1-Audit-v2",
+  "files_scanned": 66,
   "non_exp4_diff_empty": true,
+  "non_exp4_four_way_checks": {
+    "base_to_head": true,
+    "head_to_index": true,
+    "index_to_worktree": true,
+    "untracked_all": true,
+    "untracked_exclude_standard": true
+  },
+  "pinned_manifest_sha256": "9e7b5024c8787e1b039031a34a6fb90ea1b19e3aa00c9b7b3f9aa6d1b1d9f0a8",
+  "stage1_deliverables_verified": {
+    "cl_ontology_reuse_manifest": true,
+    "protocol_change_audit_ledger": true,
+    "cl_four_track_semantics_tsv": true
+  },
   "formal_blind_run_status": "NOT_STARTED_AWAITING_APPROVAL",
   "mandate3_blocker": "Mandate_3_shared_proof_P0_from_exp1_3_unresolved_block_main_merge",
   "total_violations": 0,

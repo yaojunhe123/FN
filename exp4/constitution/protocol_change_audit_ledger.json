@@ -1,0 +1,332 @@
+{
+  "schema_version": "FN-Exp4-G5-0-Stage1-ProtocolChangeAuditLedger-v1",
+  "baseline_commits": {
+    "frozen_non_exp4_base": "02c4376567116b48adee6383f82335198675fa2b",
+    "round1_review_base": "149c4324d870475df0bce323341cbb70a4023b91",
+    "round2_review_base": "6010c96976eb14624b9354f7bc12631a5a8a4067"
+  },
+  "aligned_protocol_files": {
+    "protocol_g5_0_locked_json": {
+      "rel_path": "exp4/constitution/protocol_g5_0_locked.json",
+      "sha256": "8b388e86e0c40124a692a4547197ad51b77d4a2f72ddfbff738de5f548fa0e4e",
+      "diff_149c4324_to_6010c969": "ZERO_BYTES_CHANGED"
+    },
+    "innate_epistemic_ledger_json": {
+      "rel_path": "exp4/constitution/innate_epistemic_ledger.json",
+      "sha256": "fe7c3e11c61f9bbe8a5e1a6fe5fb80280f17875649d155e89ce78990a648c3b6",
+      "diff_149c4324_to_6010c969": "ZERO_BYTES_CHANGED"
+    },
+    "sealed_6families_commitment_json": {
+      "rel_path": "exp4/held_out_sealed_vault/sealed_6families_commitment.json",
+      "sha256": "ba2d39d1b52092a909282860be148c448021de8a6d4be6c9cc716fdaf059de56",
+      "diff_149c4324_to_6010c969": "MODIFIED_AUDITED_IN_HIST_03"
+    }
+  },
+  "obl_unity_01_four_role_contract": {
+    "pre_rank_ast_emitter": "Stage 3 cl_epistemic_closure.hpp PreRankConstructedAstStream hook (emits normalized ProgObj candidates strictly BEFORE priority scoring or referee evaluation)",
+    "independent_verifier": "TaskProg: window_replay_referee.hpp::evaluate_task_with_mechanism & Exp4ProofAuthority; LearnerProg: Stage 2 minimal independent LearnerProg conformance/false-kill verifier adapter + Stage 4 WindowReplayReferee",
+    "atomic_committer": "exp4_cow_and_whitebox.hpp::emit_and_apply_exp4_event + Stage 4 single-generation fsync-and-rename atomic commit root manifest",
+    "authoritative_meter": "dsl_meta_vm.hpp::FuelStack + Stage 4 parent-owned WindowAuxLedger (3,000,000 ticks / 15.0 CPU sec per 20-task window)",
+    "required_experimental_contrasts": [
+      "Positive_DualOrderConstructive: From O_0=empty, one newly ossified LearnerProg (single birth receipt) consumes structural constraint witnesses and changes the normalized PreRankConstructedAstStream of BOTH a downstream TaskProg and a subsequent LearnerProg.",
+      "Control_RankOnly: Organ swaps priority order of already-constructed candidates without altering the underlying PreRankConstructedAstStream -> valid L2/L3 ranking utility if helpful, but MUST BE REJECTED as OBL-UNITY-01 constructive closure evidence.",
+      "Control_OutputDropped: Organ executes and spends FuelStack ticks, but its output AstHandle/scalar is ignored -> MUST record zero constructive lineage (parent_learner_ids remains empty).",
+      "Control_MatchedCostSham: Compute-matched sham burn at identical callsites under identical input, RNG substream, and budget -> isolates genuine constructive effect from budget truncation shift."
+    ],
+    "gate_separation": {
+      "engineering_closure_gate_stage3": "Verified on explicitly labeled Stage-3 practice fixtures; MUST pass before wiring outer Stage-4 harness.",
+      "scientific_efficacy_gate_stage5": "Evaluated on unknown tasks; 0 L3/L4 births and <=0 gain are scientifically valid outcomes and MUST NOT fail engineering gates."
+    }
+  },
+  "rollback_and_outcome_invariants": {
+    "state_partition": {
+      "accepted_structures_K_A": "Reversible on rejected/failed speculation: restores exact pre-attempt snapshot (K_after == K_0 and A_after == A_0).",
+      "transient_speculative_structures": "Discarded and zeroed on rollback.",
+      "practice_history_H_and_spent_work_W": "Irreversible append-only / monotone: H_0 MUST be an exact prefix of H_1 (is_prefix(H_0, H_1)), and cumulative spent work satisfies W_1 >= W_0 (only unspent lease slack returns to parent)."
+    },
+    "evaluation_outcome_five_way_split": {
+      "VerifiedMatch": "Execution succeeds (ExecStatus::Ok) AND matches independent oracle/target expectation -> increments DualPoleLedger.pos (+1), neg (+0).",
+      "VerifiedSemanticMismatch": "Execution succeeds (ExecStatus::Ok) under comparable domain conditions AND disagrees with verified expected value -> increments DualPoleLedger.neg (+1), records semantic counterexample.",
+      "ResourceTimeoutOrFuelExhausted": "Execution hits TrapFuel, CPU lease cutoff, or wall-clock deadline -> appended to H_1 and charged to W_1, with DualPoleLedger.neg increment FORBIDDEN (0) and verdict Unknown_ResourceLimit.",
+      "InvalidOrTrapExecution": "Execution hits TrapOverflow, TrapInvalid, or out-of-bounds buffer -> recorded in H_1 with specific ExecStatus trap tag, separate from semantic output mismatch.",
+      "InsufficientObservation": "No decisive separating probe available within probe cap -> retained in dormant quotient fiber as Unknown without deletion."
+    }
+  },
+  "t7_and_general_certificate_contract": {
+    "universal_cl_claim_binding_rule": "Every issued conclusion or certificate MUST bind (program_ast_sha256, claim_proposition, input_domain_scope, vm_semantics_version, verifiable_evidence_digest).",
+    "vm_machine_semantics_audit": {
+      "division_and_modulo_by_zero": "Int128 checked_ediv_i128 / checked_emod_i128 return 0 on divisor == 0 (carriers_and_wide256.hpp:118,131); ModM returns nullopt/trap on modulus == 0 or non-invertible denominator; ExactRat traps on denominator == 0.",
+      "overflow_and_domain_traps": "Int128 +/-/* and kI128Min / -1 trap with ExecStatus::TrapOverflow; checked_emod_i128 negates negative remainder r, so unreachable r == kI128Min is excluded in Stage-4 Lean proof preconditions; ExactRat reduces via Wide256 gcd and traps if reduced numerator/denominator exceeds Int128; IntervalQ64_64 widens outward or saturates/traps per Q64.64 bounds.",
+      "lexical_variable_slots": "TaskProg uses unified_ast_vm.hpp lexical slot table with scoped save/restore across Let and ForRange; in 6010c969, LearnerProg uses fixed 16-slot MetaValue array (dsl_meta_vm.hpp:920) where ForRange mutates loop/acc slots without exit restoration (line 1136, fixed in Stage 2) and exp4_proof_authority.hpp only emits 1-arg Var(0) (extended to multi-slot parity in Stage 4).",
+      "fuel_and_meta_billing": "TaskProg deducts 1 tick per AST node/loop iteration in unified_ast_vm.hpp and charges spend_amt = max(1, vr.ticks) into ancestor-bounded FuelStack (dsl_meta_vm.hpp:906-907); LearnerProg deducts 1 tick per node plus AST-size-proportional cost on MetaOp Construct/Substitute/AntiUnify/EvalAst/TypeCheck across all active FuelStack frames."
+    },
+    "optimization_scoped_five_labels": {
+      "Unknown": "No feasible cover found yet AND search terminated early (e.g., DFS_TRUNCATED_4096 or BudgetLimit); any verified dual packing lower bound (e.g. LB=7) is STILL retained.",
+      "Feasible": "Independently verified cover witness exists (UB = cost(witness)), no non-trivial lower bound or LB < UB.",
+      "Bounded": "Independently verified feasible cover witness (UB) AND independently verified dual lower bound (0 < LB < UB).",
+      "Optimal": "Independently verified feasible cover witness (UB) AND verified_lb == UB supported by EITHER exhaustive completion (EXHAUSTIVE_DFS_COMPLETED) OR an independent valid dual packing witness (compute_dual_packing == UB, even if DFS truncated). Copying incumbent best_cost as dual_lb on a truncated run (cl_cpp_synth_engine.hpp:210) is FORBIDDEN.",
+      "Infeasible": "Either exhaustive search completed with zero solutions OR a single negative point is uncovered by the union of all candidate masks (immediate witness without running DFS)."
+    }
+  },
+  "f16_clarified_task_contract": {
+    "family_id": 16,
+    "code": "F16",
+    "historical_audit": {
+      "preregistration_v1_2_1_and_149c4324": "Only the title '{16, \"F16\", 2, \"Periodic ring meeting quotient\"}' ('环形周期轨道粒子相遇商') existed in task_family_bank.hpp; 149c4324 executed a placeholder affine ForRange loop.",
+      "round2_6010c969_behavior": "exp4/fn_g5_0/include/task_family_bank.hpp:579-598 implemented a 4-cell AllocBuf ring-buffer sum: sum_{k=0..x-1} ring[k % 4] with ring={p1, p1+p2, p1+2*p2, p1+3*p2}."
+    },
+    "approved_clarified_specification_stage4": {
+      "input_encoding": "Scalar horizon x >= 0 (max step count); parameter array arr = {L, q0, v0, q1, v1} with ring circumference L >= 2, initial positions 0 <= q0, q1 < L, and integer velocities v0, v1.",
+      "two_body_dynamics_and_return_value": "At step t >= 1, q0(t) = euclid_mod(q0 + t*v0, L) and q1(t) = euclid_mod(q1 + t*v1, L). Returns the earliest positive meeting step t* = min{t in 1..x : q0(t) == q1(t)}, or -1 if no meeting occurs within 1 <= t <= x.",
+      "quotient_structure": "Projection pi(q0, q1) = euclid_mod(q1 - q0, L) collapses L^2 two-particle state space onto L-state relative separation dynamics d(t+1) = euclid_mod(d(t) - (v0 - v1), L) with meeting predicate d(t) == 0.",
+      "public_distinguishing_practice_samples": [
+        {
+          "sample_id": "F16-PUB-MEET-01",
+          "inputs": {
+            "x": 5,
+            "arr": [
+              12,
+              2,
+              3,
+              8,
+              1
+            ],
+            "p1": 2,
+            "p2": 1
+          },
+          "old_6010c969_ring_sum_oracle_output": 16,
+          "approved_meeting_quotient_oracle_output": 3,
+          "derivation": "Gap d0=(8-2) mod 12 = 6, relative closing speed (3-1)=2 per step -> meets at t*=3 (both at pos 11 mod 12); 4-cell sum gives 2+3+4+5+2 = 16."
+        },
+        {
+          "sample_id": "F16-PUB-NOMEET-02",
+          "inputs": {
+            "x": 20,
+            "arr": [
+              12,
+              1,
+              2,
+              8,
+              0
+            ],
+            "p1": 2,
+            "p2": 1
+          },
+          "old_6010c969_ring_sum_oracle_output": 70,
+          "approved_meeting_quotient_oracle_output": -1,
+          "derivation": "gcd(v0-v1, L) = gcd(2, 12) = 2 does not divide (q1-q0)=7 -> parity invariant blocks meeting for all t >= 1 (returns -1); 4-cell sum returns 5*(2+3+4+5)=70."
+        }
+      ]
+    }
+  },
+  "statistical_and_blind_freeze_contract": {
+    "dev_pilot_seeds": 20,
+    "estimand": "Paired-seed population mean difference mu_Delta = E[d_s]",
+    "combined_p_value_and_holm_rule": "For each confirmatory hypothesis in Gate C1-C4 under identical null and tail direction, compute p_comb = max(p_valid_bounded_mean, p_studentized_boot_t_R100000), then apply Holm step-down within the pre-declared hypothesis family. For secondary TOST equivalence, require BOTH valid bounded-mean and Bootstrap-t one-sided tests to reject at alpha=0.005 on both [-SESOI, +SESOI] margins.",
+    "deleted_defective_branches": [
+      "Delete constant_nonzero_sign_test branch (bootstrap_stats_engine.hpp:72).",
+      "Delete all_zero [0,0] automatic TOST equivalence pass (bootstrap_stats_engine.hpp:61,195).",
+      "Delete post-hoc finite_scale = 1.0 + 0.23 * ... skewness multiplier (bootstrap_stats_engine.hpp:104)."
+    ],
+    "pre_blind_freeze_items": {
+      "formal_blind_run_status": "NOT_STARTED_AWAITING_APPROVAL",
+      "formal_seed_count_S_formal": "PRE_BLIND_FREEZE_REQUIRED_FROM_SESOI_AND_TARGET_POWER_PRIOR_TO_UNSEALING",
+      "censoring_and_cost_ratio_contrast": "Verify and freeze exact censored cost aggregation and bounded domain before formal blind run."
+    }
+  },
+  "entries": [
+    {
+      "change_id": "HIST-01",
+      "group": "historical_149c4324_to_6010c969",
+      "change_classification": "unchanged_baseline_verification",
+      "old_behavior": "Locked quantitative budgets, scale (600+150 tasks, 20 seeds, 6 arms), and statistical parameters in protocol_g5_0_locked.json and innate_epistemic_ledger.json.",
+      "approved_behavior": "Retain byte-for-byte identical JSON locks while auditing behavioral implementation gaps separately.",
+      "applicable_domain": "exp4/constitution/protocol_g5_0_locked.json; exp4/constitution/innate_epistemic_ledger.json",
+      "actual_entrypoint": "exp4/fn_g5_0/run_g5_0_all.py:1 -> exp4/fn_g5_0/audit_g5_0_provenance.py:1",
+      "approval_status": "approved_frozen",
+      "implementation_status": "implemented_and_verified_in_6010c969",
+      "verification_sample": "git diff 149c4324..6010c969 -- exp4/constitution/protocol_g5_0_locked.json exp4/constitution/innate_epistemic_ledger.json -> 0 bytes.",
+      "target_stage": "Stage1"
+    },
+    {
+      "change_id": "HIST-02",
+      "group": "historical_149c4324_to_6010c969",
+      "change_classification": "engineering_bugfix",
+      "old_behavior": "run_g5_0_all.py:69-76 and 130-140 unconditionally overwrote EXP4_V1_2_1_FROZEN_PROTOCOL.md (dropping detailed P0 clauses) and recomputed constitution/manifest.sha256.json at the end of every run.",
+      "approved_behavior": "Restore full frozen v1.2.1 protocol clauses in EXP4_V1_2_1_FROZEN_PROTOCOL.md, remove automatic protocol/manifest overwrites from run_g5_0_all.py, and verify pinned manifest SHA-256 at runner entry BEFORE compiling or running experiments.",
+      "applicable_domain": "exp4/EXP4_V1_2_1_FROZEN_PROTOCOL.md; exp4/constitution/manifest.sha256.json; exp4/fn_g5_0/run_g5_0_all.py",
+      "actual_entrypoint": "exp4/fn_g5_0/run_g5_0_all.py:1 -> exp4/fn_g5_0/audit_g5_0_provenance.py:1",
+      "approval_status": "approved_r3_stage1",
+      "implementation_status": "implemented_in_stage1",
+      "verification_sample": "Run python3 fn_g5_0/run_g5_0_all.py --stage1-only twice -> 0 byte diff; tamper protocol + local manifest in temp copy -> rejected at entry.",
+      "target_stage": "Stage1"
+    },
+    {
+      "change_id": "HIST-03",
+      "group": "historical_149c4324_to_6010c969",
+      "change_classification": "clarified_contract_within_frozen_bounds",
+      "old_behavior": "149c4324 sealed_6families_commitment.json had max_ref_ast_nodes_all36=11 over Round-1 ax+b placeholder tasks.",
+      "approved_behavior": "6010c969 replaced ax+b stubs with multi-node tasks (max_ref_ast_nodes_all36=37 <= N_task_max=64) and logged 276 continual LGG pair checks; Stage 4 must additionally quarantine secret sealed seeds/code to referee-only and execute all 180 dev-vs-formal mechanism comparisons.",
+      "applicable_domain": "exp4/held_out_sealed_vault/sealed_6families_commitment.json; exp4/fn_g5_0/include/task_family_bank.hpp",
+      "actual_entrypoint": "exp4/fn_g5_0/src/run_g5_0_verification_and_redteam.cpp:81 -> exp4/fn_g5_0/src/run_g5_0_verification_and_redteam.cpp:283 -> exp4/fn_g5_0/include/task_family_bank.hpp:914::audit_formal_and_dev_task_banks",
+      "approval_status": "approved_with_stage4_completion",
+      "implementation_status": "partially_implemented_with_defects_in_6010c969",
+      "verification_sample": "Check sealed_6families_commitment.json learner_runs_executed==0 and Stage-4 180-pair dev/formal disjointness audit.",
+      "target_stage": "Stage4"
+    },
+    {
+      "change_id": "HIST-04",
+      "group": "historical_149c4324_to_6010c969",
+      "change_classification": "engineering_bugfix",
+      "old_behavior": "149c4324 used in-process learner stubs without static C0 worker ELF, 40-byte ReplaySummaryWire40 IPC, or regenerated 15-layer S03_initial/dev_pilot_snapshot bundles.",
+      "approved_behavior": "6010c969 introduced standalone -static c0_meta_learner_worker, ka_boundary_and_ipc.hpp 40-byte wire protocol, learner_causal_surgeon.hpp 5-state perturbation, and regenerated S03_initial + dev_pilot_snapshot; remaining worker CPU/RSS supervision and atomic 15-layer cold recovery are scheduled for Stage 4.",
+      "applicable_domain": "exp4/fn_g5_0/include/{ka_boundary_and_ipc,learner_causal_surgeon,six_arm_continual_runner,exp4_cow_and_whitebox}.hpp; exp4/FN_Exp4_G5_0_Experiment/phase0_deliverables/{S03_initial,dev_pilot_snapshot}",
+      "actual_entrypoint": "exp4/fn_g5_0/src/run_g5_pilot_and_power.cpp:78 -> exp4/fn_g5_0/src/run_g5_pilot_and_power.cpp:119 -> exp4/fn_g5_0/include/six_arm_continual_runner.hpp:493 -> exp4/fn_g5_0/include/phi0_meta_evolver.hpp:456 -> exp4/fn_g5_0/include/ka_boundary_and_ipc.hpp:387::run_exp4_isolated_worker_in_c0_jail",
+      "approval_status": "approved_with_stage4_completion",
+      "implementation_status": "partially_implemented_with_defects_in_6010c969",
+      "verification_sample": "git diff --stat 149c4324..6010c969 -- exp4/ accounts for all 44 modified files; Stage-4 closes live process-tree lease and atomic root recovery.",
+      "target_stage": "Stage4"
+    },
+    {
+      "change_id": "CALL-01",
+      "group": "1_program_call_and_closure",
+      "change_classification": "unchanged_baseline_verification",
+      "old_behavior": "TaskProg invokes K_t OrganPayload via shared_kernel AstOp::CallOrgan (opcode 10, up to 4 args, depth <= 32).",
+      "approved_behavior": "Preserve frozen TaskProg -> K_t execution path unchanged; forbid TaskProg -> A_t.",
+      "applicable_domain": "TaskProg evaluation across all 6 arms",
+      "actual_entrypoint": "exp4/fn_g5_0/src/run_g5_0_verification_and_redteam.cpp:81 -> exp4/fn_g5_0/src/run_g5_0_verification_and_redteam.cpp:167 -> exp4/fn_g5_0/include/dsl_meta_vm.hpp:905 -> shared_kernel/include/fn_shared/unified_ast_vm.hpp:1311::eval_ast",
+      "approval_status": "approved_frozen",
+      "implementation_status": "implemented_and_verified_in_6010c969",
+      "verification_sample": "TaskProg CallOrgan(0) over K_t organ returns identical Int128 output and FuelStack tick deduction as native .so parity check.",
+      "target_stage": "Stage1"
+    },
+    {
+      "change_id": "CALL-02",
+      "group": "1_program_call_and_closure",
+      "change_classification": "clarified_contract_within_frozen_bounds",
+      "old_behavior": "In 6010c969, LearnerProg traps with TrapInvalid on AstOp::CallOrgan (dsl_meta_vm.hpp:1170), EvalAst permits only TaskProg targets (dsl_meta_vm.hpp:1062), and window_replay_referee.hpp:95 maps LearnerTopologyEdge IDs to compact vector offsets.",
+      "approved_behavior": "Authorize typed DAG-acyclic LearnerProg -> A_t invocation on opcode 10 (keeping 15+6=21 opcodes), stable organ-ID bus routing, 3-channel (scalar/handle/control) provenance taint, and a minimal independent LearnerProg verification/commit/meter adapter prior to Stage 3.",
+      "applicable_domain": "LearnerProg execution, L2 bus routing, and L4 generation lineage",
+      "actual_entrypoint": "NONE_IN_6010c969 (currently traps at exp4/fn_g5_0/include/dsl_meta_vm.hpp:1170)",
+      "approval_status": "approved_r3_contract",
+      "implementation_status": "approved_design_pending_stage2",
+      "verification_sample": "Stage 2 unit gates: (1) cyclic A_i -> A_j -> A_i rejected statically; (2) demoted organ ID does not shift surviving bus edges; (3) ignored parent output yields empty parent_learner_ids.",
+      "target_stage": "Stage2"
+    },
+    {
+      "change_id": "CLOSURE-01",
+      "group": "1_program_call_and_closure",
+      "change_classification": "clarified_contract_within_frozen_bounds",
+      "old_behavior": "In 6010c969, phi0_meta_evolver.hpp:346 discards anti_unify_raw output and manually appends active parent IDs; task search caps candidates at 640.",
+      "approved_behavior": "Enforce OBL-UNITY-01 on PreRankConstructedAstStream from O_0=empty with 4-role separation (emitter, independent verifier, atomic committer, parent meter) and 3 mandatory controls (RankOnly, OutputDropped, MatchedCostSham); keep formal Stage-5 L3/L4=0 valid.",
+      "applicable_domain": "Order-0 K_t and Order-1 A_t unified constraint solving",
+      "actual_entrypoint": "NONE_IN_6010c969 (defective placeholder at exp4/fn_g5_0/include/phi0_meta_evolver.hpp:346)",
+      "approval_status": "approved_r3_contract",
+      "implementation_status": "approved_design_pending_stage3",
+      "verification_sample": "Stage 1 auditor rejects rank-only closure claims; Stage 3 fixture verifies single newborn LearnerProg alters pre-rank constructed ASTs of both TaskProg and next LearnerProg.",
+      "target_stage": "Stage3"
+    },
+    {
+      "change_id": "ROLLBACK-01",
+      "group": "2_rollback_and_practice_outcomes",
+      "change_classification": "clarified_contract_within_frozen_bounds",
+      "old_behavior": "Speculative rejections discarded candidates without a formal invariant tying K_t, A_t restoration to history prefix H_0 <= H_1 and cumulative spent work W_1 >= W_0; timeouts risked conflation with semantic failure.",
+      "approved_behavior": "Enforce (K_0, A_0, H_0, W_0) -> (K_0, A_0, H_1, W_1) with H_0 prefix of H_1 and W_1 >= W_0; enforce 5-way evaluation outcome split where timeout/fuel exhaustion logs to H_1 and W_1 with zero neg increment.",
+      "applicable_domain": "All TaskProg and LearnerProg speculative episodes and referee replays",
+      "actual_entrypoint": "NONE_IN_6010c969 (partial event logging at exp4/fn_g5_0/include/six_arm_continual_runner.hpp:414)",
+      "approval_status": "approved_r3_contract",
+      "implementation_status": "approved_design_pending_stage3",
+      "verification_sample": "Stage 1 auditor rejects timeout->semantic_counterexample records; Stage 3 verifies FuelStack exhaustion leaves neg==0 and preserves H_0 prefix.",
+      "target_stage": "Stage3"
+    },
+    {
+      "change_id": "SEM-CERT-01",
+      "group": "3_machine_semantics_and_certificates",
+      "change_classification": "engineering_bugfix",
+      "old_behavior": "exp4_proof_authority.hpp:310 proved Option.none == Option.none as valid semiconjugacy, mapped unknown ALU ops to 0, hardcoded max_ticks_bound=32; cl_cpp_synth_engine.hpp:210 copied best_cost into dual_lb on truncated DFS.",
+      "approved_behavior": "Align Lean 5-AST proof 1:1 with frozen VM (div/0 and mod/0 -> 0, +/-/* and MIN/-1 overflow trap, existential some totality, non-trivial collision+separation witness, structural tick bound); enforce T7 5-label optimization certificates where Optimal requires verified witness == verified_lb via exhaustive completion or independent dual packing.",
+      "applicable_domain": "Exp4ProofAuthority and T7 separation cover adapter",
+      "actual_entrypoint": "exp4/fn_g5_0/src/run_g5_0_verification_and_redteam.cpp:81 -> exp4/fn_g5_0/src/run_g5_0_verification_and_redteam.cpp:393 -> exp4/fn_g5_0/include/exp4_proof_authority.hpp:245::prove_surrogate_quotient_r2_cleanroom",
+      "approval_status": "approved_r3_contract",
+      "implementation_status": "partially_implemented_with_defects_in_6010c969",
+      "verification_sample": "Stage 1 auditor rejects truncated T7 Optimal claims whose LB is copied from best_cost without independent dual proof; Stage 4 blocks Option.none fake quotients in Bare Lean.",
+      "target_stage": "Stage4"
+    },
+    {
+      "change_id": "TASK-F16-DEV-01",
+      "group": "4_task_definitions_f16_and_dev120",
+      "change_classification": "engineering_bugfix",
+      "old_behavior": "6010c969 task_family_bank.hpp:579 implemented F16 as 4-cell ring-buffer sum and aliased D01..D06 (201..206) to F01,F07,F08,F13,F18,F19.",
+      "approved_behavior": "Implement clarified F16 two-particle periodic ring meeting quotient (returning earliest meeting step t* in 1..x or -1 if unreached, separated from 4-cell sum by F16-PUB-MEET-01 and F16-PUB-NOMEET-02) and replace D01..D06 with 6 mechanism-disjoint generators audited against all 30 formal families.",
+      "applicable_domain": "exp4/fn_g5_0/include/task_family_bank.hpp",
+      "actual_entrypoint": "exp4/fn_g5_0/src/run_g5_pilot_and_power.cpp:78 -> exp4/fn_g5_0/src/run_g5_pilot_and_power.cpp:118 -> exp4/fn_g5_0/include/task_family_bank.hpp:859 -> exp4/fn_g5_0/include/task_family_bank.hpp:248::generate_task_instance",
+      "approval_status": "approved_r3_contract",
+      "implementation_status": "partially_implemented_with_defects_in_6010c969",
+      "verification_sample": "On x=5, arr={12,2,3,8,1}, old oracle=16 vs approved oracle=3; on x=20, arr={12,1,2,8,0}, old oracle=70 vs approved oracle=-1.",
+      "target_stage": "Stage4"
+    },
+    {
+      "change_id": "STAT-BLIND-01",
+      "group": "5_statistics_and_blind_test_freeze",
+      "change_classification": "engineering_bugfix",
+      "old_behavior": "bootstrap_stats_engine.hpp:72 used constant-sample Sign Test, line 61 passed TOST on all-zeros [0,0], line 104 applied ad-hoc 0.23 multiplier, and pilot MC used R=1000 without rare reverse-outlier guard.",
+      "approved_behavior": "Keep S=20 paired seeds for Dev-Power-120; delete Sign Test, [0,0] TOST shortcut, and 0.23 multiplier; compute p_comb = max(p_valid_bounded, p_boot_t_R100000) per hypothesis and apply Holm step-down across pre-declared C1-C4 families; hold formal S_formal as pre-blind freeze item with formal_blind_run_status=NOT_STARTED_AWAITING_APPROVAL.",
+      "applicable_domain": "exp4/fn_g5_0/include/bootstrap_stats_engine.hpp; exp4/fn_g5_0/src/run_g5_pilot_and_power.cpp",
+      "actual_entrypoint": "exp4/fn_g5_0/src/run_g5_pilot_and_power.cpp:78 -> exp4/fn_g5_0/src/run_g5_pilot_and_power.cpp:181 -> exp4/fn_g5_0/include/bootstrap_stats_engine.hpp:46::studentized_bootstrap_t",
+      "approval_status": "approved_r3_contract",
+      "implementation_status": "partially_implemented_with_defects_in_6010c969",
+      "verification_sample": "On d ~ 0.99*U(0.009,0.011) + 0.01*(-0.99) (E[d]=0, S=20), combined p_comb rule controls Type-I error <= 0.005 whereas unguarded Bootstrap-t falsely rejects >80%.",
+      "target_stage": "Stage5"
+    }
+  ],
+  "validated_evidence_assertions": [
+    {
+      "assertion_id": "VALID-EVID-01-RANK-ONLY-NOT-CLOSURE",
+      "claim_kind": "ranking_utility_only",
+      "evidence_mode": "rank_only",
+      "pre_rank_ast_stream_changed_task": false,
+      "pre_rank_ast_stream_changed_learner": false,
+      "output_consumed": true,
+      "sham_contrast_passed": true,
+      "obl_unity_01_pass": false
+    },
+    {
+      "assertion_id": "VALID-EVID-02-TIMEOUT-NOT-NEG",
+      "claim_kind": "evaluation_outcome_record",
+      "exec_outcome": "timeout",
+      "neg_increment": 0,
+      "semantic_counterexample": false,
+      "history_appended": true,
+      "work_charged_positive": true
+    },
+    {
+      "assertion_id": "VALID-EVID-03-T7-TRUNCATED-INDEPENDENT-DUAL-OPT",
+      "claim_kind": "t7_optimization_certificate",
+      "termination_reason": "DFS_TRUNCATED_4096",
+      "feasible_witness_cost": 200,
+      "verified_lb": 200,
+      "independent_dual_packing_value": 200,
+      "lb_basis": "independent_dual_packing_witness",
+      "claimed_status": "Optimal"
+    },
+    {
+      "assertion_id": "VALID-EVID-04-T7-TRUNCATED-BOUNDED-ONLY",
+      "claim_kind": "t7_optimization_certificate",
+      "termination_reason": "DFS_TRUNCATED_4096",
+      "feasible_witness_cost": 200,
+      "verified_lb": 100,
+      "independent_dual_packing_value": 100,
+      "lb_basis": "independent_dual_packing_witness",
+      "claimed_status": "Bounded"
+    },
+    {
+      "assertion_id": "VALID-EVID-05-ROLLBACK-PREFIX-MONOTONE",
+      "claim_kind": "rollback_transition",
+      "k_restored": true,
+      "a_restored": true,
+      "h0_is_prefix_of_h1": true,
+      "w0": 1500,
+      "w1": 2450
+    }
+  ]
+}
