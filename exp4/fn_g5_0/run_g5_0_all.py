@@ -22,7 +22,7 @@ import pathlib
 import subprocess
 import sys
 
-PINNED_MANIFEST_SHA256 = "3b06faf5830ac82d69c69d7a85c24d397870f0b91172197c4895ddfddca35643"
+PINNED_MANIFEST_SHA256 = "74e49f2dcc8b82012ba7f8b803b48ae50f22cb635b26f7933b7143d9061609ef"
 LEAN_BIN = "/home/yaojunhe/.elan/bin/lean"
 
 
@@ -110,7 +110,7 @@ def run_stage1_checks(
         raise RuntimeError(entry_lock_err)
 
     # Line 113 below is referenced by active_gate in cl_ontology_reuse_manifest.json:
-    for lf in ["dsl_meta_and_fuel_semantics.lean", "kraft_meta_prefix_free_proof.lean"]:
+    for lf in ["dsl_meta_and_fuel_semantics.lean", "kraft_meta_prefix_free_proof.lean", "single_cell_transition_invariants.lean"]:
         run_step(f"Bare Lean: {lf}", [LEAN_BIN, "-DwarningAsError=true", str(exp4_root / "constitution" / lf)], cwd=exp4_root)
 
     if receipt_out:
@@ -129,6 +129,8 @@ def run_stage1_checks(
                 "cl_ontology_reuse_manifest.json": sha256_file(exp4_root / "constitution" / "cl_ontology_reuse_manifest.json"),
                 "protocol_change_audit_ledger.json": sha256_file(exp4_root / "constitution" / "protocol_change_audit_ledger.json"),
                 "cl_four_track_semantics.tsv": sha256_file(exp4_root / "constitution" / "cl_four_track_semantics.tsv"),
+                "single_cell_innate_contract.json": sha256_file(exp4_root / "constitution" / "single_cell_innate_contract.json"),
+                "single_cell_transition_invariants.lean": sha256_file(exp4_root / "constitution" / "single_cell_transition_invariants.lean"),
                 "EXP4_V1_2_1_FROZEN_PROTOCOL.md": sha256_file(exp4_root / "EXP4_V1_2_1_FROZEN_PROTOCOL.md"),
             },
             "stage1_status": "PASS_CONTENT_HASH_ONLY" if content_hash_only else "PASS_DUAL_PINNED",
@@ -139,7 +141,8 @@ def run_stage1_checks(
 def main() -> int:
     ap = argparse.ArgumentParser(description="Exp4 Gate G5-0 Runner")
     ap.add_argument("--stage1-only", action="store_true", help="Run pre-build Stage-1 read-only verification only")
-    ap.add_argument("--stop-after-compile-and-elf-gate", action="store_true", help="Verify pre-build Stage-1 gate, compile all 6 C++ targets, verify Worker ELF gate, and stop before Pilot")
+    ap.add_argument("--single-cell-only", action="store_true", help="Verify pre-build Stage-1 gate, compile & run ASan+Release single-cell genesis probe + static Worker ELF gate")
+    ap.add_argument("--stop-after-compile-and-elf-gate", action="store_true", help="Verify pre-build Stage-1 gate, compile all 8 C++ targets, verify Worker ELF gate, and stop before Pilot")
     ap.add_argument("--exp4-root", default=str(pathlib.Path(__file__).resolve().parent.parent))
     ap.add_argument("--cl-theory-root", default="")
     ap.add_argument("--cl-native-root", default="")
@@ -197,6 +200,11 @@ def main() -> int:
                          "fn_g5_0/src/run_g5_0_verification_and_redteam.cpp", "-ldl", "-o", "fn_g5_0/bin/run_g5_0_verification_and_redteam_asan"]),
         ("pilot_rel", ["g++", "-std=c++20", "-O3", "-mavx2", "-mfma", "-Wall", "-Wextra", "-Werror", "-Ifn_g5_0/include",
                        "fn_g5_0/src/run_g5_pilot_and_power.cpp", "-lpthread", "-o", "fn_g5_0/bin/run_g5_pilot_and_power"]),
+        ("single_cell_rel", ["g++", "-std=c++20", "-O3", "-Wall", "-Wextra", "-Werror", "-Ifn_g5_0/include",
+                             "fn_g5_0/src/run_single_cell_genesis_probe.cpp", "-ldl", "-o", "fn_g5_0/bin/run_single_cell_genesis_probe"]),
+        ("single_cell_asan", ["g++", "-std=c++20", "-O1", "-g", "-fsanitize=address,undefined", "-fno-omit-frame-pointer",
+                              "-Wall", "-Wextra", "-Werror", "-Ifn_g5_0/include",
+                              "fn_g5_0/src/run_single_cell_genesis_probe.cpp", "-ldl", "-o", "fn_g5_0/bin/run_single_cell_genesis_probe_asan"]),
     ]
 
     print("\n=== [Parallel C++20 Compilation (Worker + Release + ASan/UBSan)] ===")
@@ -208,7 +216,7 @@ def main() -> int:
                 print(r.stdout)
                 print(r.stderr)
                 raise RuntimeError(f"Compile failed: {name}")
-    print("PARALLEL_COMPILE_OK (6/6 targets)")
+    print("PARALLEL_COMPILE_OK (8/8 targets)")
 
     # Step 1b: Post-Build, Pre-Execution Static Worker ELF Cleanroom Gate!
     run_step(
@@ -226,6 +234,24 @@ def main() -> int:
 
     if args.stop_after_compile_and_elf_gate:
         print("\nPRE-BUILD AUDIT + PARALLEL COMPILE + WORKER ELF GATE PASSED!")
+        return 0
+
+    run_step("Single-Cell Epistemic Genesis Probe (ASan+UBSan)", [str(bin_dir / "run_single_cell_genesis_probe_asan"), "/tmp/single_cell_asan_report.json"], cwd=exp4_root)
+    run_step("Single-Cell Epistemic Genesis Probe (-O3)", [str(bin_dir / "run_single_cell_genesis_probe"), "FN_Exp4_G5_0_Experiment/phase0_deliverables/SINGLE_CELL_GENESIS_VERIFICATION_REPORT.json"], cwd=exp4_root)
+    pathlib.Path("/tmp/single_cell_asan_report.json").unlink(missing_ok=True)
+
+    if args.single_cell_only:
+        run_stage1_checks(
+            exp4_root=exp4_root,
+            cl_theory_root=args.cl_theory_root,
+            cl_native_root=args.cl_native_root,
+            cl_synth_root=args.cl_synth_root,
+            content_hash_only=args.content_hash_only,
+            require_worker_elf=True,
+            write_audit_json=False,
+            receipt_out=args.receipt_out,
+        )
+        print("\nSINGLE-CELL GENESIS + WORKER ELF + STAGE-1 PROVENANCE GATES PASSED!")
         return 0
 
     run_step("Freeze S03_initial", [str(bin_dir / "build_g5_0_s03"), "FN_Exp4_G5_0_Experiment/phase0_deliverables/S03_initial"], cwd=exp4_root)

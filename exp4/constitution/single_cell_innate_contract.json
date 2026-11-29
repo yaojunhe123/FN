@@ -1,0 +1,59 @@
+{
+  "schema_version": "FN-Exp4-SingleCell-InnateContract-v1",
+  "scope_and_approval_boundary": {
+    "replaces_formal_frozen_protocol": false,
+    "formal_frozen_protocol_status": "UNCHANGED_REQUIRES_INDEPENDENT_APPROVAL",
+    "formal_blind_run_status": "NOT_STARTED_AWAITING_APPROVAL",
+    "baseline_stage1_commit_preserved": "dad5f7bdde0cea42f247e782d174c902bd0ff8d0",
+    "implementation_scope": "Isolated minimal single-cell genesis kernel (exp4/fn_g5_0/include/single_cell_core.hpp) and 4-scenario engineering closure verification (exp4/fn_g5_0/src/run_single_cell_genesis_probe.cpp)"
+  },
+  "cell_state_tuple": {
+    "tuple_notation": "C_t = (P_t, G_t, Q_t, H_t, W_t, U_t)",
+    "P_t": "Perceptual store containing current context sensory episodes, lifetime sensory archive (never deleted), and concrete structural formation trace episodes",
+    "G_t": "Unified persistent ProgObj pool (empty at birth: G_0 = []; addressed strictly by immutable organ_id >= 1)",
+    "Q_t": "Provisional observational partition (initial chaos bucket pi_0(x) = 0 marked proved_mathematical_quotient = false; dormant equivalent ASTs retained per fiber)",
+    "H_t": "Append-only practice and structural variation event sequence (H_0 is strictly a prefix of H_1 across all commits, timeouts, and rollbacks)",
+    "W_t": "Irreversible dual resource ledger (deterministic L_alg vm_ticks/ast_meta_ops/nodes_checked + physical L_phys cpu_time_ns/wall_clock_ns + separate observer_cpu_ns)",
+    "U_t": "Unsatisfied epistemic obligations (populated on UnknownPrediction, ActiveMismatch, and StateCollision; local fixed point requires U_t == empty AND active_neg_pole == 0 AND no unresolved work tension)"
+  },
+  "publicly_registered_innate_capabilities": {
+    "innate_comparison_relation": {
+      "registered_relations": ["exact_carrier_equality_eq"],
+      "excluded_priors": [
+        "euclidean_nearest_neighbor_distance",
+        "predefined_parity_predicates",
+        "hardcoded_modulus_tables_17_53_97"
+      ],
+      "initial_partition_semantics": "ChaosUndifferentiated bucket pi_0(x) = 0 is a transient unsplit perceptual classification (proved_mathematical_quotient = false), never treated as a certified mathematical congruence."
+    },
+    "sensory_constant_derivation_rule": {
+      "anchor_selection": "First two distinct sensory episodes (x0, y0) and (x1, y1) in active context P_t",
+      "allowed_operations": ["Sub", "Add", "Div", "Mul", "Mod"],
+      "max_derivation_depth": 2,
+      "max_derived_constants": 24,
+      "billing_rule": "1 deterministic FuelStack tick charged per seed load and per binary Alu2 trial",
+      "excluded_priors": [
+        "arbitrary_ungrounded_constant_grids_minus2_to_16",
+        "prewritten_slope_intercept_formulas",
+        "precomputed_finite_difference_tables"
+      ]
+    },
+    "state_transition_rule_nu": {
+      "fixed_point_guard": "Zero structural generation when U_t == empty AND active_neg_pole == 0 AND Q.buckets.size() <= point_bucket_tension_limit (default 2)",
+      "stage_nu_A_learned_constructors": "Scan active higher-order ProgObj entries in G_t in ascending birth organ_id order under bounded speculative quota (1/2 of remaining step fuel); execute via CallOrgan(organ_id) on (x0, y0, x1, y1) and emit valid constructed ProgObj handles into PreRankConstructedAstStream",
+      "stage_nu_B_base_primitive_stepper": "Deterministic size-lexicographic bottom-up composition (size 1 atoms: Var(0), legal sequential lag Var(1) ONLY if single-variable collision x_i == x_j && y_i != y_j occurred in P_t, active Order-0 CallOrgan, and sensory-derived Lit(c); sizes 3..5 binary Alu2 over [Add, Sub, Mul, Div, Mod]) with observational signature fiber grouping",
+      "stage_nu_C_trace_sublation": "When >= 2 concrete FormationTraceEpisodes exist in P_t, invoke innate AntiUnifyRaw on their recorded constructor ProgObj traces; commit to G_t ONLY if closed (0 unbound holes), replay-verified on historical episodes, call-graph valid, and strictly lower in replay_ticks + kraft_bits/32 than raw discovery ticks",
+      "timeout_and_rollback_rule": "On FuelStack exhaustion or unresolved identifiability, restore G_t to exact pre-step snapshot, retain U_t open, append event to H_t, charge actual spent_ticks > 0 to W_t, and keep semantic_counterexample = false (neg_increment = 0)"
+    },
+    "legal_degree_of_freedom_expansion": {
+      "allowed_sources": ["sequential_sensory_lag_x_prev_from_own_P_t"],
+      "forbidden_sources": ["oracle_injected_hidden_velocity_or_unobserved_latent_state"],
+      "unidentifiable_collision_behavior": "If (x_t, x_{t-1}) still collides on P_t due to unobserved external state, commit zero structures (G_t unchanged) and retain Unknown / StateCollision obligation in U_t"
+    },
+    "post_hoc_observer_separation": {
+      "kernel_contains_level_branches": false,
+      "observer_namespace": "fn_exp4::single_cell_observer",
+      "levels_0_to_4_role": "Strictly external post-hoc classification of observed trajectory and sham-controlled ablation evidence; stripping ObservationShellConfig leaves deterministic logical digest bit-for-bit identical"
+    }
+  }
+}

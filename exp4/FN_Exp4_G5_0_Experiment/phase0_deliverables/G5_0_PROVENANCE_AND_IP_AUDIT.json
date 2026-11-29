@@ -5,7 +5,7 @@
   "historical_tsv_evidence_source": "FIXED_GIT_COMMIT_OBJECTS",
   "exp4_live_worktree_reports_updated_vs_6010c969": [],
   "worker_elf_status": "DEFERRED_TO_POST_BUILD_GATE",
-  "files_scanned": 60,
+  "files_scanned": 65,
   "non_exp4_diff_empty": true,
   "non_exp4_four_way_checks": {
     "base_to_head": true,
@@ -14,7 +14,7 @@
     "untracked_all": true,
     "untracked_exclude_standard": true
   },
-  "pinned_manifest_sha256": "3b06faf5830ac82d69c69d7a85c24d397870f0b91172197c4895ddfddca35643",
+  "pinned_manifest_sha256": "74e49f2dcc8b82012ba7f8b803b48ae50f22cb635b26f7933b7143d9061609ef",
   "stage1_deliverables_verified": {
     "cl_ontology_reuse_manifest": true,
     "protocol_change_audit_ledger": true,

@@ -37,7 +37,7 @@ EXP4_START_COMMIT = "6010c96976eb14624b9354f7bc12631a5a8a4067"
 EXPECTED_CL_THEORY_HEAD = "aba445b86984ff45ea7589ad086be3923741b698"
 EXPECTED_CL_THEORY_TREE = "84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144"
 
-PINNED_MANIFEST_SHA256 = "3b06faf5830ac82d69c69d7a85c24d397870f0b91172197c4895ddfddca35643"
+PINNED_MANIFEST_SHA256 = "74e49f2dcc8b82012ba7f8b803b48ae50f22cb635b26f7933b7143d9061609ef"
 
 REQUIRED_MANIFEST_KEYS = [
     "EXP4_V1_2_1_FROZEN_PROTOCOL.md",
@@ -48,6 +48,8 @@ REQUIRED_MANIFEST_KEYS = [
     "constitution/kraft_meta_prefix_free_proof.lean",
     "constitution/protocol_change_audit_ledger.json",
     "constitution/protocol_g5_0_locked.json",
+    "constitution/single_cell_innate_contract.json",
+    "constitution/single_cell_transition_invariants.lean",
     "held_out_sealed_vault/sealed_6families_commitment.json",
 ]
 
@@ -574,6 +576,9 @@ def register_and_validate_practice_outcome(rec: dict, canonical_enum: dict) -> l
     hist_ok = rec.get("history_appended")
     work_ok = rec.get("work_charged_positive")
 
+    if not is_strict_bool(sem_ce):
+        errs.append(f"EVIDENCE_RULE_VIOLATION:OUTCOME_COUNTEREXAMPLE_FLAG_MISMATCH:{aid}:non_bool_semantic_counterexample={sem_ce!r}")
+
     if has_explicit_ticks:
         if not is_strict_bool(work_ok) or work_ok != (spent_ticks_val > 0):
             errs.append(
@@ -581,9 +586,16 @@ def register_and_validate_practice_outcome(rec: dict, canonical_enum: dict) -> l
             )
 
     if involves_timeout:
-        if (not is_strict_int(neg_inc)) or neg_inc != 0 or (not is_strict_int(pos_inc)) or pos_inc != 0 or sem_ce is True:
+        if (
+            (not is_strict_int(neg_inc))
+            or neg_inc != 0
+            or (not is_strict_int(pos_inc))
+            or pos_inc != 0
+            or (not is_strict_bool(sem_ce))
+            or sem_ce is not False
+        ):
             errs.append(f"EVIDENCE_RULE_VIOLATION:TIMEOUT_RECORDED_AS_SEMANTIC_COUNTEREXAMPLE:{aid}")
-        if hist_ok is not True or work_ok is not True or (not has_explicit_ticks) or spent_ticks_val <= 0:
+        if (not is_strict_bool(hist_ok)) or hist_ok is not True or (not is_strict_bool(work_ok)) or work_ok is not True or (not has_explicit_ticks) or spent_ticks_val <= 0:
             errs.append(f"EVIDENCE_RULE_VIOLATION:TIMEOUT_DROPPED_HISTORY_OR_WORK:{aid}")
 
     if not isinstance(exec_st, str) or not exec_st.strip():
@@ -602,19 +614,19 @@ def register_and_validate_practice_outcome(rec: dict, canonical_enum: dict) -> l
     if spec.get("forbid_trap_tag") and trap_tg not in (None, ""):
         errs.append(f"EVIDENCE_RULE_VIOLATION:OUTCOME_FORBIDDEN_TRAP_TAG:{aid}:{canonical_name}:trap_tag={trap_tg!r}")
 
-    if canonical_name == "ResourceTimeoutOrFuelExhausted":
-        if trap_tg not in (None, "") and trap_tg not in timeout_statuses:
-            errs.append(f"EVIDENCE_RULE_VIOLATION:OUTCOME_EXEC_STATUS_CONFLICT:{aid}:{canonical_name}:trap_tag={trap_tg!r}")
-        return errs
-
     if (not is_strict_int(pos_inc)) or (not is_strict_int(neg_inc)) or pos_inc != spec["pos_increment"] or neg_inc != spec["neg_increment"]:
         errs.append(f"EVIDENCE_RULE_VIOLATION:OUTCOME_POLE_INCREMENT_MISMATCH:{aid}:{canonical_name}:pos={pos_inc!r}:neg={neg_inc!r}")
     if (not is_strict_bool(sem_ce)) or sem_ce != bool(spec["semantic_counterexample"]):
         errs.append(f"EVIDENCE_RULE_VIOLATION:OUTCOME_COUNTEREXAMPLE_FLAG_MISMATCH:{aid}:{canonical_name}")
-    if spec.get("requires_history_append") and hist_ok is not True:
+    if spec.get("requires_history_append") and ((not is_strict_bool(hist_ok)) or hist_ok is not True):
         errs.append(f"EVIDENCE_RULE_VIOLATION:OUTCOME_HISTORY_NOT_APPENDED:{aid}:{canonical_name}")
-    if spec.get("requires_positive_work_charge") and (work_ok is not True or (not has_explicit_ticks) or spent_ticks_val <= 0):
+    if spec.get("requires_positive_work_charge") and ((not is_strict_bool(work_ok)) or work_ok is not True or (not has_explicit_ticks) or spent_ticks_val <= 0):
         errs.append(f"EVIDENCE_RULE_VIOLATION:OUTCOME_POSITIVE_WORK_NOT_CHARGED:{aid}:{canonical_name}")
+
+    if canonical_name == "ResourceTimeoutOrFuelExhausted":
+        if trap_tg not in (None, "") and trap_tg not in timeout_statuses:
+            errs.append(f"EVIDENCE_RULE_VIOLATION:OUTCOME_EXEC_STATUS_CONFLICT:{aid}:{canonical_name}:trap_tag={trap_tg!r}")
+        return errs
 
     if spec.get("requires_exec_ok") and exec_st != "Ok":
         errs.append(f"EVIDENCE_RULE_VIOLATION:OUTCOME_REQUIRES_EXEC_OK:{aid}:{canonical_name}")
@@ -1393,7 +1405,12 @@ def run_audit(args: argparse.Namespace) -> tuple[int, dict]:
             ep = ce.get("actual_entrypoint", "")
             if not app_st or not imp_st:
                 violations.append(f"LEDGER_MISSING_SPLIT_STATUS:{cid}")
-            if imp_st in {"implemented_and_verified_in_6010c969", "implemented_in_stage1", "partially_implemented_with_defects_in_6010c969"}:
+            if imp_st in {
+                "implemented_and_verified_in_6010c969",
+                "implemented_in_stage1",
+                "implemented_in_single_cell_stage",
+                "partially_implemented_with_defects_in_6010c969",
+            }:
                 if ep.startswith("NONE") or "->" not in ep:
                     violations.append(f"IMPLEMENTED_ENTRY_MISSING_CALLCHAIN:{cid}:{ep}")
                 else:
