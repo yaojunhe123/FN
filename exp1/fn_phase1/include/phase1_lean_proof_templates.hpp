@@ -494,7 +494,8 @@ inline std::string synthesize_bare_lean_proof_for_task(
             int32_t c_m997 = org.ast.nodes[static_cast<size_t>(c_mod)].ch[1];
             int32_t c_ss = org.ast.nodes[static_cast<size_t>(c_tot)].ch[0];
             int32_t c_ip1 = org.ast.nodes[static_cast<size_t>(c_tot)].ch[1];
-            int32_t c_vs = org.ast.nodes[static_cast<size_t>(c_ss)].ch[0];
+            int32_t c_vs0 = org.ast.nodes[static_cast<size_t>(c_ss)].ch[0];
+            int32_t c_vs1 = org.ast.nodes[static_cast<size_t>(c_ss)].ch[1];
             int32_t c_vi = org.ast.nodes[static_cast<size_t>(c_ip1)].ch[0];
             int32_t c_l1 = org.ast.nodes[static_cast<size_t>(c_ip1)].ch[1];
             os << "  have hrg := " << pfx << "_t01_range done\n"
@@ -505,13 +506,13 @@ inline std::string synthesize_bare_lean_proof_for_task(
                << "  have ha128 : inI128 ((done : Int) + 1 + 1) = true := " << pfx << "_inI128_bounds 0 1000 (by omega) (by omega) rfl rfl\n"
                << "  have ht128 : inI128 (specT01NonlinearMod997 done * specT01NonlinearMod997 done + ((done : Int) + 1 + 1)) = true :=\n"
                << "    " << pfx << "_inI128_bounds 0 (996 * 996 + 1000) (by omega) (by omega) rfl rfl\n"
-               << "  have hvs0 : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_vs << " e (4 + 10 * done + 4) 20 = .ok (Value.scalar (specT01NonlinearMod997 done), 4 + 10 * done + 5) :=\n"
-               << "    " << pfx << "_step_var " << c_vs << " 3 e (4 + 10 * done + 4) 19 (Value.scalar (specT01NonlinearMod997 done)) (by omega) hv3 hs3 " << pfx << "_n" << c_vs << "\n"
-               << "  have hvs1 : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_vs << " e (4 + 10 * done + 5) 20 = .ok (Value.scalar (specT01NonlinearMod997 done), 4 + 10 * done + 6) :=\n"
-               << "    " << pfx << "_step_var " << c_vs << " 3 e (4 + 10 * done + 5) 19 (Value.scalar (specT01NonlinearMod997 done)) (by omega) hv3 hs3 " << pfx << "_n" << c_vs << "\n"
+               << "  have hvs0 : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_vs0 << " e (4 + 10 * done + 4) 20 = .ok (Value.scalar (specT01NonlinearMod997 done), 4 + 10 * done + 5) :=\n"
+               << "    " << pfx << "_step_var " << c_vs0 << " 3 e (4 + 10 * done + 4) 19 (Value.scalar (specT01NonlinearMod997 done)) (by omega) hv3 hs3 " << pfx << "_n" << c_vs0 << "\n"
+               << "  have hvs1 : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_vs1 << " e (4 + 10 * done + 5) 20 = .ok (Value.scalar (specT01NonlinearMod997 done), 4 + 10 * done + 6) :=\n"
+               << "    " << pfx << "_step_var " << c_vs1 << " 3 e (4 + 10 * done + 5) 19 (Value.scalar (specT01NonlinearMod997 done)) (by omega) hv3 hs3 " << pfx << "_n" << c_vs1 << "\n"
                << "  have hss : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_ss << " e (4 + 10 * done + 3) 21 =\n"
                << "      .ok (Value.scalar (specT01NonlinearMod997 done * specT01NonlinearMod997 done), 4 + 10 * done + 6) :=\n"
-               << "    " << pfx << "_step_alu2 " << c_ss << " " << c_vs << " " << c_vs << " 2 .mul e (4 + 10 * done + 3) (4 + 10 * done + 5) (4 + 10 * done + 6) 20 _ _ _ (by omega) "
+               << "    " << pfx << "_step_alu2 " << c_ss << " " << c_vs0 << " " << c_vs1 << " 2 .mul e (4 + 10 * done + 3) (4 + 10 * done + 5) (4 + 10 * done + 6) 20 _ _ _ (by omega) "
                << pfx << "_n" << c_ss << " rfl hvs0 hvs1 (" << pfx << "_mul_ok _ _ hm128)\n"
                << "  have hvi : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_vi << " e (4 + 10 * done + 7) 20 = .ok (Value.scalar ((done : Int) + 1), 4 + 10 * done + 8) :=\n"
                << "    " << pfx << "_step_var " << c_vi << " 2 e (4 + 10 * done + 7) 19 (Value.scalar ((done : Int) + 1)) (by omega) hv2 hs2 " << pfx << "_n" << c_vi << "\n"
@@ -622,6 +623,7 @@ inline std::string synthesize_bare_lean_proof_for_task(
         const auto& fr = org.ast.nodes[static_cast<size_t>(org.ast.root)];
         int32_t c_sel = fr.ch[3];
         int32_t c_lt = org.ast.nodes[static_cast<size_t>(c_sel)].ch[0];
+        int32_t c_x13_t = org.ast.nodes[static_cast<size_t>(c_sel)].ch[1];
         int32_t c_vs_s = org.ast.nodes[static_cast<size_t>(c_sel)].ch[2];
         int32_t c_x13 = org.ast.nodes[static_cast<size_t>(c_lt)].ch[0];
         int32_t c_vs = org.ast.nodes[static_cast<size_t>(c_lt)].ch[1];
@@ -629,6 +631,10 @@ inline std::string synthesize_bare_lean_proof_for_task(
         int32_t c_l13 = org.ast.nodes[static_cast<size_t>(c_x13)].ch[1];
         int32_t c_vi = org.ast.nodes[static_cast<size_t>(c_mul7)].ch[0];
         int32_t c_l7 = org.ast.nodes[static_cast<size_t>(c_mul7)].ch[1];
+        int32_t c_mul7_t = org.ast.nodes[static_cast<size_t>(c_x13_t)].ch[0];
+        int32_t c_l13_t = org.ast.nodes[static_cast<size_t>(c_x13_t)].ch[1];
+        int32_t c_vi_t = org.ast.nodes[static_cast<size_t>(c_mul7_t)].ch[0];
+        int32_t c_l7_t = org.ast.nodes[static_cast<size_t>(c_mul7_t)].ch[1];
         os << "private def " << pfx << "Prev : Nat → Int\n"
            << "  | 0 => 13\n"
            << "  | n + 1 => specT02NonconvexXorMin n\n\n"
@@ -667,18 +673,18 @@ inline std::string synthesize_bare_lean_proof_for_task(
            << "    | zero => decide\n"
            << "    | succ m => rfl\n"
            << "  by_cases hcond : bitXor128 ((done : Int) * 7) 13 < " << pfx << "Prev done\n"
-           << "  · have hvi2 : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_vi << " e (tk + 11) 20 = .ok (Value.scalar (done : Int), tk + 12) :=\n"
-           << "      " << pfx << "_step_var " << c_vi << " 2 e (tk + 11) 19 (Value.scalar (done : Int)) (by omega) hv2 hs2 " << pfx << "_n" << c_vi << "\n"
-           << "    have hl7_2 : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_l7 << " e (tk + 12) 20 = .ok (Value.scalar 7, tk + 13) :=\n"
-           << "      " << pfx << "_step_lit " << c_l7 << " 7 e (tk + 12) 19 (by omega) " << pfx << "_n" << c_l7 << "\n"
-           << "    have hm7_2 : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_mul7 << " e (tk + 10) 21 = .ok (Value.scalar ((done : Int) * 7), tk + 13) :=\n"
-           << "      " << pfx << "_step_alu2 " << c_mul7 << " " << c_vi << " " << c_l7 << " 2 .mul e (tk + 10) (tk + 12) (tk + 13) 20 _ _ _ (by omega) "
-           << pfx << "_n" << c_mul7 << " rfl hvi2 hl7_2 (" << pfx << "_mul_ok _ _ hm128)\n"
-           << "    have hl13_2 : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_l13 << " e (tk + 13) 21 = .ok (Value.scalar 13, tk + 14) :=\n"
-           << "      " << pfx << "_step_lit " << c_l13 << " 13 e (tk + 13) 20 (by omega) " << pfx << "_n" << c_l13 << "\n"
-           << "    have hx13_2 : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_x13 << " e (tk + 9) 22 = .ok (Value.scalar (bitXor128 ((done : Int) * 7) 13), tk + 14) :=\n"
-           << "      " << pfx << "_step_alu2 " << c_x13 << " " << c_mul7 << " " << c_l13 << " 6 .bitXor e (tk + 9) (tk + 13) (tk + 14) 21 _ _ _ (by omega) "
-           << pfx << "_n" << c_x13 << " rfl hm7_2 hl13_2 (" << pfx << "_xor_ok _ _)\n"
+           << "  · have hvi2 : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_vi_t << " e (tk + 11) 20 = .ok (Value.scalar (done : Int), tk + 12) :=\n"
+           << "      " << pfx << "_step_var " << c_vi_t << " 2 e (tk + 11) 19 (Value.scalar (done : Int)) (by omega) hv2 hs2 " << pfx << "_n" << c_vi_t << "\n"
+           << "    have hl7_2 : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_l7_t << " e (tk + 12) 20 = .ok (Value.scalar 7, tk + 13) :=\n"
+           << "      " << pfx << "_step_lit " << c_l7_t << " 7 e (tk + 12) 19 (by omega) " << pfx << "_n" << c_l7_t << "\n"
+           << "    have hm7_2 : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_mul7_t << " e (tk + 10) 21 = .ok (Value.scalar ((done : Int) * 7), tk + 13) :=\n"
+           << "      " << pfx << "_step_alu2 " << c_mul7_t << " " << c_vi_t << " " << c_l7_t << " 2 .mul e (tk + 10) (tk + 12) (tk + 13) 20 _ _ _ (by omega) "
+           << pfx << "_n" << c_mul7_t << " rfl hvi2 hl7_2 (" << pfx << "_mul_ok _ _ hm128)\n"
+           << "    have hl13_2 : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_l13_t << " e (tk + 13) 21 = .ok (Value.scalar 13, tk + 14) :=\n"
+           << "      " << pfx << "_step_lit " << c_l13_t << " 13 e (tk + 13) 20 (by omega) " << pfx << "_n" << c_l13_t << "\n"
+           << "    have hx13_2 : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_x13_t << " e (tk + 9) 22 = .ok (Value.scalar (bitXor128 ((done : Int) * 7) 13), tk + 14) :=\n"
+           << "      " << pfx << "_step_alu2 " << c_x13_t << " " << c_mul7_t << " " << c_l13_t << " 6 .bitXor e (tk + 9) (tk + 13) (tk + 14) 21 _ _ _ (by omega) "
+           << pfx << "_n" << c_x13_t << " rfl hm7_2 hl13_2 (" << pfx << "_xor_ok _ _)\n"
            << "    refine ⟨tk + 14, by omega, ?_⟩\n"
            << "    unfold " << pfx << "Step\n"
            << "    change evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_sel << " e (tk + 1) 23 = _\n"
@@ -941,10 +947,11 @@ inline std::string synthesize_bare_lean_proof_for_task(
     }
 
     // Family 4: Generic Straight-Line Var(0)/Lit/Alu2 Arithmetic & Period-Fold DAGs
-    if (spec.task_spec_id == "P1_CF01_OPT" || spec.task_spec_id == "P1_CF02_OPT" ||
-        spec.task_spec_id == "P1_CF03_OPT" || spec.task_spec_id == "P1_U03_CUBIC_TELE" ||
-        spec.task_spec_id == "P1_S04D_EMP" || spec.task_spec_id == "P1_S04D_OPT" ||
-        spec.task_spec_id == "P1_CF05_OPT" || spec.task_spec_id == "P1_U04_MOD16_PERIOD") {
+    if ((spec.task_spec_id == "P1_CF01_OPT" || spec.task_spec_id == "P1_CF02_OPT" ||
+         spec.task_spec_id == "P1_CF03_OPT" || spec.task_spec_id == "P1_U03_CUBIC_TELE" ||
+         spec.task_spec_id == "P1_S04D_EMP" || spec.task_spec_id == "P1_S04D_OPT" ||
+         spec.task_spec_id == "P1_CF05_OPT" || spec.task_spec_id == "P1_U04_MOD16_PERIOD") &&
+        org.ast.root >= 0 && org.ast.nodes[static_cast<size_t>(org.ast.root)].op != AstOp::ForRange) {
         std::ostringstream body;
         body << "theorem " << thm_name_out << " (k : Nat) (hk : " << dom_guard << ") :\n"
              << "    evalProgram " << odef << " [(k : Int)] [] phase1Organs " << tick_bound
@@ -977,12 +984,18 @@ inline std::string synthesize_bare_lean_proof_for_task(
                 safe_lo_prf = "(by rw [← hcl]; exact " + info.lo_fact + ")";
                 safe_hi_prf = "(by rw [← hcl]; exact " + info.hi_fact + ")";
             } else if (spec.task_spec_id == "P1_CF03_OPT") {
-                body << "  have hcl : " << info.lean_expr << " = specCF03TeleDiff k := (specCF03TeleDiff_closed k).symm\n";
+                body << "  have hcl : " << info.lean_expr << " = specCF03TeleDiff k := by\n"
+                     << "    rw [specCF03TeleDiff_closed]\n"
+                     << "    repeat first | rw [Int.mul_add] | rw [Int.add_mul] | rw [Int.mul_one] | rw [Int.one_mul] | rw [Int.mul_assoc]\n"
+                     << "    omega\n";
                 root_rw = "  rw [hcl] at " + info.fact_name + "\n";
                 safe_lo_prf = "(by rw [← hcl]; exact " + info.lo_fact + ")";
                 safe_hi_prf = "(by rw [← hcl]; exact " + info.hi_fact + ")";
             } else if (spec.task_spec_id == "P1_U03_CUBIC_TELE") {
-                body << "  have hcl : " << info.lean_expr << " = specU03CubicTeleDiff k := (specU03CubicTeleDiff_closed k).symm\n";
+                body << "  have hcl : " << info.lean_expr << " = specU03CubicTeleDiff k := by\n"
+                     << "    rw [specU03CubicTeleDiff_closed]\n"
+                     << "    repeat first | rw [Int.mul_add] | rw [Int.add_mul] | rw [Int.mul_one] | rw [Int.one_mul] | rw [Int.mul_assoc]\n"
+                     << "    omega\n";
                 root_rw = "  rw [hcl] at " + info.fact_name + "\n";
                 safe_lo_prf = "(by rw [← hcl]; exact " + info.lo_fact + ")";
                 safe_hi_prf = "(by rw [← hcl]; exact " + info.hi_fact + ")";
@@ -997,7 +1010,7 @@ inline std::string synthesize_bare_lean_proof_for_task(
             } else if (spec.task_spec_id == "P1_CF05_OPT") {
                 body << "  have htri := specCF01TriSum_closed (k % 8)\n"
                      << "  have hcl : " << info.lean_expr << " = specCF05PeriodMod8 k := by\n"
-                     << "    rw [htri, (specCF05PeriodMod8_closed k).symm]\n";
+                     << "    rw [htri, specCF05PeriodMod8_closed k]; omega\n";
                 safe_max_str = lean_tpl_detail::i128_to_str(info.hi);
                 root_rw = "  rw [hcl] at " + info.fact_name + "\n";
                 safe_lo_prf = "(by rw [← hcl]; exact " + info.lo_fact + ")";
@@ -1005,7 +1018,7 @@ inline std::string synthesize_bare_lean_proof_for_task(
             } else if (spec.task_spec_id == "P1_U04_MOD16_PERIOD") {
                 body << "  have htri := specCF01TriSum_closed (k % 16)\n"
                      << "  have hcl : " << info.lean_expr << " = specU04Mod16PeriodSum k := by\n"
-                     << "    rw [htri, (specU04Mod16PeriodSum_closed k).symm]\n";
+                     << "    rw [htri, specU04Mod16PeriodSum_closed k]; omega\n";
                 safe_max_str = lean_tpl_detail::i128_to_str(info.hi);
                 root_rw = "  rw [hcl] at " + info.fact_name + "\n";
                 safe_lo_prf = "(by rw [← hcl]; exact " + info.lo_fact + ")";
@@ -1023,9 +1036,10 @@ inline std::string synthesize_bare_lean_proof_for_task(
         }
     }
 
-    // Family 5a: Inductive Scalar ForRange Loops (`CF01_EMP`, `CF02_EMP`, `CF03_EMP`, `CF05_EMP`)
+    // Family 5a: Inductive Scalar ForRange Loops (`CF01_EMP`, `CF02_EMP`, `CF03_EMP`, `CF05_EMP`, `S04D_EMP`)
     if (spec.task_spec_id == "P1_CF01_EMP" || spec.task_spec_id == "P1_CF02_EMP" ||
-        spec.task_spec_id == "P1_CF03_EMP" || spec.task_spec_id == "P1_CF05_EMP") {
+        spec.task_spec_id == "P1_CF03_EMP" || spec.task_spec_id == "P1_CF05_EMP" ||
+        spec.task_spec_id == "P1_S04D_EMP") {
         const auto& fr = org.ast.nodes[static_cast<size_t>(org.ast.root)];
         if (fr.op == AstOp::ForRange) {
             const uint64_t step_ticks = (spec.task_spec_id == "P1_CF01_EMP") ? 4ULL :
@@ -1104,9 +1118,14 @@ inline std::string synthesize_bare_lean_proof_for_task(
                 int32_t c_df = org.ast.nodes[static_cast<size_t>(c_step)].ch[1];
                 int32_t c_sq1 = org.ast.nodes[static_cast<size_t>(c_df)].ch[0];
                 int32_t c_sq0 = org.ast.nodes[static_cast<size_t>(c_df)].ch[1];
-                int32_t c_ip1 = org.ast.nodes[static_cast<size_t>(c_sq1)].ch[0];
-                int32_t c_vi = org.ast.nodes[static_cast<size_t>(c_sq0)].ch[0];
-                int32_t c_l1 = org.ast.nodes[static_cast<size_t>(c_ip1)].ch[1];
+                int32_t c_ip1A = org.ast.nodes[static_cast<size_t>(c_sq1)].ch[0];
+                int32_t c_ip1B = org.ast.nodes[static_cast<size_t>(c_sq1)].ch[1];
+                int32_t c_viA = org.ast.nodes[static_cast<size_t>(c_ip1A)].ch[0];
+                int32_t c_l1A = org.ast.nodes[static_cast<size_t>(c_ip1A)].ch[1];
+                int32_t c_viB = org.ast.nodes[static_cast<size_t>(c_ip1B)].ch[0];
+                int32_t c_l1B = org.ast.nodes[static_cast<size_t>(c_ip1B)].ch[1];
+                int32_t c_vi0 = org.ast.nodes[static_cast<size_t>(c_sq0)].ch[0];
+                int32_t c_vi1 = org.ast.nodes[static_cast<size_t>(c_sq0)].ch[1];
                 os << "  have hcl_d := specCF03TeleDiff_closed done\n"
                    << "  have he2 : ((done : Int) + 1 + 1) = (done : Int) + 2 := by omega\n"
                    << "  have hsq_nn : 0 ≤ ((done : Int) + 1) * ((done : Int) + 1) := Int.mul_nonneg (by omega) (by omega)\n"
@@ -1122,31 +1141,31 @@ inline std::string synthesize_bare_lean_proof_for_task(
                    << "    " << pfx << "_inI128_bounds (-4004001) 8030000 (by rw [hcl_d, he2]; omega) (by rw [hcl_d, he2]; omega) rfl rfl\n"
                    << "  have hvs : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_vs << " e (4 + 14 * done + 2) 22 = .ok (Value.scalar (specCF03TeleDiff done), 4 + 14 * done + 3) :=\n"
                    << "    " << pfx << "_step_var " << c_vs << " 3 e (4 + 14 * done + 2) 21 (Value.scalar (specCF03TeleDiff done)) (by omega) hv3 hs3 " << pfx << "_n" << c_vs << "\n"
-                   << "  have hviA : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_vi << " e (4 + 14 * done + 6) 19 = .ok (Value.scalar ((done : Int) + 1), 4 + 14 * done + 7) :=\n"
-                   << "    " << pfx << "_step_var " << c_vi << " 2 e (4 + 14 * done + 6) 18 (Value.scalar ((done : Int) + 1)) (by omega) hv2 hs2 " << pfx << "_n" << c_vi << "\n"
-                   << "  have hl1A : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_l1 << " e (4 + 14 * done + 7) 19 = .ok (Value.scalar 1, 4 + 14 * done + 8) :=\n"
-                   << "    " << pfx << "_step_lit " << c_l1 << " 1 e (4 + 14 * done + 7) 18 (by omega) " << pfx << "_n" << c_l1 << "\n"
-                   << "  have hipA : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_ip1 << " e (4 + 14 * done + 5) 20 = .ok (Value.scalar (((done : Int) + 1) + 1), 4 + 14 * done + 8) :=\n"
-                   << "    " << pfx << "_step_alu2 " << c_ip1 << " " << c_vi << " " << c_l1 << " 0 .add e (4 + 14 * done + 5) (4 + 14 * done + 7) (4 + 14 * done + 8) 19 _ _ _ (by omega) "
-                   << pfx << "_n" << c_ip1 << " rfl hviA hl1A (" << pfx << "_add_ok _ _ hi128_1)\n"
-                   << "  have hviB : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_vi << " e (4 + 14 * done + 9) 19 = .ok (Value.scalar ((done : Int) + 1), 4 + 14 * done + 10) :=\n"
-                   << "    " << pfx << "_step_var " << c_vi << " 2 e (4 + 14 * done + 9) 18 (Value.scalar ((done : Int) + 1)) (by omega) hv2 hs2 " << pfx << "_n" << c_vi << "\n"
-                   << "  have hl1B : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_l1 << " e (4 + 14 * done + 10) 19 = .ok (Value.scalar 1, 4 + 14 * done + 11) :=\n"
-                   << "    " << pfx << "_step_lit " << c_l1 << " 1 e (4 + 14 * done + 10) 18 (by omega) " << pfx << "_n" << c_l1 << "\n"
-                   << "  have hipB : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_ip1 << " e (4 + 14 * done + 8) 20 = .ok (Value.scalar (((done : Int) + 1) + 1), 4 + 14 * done + 11) :=\n"
-                   << "    " << pfx << "_step_alu2 " << c_ip1 << " " << c_vi << " " << c_l1 << " 0 .add e (4 + 14 * done + 8) (4 + 14 * done + 10) (4 + 14 * done + 11) 19 _ _ _ (by omega) "
-                   << pfx << "_n" << c_ip1 << " rfl hviB hl1B (" << pfx << "_add_ok _ _ hi128_1)\n"
+                   << "  have hviA : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_viA << " e (4 + 14 * done + 6) 19 = .ok (Value.scalar ((done : Int) + 1), 4 + 14 * done + 7) :=\n"
+                   << "    " << pfx << "_step_var " << c_viA << " 2 e (4 + 14 * done + 6) 18 (Value.scalar ((done : Int) + 1)) (by omega) hv2 hs2 " << pfx << "_n" << c_viA << "\n"
+                   << "  have hl1A : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_l1A << " e (4 + 14 * done + 7) 19 = .ok (Value.scalar 1, 4 + 14 * done + 8) :=\n"
+                   << "    " << pfx << "_step_lit " << c_l1A << " 1 e (4 + 14 * done + 7) 18 (by omega) " << pfx << "_n" << c_l1A << "\n"
+                   << "  have hipA : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_ip1A << " e (4 + 14 * done + 5) 20 = .ok (Value.scalar (((done : Int) + 1) + 1), 4 + 14 * done + 8) :=\n"
+                   << "    " << pfx << "_step_alu2 " << c_ip1A << " " << c_viA << " " << c_l1A << " 0 .add e (4 + 14 * done + 5) (4 + 14 * done + 7) (4 + 14 * done + 8) 19 _ _ _ (by omega) "
+                   << pfx << "_n" << c_ip1A << " rfl hviA hl1A (" << pfx << "_add_ok _ _ hi128_1)\n"
+                   << "  have hviB : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_viB << " e (4 + 14 * done + 9) 19 = .ok (Value.scalar ((done : Int) + 1), 4 + 14 * done + 10) :=\n"
+                   << "    " << pfx << "_step_var " << c_viB << " 2 e (4 + 14 * done + 9) 18 (Value.scalar ((done : Int) + 1)) (by omega) hv2 hs2 " << pfx << "_n" << c_viB << "\n"
+                   << "  have hl1B : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_l1B << " e (4 + 14 * done + 10) 19 = .ok (Value.scalar 1, 4 + 14 * done + 11) :=\n"
+                   << "    " << pfx << "_step_lit " << c_l1B << " 1 e (4 + 14 * done + 10) 18 (by omega) " << pfx << "_n" << c_l1B << "\n"
+                   << "  have hipB : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_ip1B << " e (4 + 14 * done + 8) 20 = .ok (Value.scalar (((done : Int) + 1) + 1), 4 + 14 * done + 11) :=\n"
+                   << "    " << pfx << "_step_alu2 " << c_ip1B << " " << c_viB << " " << c_l1B << " 0 .add e (4 + 14 * done + 8) (4 + 14 * done + 10) (4 + 14 * done + 11) 19 _ _ _ (by omega) "
+                   << pfx << "_n" << c_ip1B << " rfl hviB hl1B (" << pfx << "_add_ok _ _ hi128_1)\n"
                    << "  have hsq1 : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_sq1 << " e (4 + 14 * done + 4) 21 =\n"
                    << "      .ok (Value.scalar ((((done : Int) + 1) + 1) * (((done : Int) + 1) + 1)), 4 + 14 * done + 11) :=\n"
-                   << "    " << pfx << "_step_alu2 " << c_sq1 << " " << c_ip1 << " " << c_ip1 << " 2 .mul e (4 + 14 * done + 4) (4 + 14 * done + 8) (4 + 14 * done + 11) 20 _ _ _ (by omega) "
+                   << "    " << pfx << "_step_alu2 " << c_sq1 << " " << c_ip1A << " " << c_ip1B << " 2 .mul e (4 + 14 * done + 4) (4 + 14 * done + 8) (4 + 14 * done + 11) 20 _ _ _ (by omega) "
                    << pfx << "_n" << c_sq1 << " rfl hipA hipB (" << pfx << "_mul_ok _ _ hi128_2)\n"
-                   << "  have hvi0 : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_vi << " e (4 + 14 * done + 12) 20 = .ok (Value.scalar ((done : Int) + 1), 4 + 14 * done + 13) :=\n"
-                   << "    " << pfx << "_step_var " << c_vi << " 2 e (4 + 14 * done + 12) 19 (Value.scalar ((done : Int) + 1)) (by omega) hv2 hs2 " << pfx << "_n" << c_vi << "\n"
-                   << "  have hvi1 : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_vi << " e (4 + 14 * done + 13) 20 = .ok (Value.scalar ((done : Int) + 1), 4 + 14 * done + 14) :=\n"
-                   << "    " << pfx << "_step_var " << c_vi << " 2 e (4 + 14 * done + 13) 19 (Value.scalar ((done : Int) + 1)) (by omega) hv2 hs2 " << pfx << "_n" << c_vi << "\n"
+                   << "  have hvi0 : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_vi0 << " e (4 + 14 * done + 12) 20 = .ok (Value.scalar ((done : Int) + 1), 4 + 14 * done + 13) :=\n"
+                   << "    " << pfx << "_step_var " << c_vi0 << " 2 e (4 + 14 * done + 12) 19 (Value.scalar ((done : Int) + 1)) (by omega) hv2 hs2 " << pfx << "_n" << c_vi0 << "\n"
+                   << "  have hvi1 : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_vi1 << " e (4 + 14 * done + 13) 20 = .ok (Value.scalar ((done : Int) + 1), 4 + 14 * done + 14) :=\n"
+                   << "    " << pfx << "_step_var " << c_vi1 << " 2 e (4 + 14 * done + 13) 19 (Value.scalar ((done : Int) + 1)) (by omega) hv2 hs2 " << pfx << "_n" << c_vi1 << "\n"
                    << "  have hsq0 : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_sq0 << " e (4 + 14 * done + 11) 21 =\n"
                    << "      .ok (Value.scalar (((done : Int) + 1) * ((done : Int) + 1)), 4 + 14 * (done + 1)) :=\n"
-                   << "    " << pfx << "_step_alu2 " << c_sq0 << " " << c_vi << " " << c_vi << " 2 .mul e (4 + 14 * done + 11) (4 + 14 * done + 13) (4 + 14 * (done + 1)) 20 _ _ _ (by omega) "
+                   << "    " << pfx << "_step_alu2 " << c_sq0 << " " << c_vi0 << " " << c_vi1 << " 2 .mul e (4 + 14 * done + 11) (4 + 14 * done + 13) (4 + 14 * (done + 1)) 20 _ _ _ (by omega) "
                    << pfx << "_n" << c_sq0 << " rfl hvi0 hvi1 (" << pfx << "_mul_ok _ _ hi128_3)\n"
                    << "  have hdf : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_df << " e (4 + 14 * done + 3) 22 =\n"
                    << "      .ok (Value.scalar ((((done : Int) + 1) + 1) * (((done : Int) + 1) + 1) - ((done : Int) + 1) * ((done : Int) + 1)), 4 + 14 * (done + 1)) :=\n"
@@ -1157,6 +1176,34 @@ inline std::string synthesize_bare_lean_proof_for_task(
                    << pfx << "_n" << c_step << " rfl hvs hdf (" << pfx << "_add_ok _ _ hi128_5)\n"
                    << "  have heq : specCF03TeleDiff done + ((((done : Int) + 1) + 1) * (((done : Int) + 1) + 1) - ((done : Int) + 1) * ((done : Int) + 1)) = specCF03TeleDiff (done + 1) := by\n"
                    << "    simp only [specCF03TeleDiff, he2]\n"
+                   << "  rw [heq] at hstep; exact hstep\n\n";
+            } else if (spec.task_spec_id == "P1_S04D_EMP") {
+                int32_t c_step = fr.ch[3];
+                int32_t c_add = org.ast.nodes[static_cast<size_t>(c_step)].ch[0];
+                int32_t c_m11 = org.ast.nodes[static_cast<size_t>(c_step)].ch[1];
+                int32_t c_vs = org.ast.nodes[static_cast<size_t>(c_add)].ch[0];
+                int32_t c_l5 = org.ast.nodes[static_cast<size_t>(c_add)].ch[1];
+                os << "  have hrg_d := emod_in_half_open_range ((done : Int) * 5) 11 (by decide)\n"
+                   << "  have hna11 : Int.ofNat (11 : Int).natAbs = 11 := by decide\n"
+                   << "  have ha128 : inI128 (specS04dDegenerate done + 5) = true :=\n"
+                   << "    " << pfx << "_inI128_bounds 0 20 (by unfold specS04dDegenerate; omega) (by unfold specS04dDegenerate; omega) rfl rfl\n"
+                   << "  have hvs : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_vs << " e (4 + 6 * done + 3) 21 = .ok (Value.scalar (specS04dDegenerate done), 4 + 6 * done + 4) :=\n"
+                   << "    " << pfx << "_step_var " << c_vs << " 3 e (4 + 6 * done + 3) 20 (Value.scalar (specS04dDegenerate done)) (by omega) hv3 hs3 " << pfx << "_n" << c_vs << "\n"
+                   << "  have hl5 : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_l5 << " e (4 + 6 * done + 4) 21 = .ok (Value.scalar 5, 4 + 6 * done + 5) :=\n"
+                   << "    " << pfx << "_step_lit " << c_l5 << " 5 e (4 + 6 * done + 4) 20 (by omega) " << pfx << "_n" << c_l5 << "\n"
+                   << "  have hadd : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_add << " e (4 + 6 * done + 2) 22 = .ok (Value.scalar (specS04dDegenerate done + 5), 4 + 6 * done + 5) :=\n"
+                   << "    " << pfx << "_step_alu2 " << c_add << " " << c_vs << " " << c_l5 << " 0 .add e (4 + 6 * done + 2) (4 + 6 * done + 4) (4 + 6 * done + 5) 21 _ _ _ (by omega) "
+                   << pfx << "_n" << c_add << " rfl hvs hl5 (" << pfx << "_add_ok _ _ ha128)\n"
+                   << "  have hm11 : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_m11 << " e (4 + 6 * done + 5) 22 = .ok (Value.scalar 11, 4 + 6 * (done + 1)) :=\n"
+                   << "    " << pfx << "_step_lit " << c_m11 << " 11 e (4 + 6 * done + 5) 21 (by omega) " << pfx << "_n" << c_m11 << "\n"
+                   << "  have hneq : ¬ (specS04dDegenerate done + 5 = i128Min ∧ (11 : Int) = -1) := by intro hc; exact absurd hc.2 (by decide)\n"
+                   << "  unfold " << pfx << "Step\n"
+                   << "  have hstep := " << pfx << "_step_alu2 " << c_step << " " << c_add << " " << c_m11 << " 4 .mod e ((4 + 6 * done) + 1) (4 + 6 * done + 5) (4 + 6 * (done + 1)) 22 _ _ _ (by omega) "
+                   << pfx << "_n" << c_step << " rfl hadd hm11 (" << pfx << "_mod_ok _ _ hneq)\n"
+                   << "  have heq : emod (specS04dDegenerate done + 5) 11 = specS04dDegenerate (done + 1) := by\n"
+                   << "    unfold specS04dDegenerate\n"
+                   << "    rw [emod_add_left_id ((done : Int) * 5) 5 11 (by decide)]\n"
+                   << "    rw [show ((done : Int) * 5 + 5) = (((done + 1 : Nat) : Int) * 5) by omega]\n"
                    << "  rw [heq] at hstep; exact hstep\n\n";
             } else { // P1_CF05_EMP
                 int32_t c_step = fr.ch[3];
@@ -1236,6 +1283,10 @@ inline std::string synthesize_bare_lean_proof_for_task(
                    << "    have h1 : 1 * 1 ≤ ((k : Int) + 1) * ((k : Int) + 1) := Int.le_trans (by decide) (Int.mul_le_mul (by omega : (1 : Int) ≤ (k : Int) + 1) (by omega : (1 : Int) ≤ (k : Int) + 1) (by decide : (0 : Int) ≤ 1) (by omega : (0 : Int) ≤ (k : Int) + 1))\n"
                    << "    have hsq : ((k : Int) + 1) * ((k : Int) + 1) ≤ " << ((proved_domain_hi + 1ULL) * (proved_domain_hi + 1ULL)) << " := Int.le_trans (Int.mul_le_mul (by omega : (k : Int) + 1 ≤ " << (proved_domain_hi + 1ULL) << ") (by omega : (k : Int) + 1 ≤ " << (proved_domain_hi + 1ULL) << ") (by omega : (0 : Int) ≤ (k : Int) + 1) (by decide : (0 : Int) ≤ " << (proved_domain_hi + 1ULL) << ")) (by decide)\n"
                    << "    have hs64 : inSafeI64 (specCF03TeleDiff k) = true := " << pfx << "_inSafeI64_bounds 0 " << ((proved_domain_hi + 1ULL) * (proved_domain_hi + 1ULL)) << " (by rw [hcl]; omega) (by rw [hcl]; omega) rfl rfl\n";
+            } else if (spec.task_spec_id == "P1_S04D_EMP") {
+                os << "    have hrg := emod_in_half_open_range ((k : Int) * 5) 11 (by decide)\n"
+                   << "    have hna11 : Int.ofNat (11 : Int).natAbs = 11 := by decide\n"
+                   << "    have hs64 : inSafeI64 (specS04dDegenerate k) = true := " << pfx << "_inSafeI64_bounds 0 11 (by unfold specS04dDegenerate; omega) (by unfold specS04dDegenerate; omega) rfl rfl\n";
             } else {
                 os << "    have hcl := specCF05PeriodMod8_closed k\n"
                    << "    have hnt := specCF01TriSum_nonneg (k % 8)\n"
@@ -1266,7 +1317,9 @@ inline std::string synthesize_bare_lean_proof_for_task(
         int32_t c_mv = org.ast.nodes[static_cast<size_t>(c_abm)].ch[1];
         int32_t c_a = org.ast.nodes[static_cast<size_t>(c_ab)].ch[0];
         int32_t c_b2 = org.ast.nodes[static_cast<size_t>(c_ab)].ch[1];
-        int32_t c_vs = org.ast.nodes[static_cast<size_t>(c_b_top)].ch[0];
+        int32_t c_vs_top = org.ast.nodes[static_cast<size_t>(c_b_top)].ch[0];
+        int32_t c_vs_a = org.ast.nodes[static_cast<size_t>(c_a)].ch[0];
+        int32_t c_vs_b = org.ast.nodes[static_cast<size_t>(c_b2)].ch[0];
         const uint64_t init_ticks = 7ULL;
         const uint64_t step_ticks = 11ULL;
         os << "private theorem " << pfx << "_pair_range (n : Nat) :\n"
@@ -1295,22 +1348,22 @@ inline std::string synthesize_bare_lean_proof_for_task(
            << "    intro hc; exact absurd hc.2 (by decide)\n"
            << "  have hb1 : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_b_top << " e (7 + 11 * done + 2) 21 =\n"
            << "      .ok (Value.scalar (specCF06Pair done).2, 7 + 11 * done + 4) := by\n"
-           << "    have hvs : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_vs << " e (7 + 11 * done + 3) 20 =\n"
+           << "    have hvs : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_vs_top << " e (7 + 11 * done + 3) 20 =\n"
            << "        .ok (Value.of4 2 (specCF06Pair done).1 (specCF06Pair done).2 0 0, 7 + 11 * done + 4) :=\n"
-           << "      " << pfx << "_step_var " << c_vs << " 3 e (7 + 11 * done + 3) 19 (Value.of4 2 (specCF06Pair done).1 (specCF06Pair done).2 0 0) (by omega) hv3 hs3 " << pfx << "_n" << c_vs << "\n"
-           << "    exact " << pfx << "_step_proj " << c_b_top << " " << c_vs << " 1 e (7 + 11 * done + 2) (7 + 11 * done + 4) 20 _ (by omega) (by decide) "
+           << "      " << pfx << "_step_var " << c_vs_top << " 3 e (7 + 11 * done + 3) 19 (Value.of4 2 (specCF06Pair done).1 (specCF06Pair done).2 0 0) (by omega) hv3 hs3 " << pfx << "_n" << c_vs_top << "\n"
+           << "    exact " << pfx << "_step_proj " << c_b_top << " " << c_vs_top << " 1 e (7 + 11 * done + 2) (7 + 11 * done + 4) 20 _ (by omega) (by decide) "
            << pfx << "_n" << c_b_top << " hvs\n"
            << "  have ha : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_a << " e (7 + 11 * done + 6) 19 =\n"
            << "      .ok (Value.scalar (specCF06Pair done).1, 7 + 11 * done + 8) := by\n"
-           << "    have hvs : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_vs << " e (7 + 11 * done + 7) 18 = .ok (Value.of4 2 (specCF06Pair done).1 (specCF06Pair done).2 0 0, 7 + 11 * done + 8) :=\n"
-           << "      " << pfx << "_step_var " << c_vs << " 3 e (7 + 11 * done + 7) 17 (Value.of4 2 (specCF06Pair done).1 (specCF06Pair done).2 0 0) (by omega) hv3 hs3 " << pfx << "_n" << c_vs << "\n"
-           << "    exact " << pfx << "_step_proj " << c_a << " " << c_vs << " 0 e (7 + 11 * done + 6) (7 + 11 * done + 8) 18 _ (by omega) (by decide) "
+           << "    have hvs : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_vs_a << " e (7 + 11 * done + 7) 18 = .ok (Value.of4 2 (specCF06Pair done).1 (specCF06Pair done).2 0 0, 7 + 11 * done + 8) :=\n"
+           << "      " << pfx << "_step_var " << c_vs_a << " 3 e (7 + 11 * done + 7) 17 (Value.of4 2 (specCF06Pair done).1 (specCF06Pair done).2 0 0) (by omega) hv3 hs3 " << pfx << "_n" << c_vs_a << "\n"
+           << "    exact " << pfx << "_step_proj " << c_a << " " << c_vs_a << " 0 e (7 + 11 * done + 6) (7 + 11 * done + 8) 18 _ (by omega) (by decide) "
            << pfx << "_n" << c_a << " hvs\n"
            << "  have hb2 : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_b2 << " e (7 + 11 * done + 8) 19 =\n"
            << "      .ok (Value.scalar (specCF06Pair done).2, 7 + 11 * done + 10) := by\n"
-           << "    have hvs : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_vs << " e (7 + 11 * done + 9) 18 = .ok (Value.of4 2 (specCF06Pair done).1 (specCF06Pair done).2 0 0, 7 + 11 * done + 10) :=\n"
-           << "      " << pfx << "_step_var " << c_vs << " 3 e (7 + 11 * done + 9) 17 (Value.of4 2 (specCF06Pair done).1 (specCF06Pair done).2 0 0) (by omega) hv3 hs3 " << pfx << "_n" << c_vs << "\n"
-           << "    exact " << pfx << "_step_proj " << c_b2 << " " << c_vs << " 1 e (7 + 11 * done + 8) (7 + 11 * done + 10) 18 _ (by omega) (by decide) "
+           << "    have hvs : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_vs_b << " e (7 + 11 * done + 9) 18 = .ok (Value.of4 2 (specCF06Pair done).1 (specCF06Pair done).2 0 0, 7 + 11 * done + 10) :=\n"
+           << "      " << pfx << "_step_var " << c_vs_b << " 3 e (7 + 11 * done + 9) 17 (Value.of4 2 (specCF06Pair done).1 (specCF06Pair done).2 0 0) (by omega) hv3 hs3 " << pfx << "_n" << c_vs_b << "\n"
+           << "    exact " << pfx << "_step_proj " << c_b2 << " " << c_vs_b << " 1 e (7 + 11 * done + 8) (7 + 11 * done + 10) 18 _ (by omega) (by decide) "
            << pfx << "_n" << c_b2 << " hvs\n"
            << "  have hab : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_ab << " e (7 + 11 * done + 5) 20 =\n"
            << "      .ok (Value.scalar ((specCF06Pair done).1 + (specCF06Pair done).2), 7 + 11 * done + 10) :=\n"
@@ -1391,6 +1444,8 @@ inline std::string synthesize_bare_lean_proof_for_task(
         int32_t c_xv = org.ast.nodes[static_cast<size_t>(c_q)].ch[0];
         int32_t c_pv_q = org.ast.nodes[static_cast<size_t>(c_q)].ch[1];
         int32_t c_r = fr.ch[1];
+        int32_t c_xv_r = org.ast.nodes[static_cast<size_t>(c_r)].ch[0];
+        int32_t c_pv_r = org.ast.nodes[static_cast<size_t>(c_r)].ch[1];
         const auto& fr_step = org.ast.nodes[static_cast<size_t>(fr.ch[3])];
         int32_t s_add = fr_step.ch[0];
         int32_t s_pv = fr_step.ch[1];
@@ -1420,6 +1475,9 @@ inline std::string synthesize_bare_lean_proof_for_task(
            << "  have hvi (d : Nat) (t : Nat) : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << s_vi << " e1 t (d + 1) =\n"
            << "      evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << s_vi << " e2 t (d + 1) := by\n"
            << "    rw [evalNode.eq_2, evalNode.eq_2]; simp only [" << pfx << "_n" << s_vi << ", h2]\n"
+           << "  have hvib (d : Nat) (t : Nat) : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << s_vi_b << " e1 t (d + 1) =\n"
+           << "      evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << s_vi_b << " e2 t (d + 1) := by\n"
+           << "    rw [evalNode.eq_2, evalNode.eq_2]; simp only [" << pfx << "_n" << s_vi_b << ", h2]\n"
            << "  have hl1b (t : Nat) : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << s_l1_b << " e1 t 16 =\n"
            << "      evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << s_l1_b << " e2 t 16 := by\n"
            << "    rw [evalNode.eq_2, evalNode.eq_2]; simp only [" << pfx << "_n" << s_l1_b << "]\n"
@@ -1428,7 +1486,7 @@ inline std::string synthesize_bare_lean_proof_for_task(
            << "    rw [evalNode.eq_2, evalNode.eq_2]; simp only [" << pfx << "_n" << s_vi1 << "]\n"
            << "    by_cases hb : " << tick_bound << " ≤ t\n"
            << "    · simp only [hb, ↓reduceIte]\n"
-           << "    · simp only [hb, ↓reduceIte, hvi 15 (t + 1)]; cases evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << s_vi << " e2 (t + 1) 16 with\n"
+           << "    · simp only [hb, ↓reduceIte, hvib 15 (t + 1)]; cases evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << s_vi_b << " e2 (t + 1) 16 with\n"
            << "      | error _ => rfl\n"
            << "      | ok p => simp only [Bind.bind, Except.bind, hl1b p.2]\n"
            << "  have hden (t : Nat) : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << s_denom << " e1 t 18 =\n"
@@ -1511,12 +1569,12 @@ inline std::string synthesize_bare_lean_proof_for_task(
            << "    " << pfx << "_step_alu2 " << c_qpart << " " << c_cd << " " << c_q << " 2 .mul env 2 4 7 21 _ _ _ (by decide) "
            << pfx << "_n" << c_qpart << " rfl hcd hq (" << pfx << "_mul_ok _ _ hqp128)\n"
            << "  have hr_node : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_r << " env 9 21 = .ok (Value.scalar ((k % 11 : Nat) : Int), 12) := by\n"
-           << "    have hxv : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_xv << " env 10 20 = .ok (Value.scalar (k : Int), 11) :=\n"
-           << "      " << pfx << "_step_var " << c_xv << " 0 env 10 19 (Value.scalar (k : Int)) (by decide) (by decide) hs0 " << pfx << "_n" << c_xv << "\n"
-           << "    have hpv : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_pv_q << " env 11 20 = .ok (Value.scalar 11, 12) :=\n"
-           << "      " << pfx << "_step_lit " << c_pv_q << " 11 env 11 19 (by decide) " << pfx << "_n" << c_pv_q << "\n"
+           << "    have hxv : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_xv_r << " env 10 20 = .ok (Value.scalar (k : Int), 11) :=\n"
+           << "      " << pfx << "_step_var " << c_xv_r << " 0 env 10 19 (Value.scalar (k : Int)) (by decide) (by decide) hs0 " << pfx << "_n" << c_xv_r << "\n"
+           << "    have hpv : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << c_pv_r << " env 11 20 = .ok (Value.scalar 11, 12) :=\n"
+           << "      " << pfx << "_step_lit " << c_pv_r << " 11 env 11 19 (by decide) " << pfx << "_n" << c_pv_r << "\n"
            << "    rw [← hrm]\n"
-           << "    exact " << pfx << "_step_alu2 " << c_r << " " << c_xv << " " << c_pv_q << " 4 .mod env 9 11 12 20 _ _ _ (by decide) "
+           << "    exact " << pfx << "_step_alu2 " << c_r << " " << c_xv_r << " " << c_pv_r << " 4 .mod env 9 11 12 20 _ _ _ (by decide) "
            << pfx << "_n" << c_r << " rfl hxv hpv (" << pfx << "_mod_ok _ _ hneq1)\n"
            << "  have hl1 : evalNode phase1Organs [] true " << tick_bound << " 0 " << odef << " " << fr.ch[0] << " env 8 21 = .ok (Value.scalar 1, 9) :=\n"
            << "    " << pfx << "_step_lit " << fr.ch[0] << " 1 env 8 20 (by decide) " << pfx << "_n" << fr.ch[0] << "\n"

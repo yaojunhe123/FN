@@ -44,11 +44,28 @@ FORBIDDEN_HARDCODED_HW = [
     r"gridDim\.x\s*=\s*\d+",
 ]
 
+FORBIDDEN_PREBAKED_CONCLUSIONS = [
+    r"beats\s+D_Blind",
+    r"beats\s+D_Shuffled",
+    r"always\s+outperforms",
+]
+
+FORBIDDEN_CLEANROOM_CONSTANTS = [
+    r"#\s*include.*phase1_oracle_reference",
+    r"#\s*include.*tests_quarantined",
+    r"\b10007\b",
+    r"\b997\b",
+    r"\b500\b",
+    r"\b120\b",
+    r"\b28\b",
+]
+
 FORBIDDEN_ELF_CLEANROOM_STRINGS = [
     b"held_out_referee",
     b"phase1_spec_preamble",
     b"phase1_task_specs",
     b"phase1_referee_theorems",
+    b"phase1_oracle_reference",
     b"Phase1TrustedProofAuthority",
     b"Phase1ProofRegistry",
     b"TrustedProofAuthority",
@@ -137,12 +154,19 @@ def main() -> int:
     p1_code = sorted(
         p for d in [ROOT / "include", ROOT / "src"] if d.exists()
         for p in d.rglob("*") if p.suffix in {".h", ".hpp", ".c", ".cpp"}
+        and p.name != "phase1_oracle_reference.hpp"
     )
-    violations["G2_fn_phase1_cleanroom_source"] = scan_files(
+    g2_hits = scan_files(
         p1_code,
-        FORBIDDEN_DOMAIN_OR_ALG_TOKENS + FORBIDDEN_UNPROVED_CLAIMS + FORBIDDEN_HARDCODED_HW,
+        FORBIDDEN_DOMAIN_OR_ALG_TOKENS + FORBIDDEN_UNPROVED_CLAIMS + FORBIDDEN_HARDCODED_HW + FORBIDDEN_PREBAKED_CONCLUSIONS,
         strip_cpp_comments,
     )
+    c0_zero_prior_files = [
+        p for p in p1_code
+        if p.name in {"phase1_cleanroom_search.hpp", "c0_phase1_learner_worker.cpp"}
+    ]
+    g2_hits.extend(scan_files(c0_zero_prior_files, FORBIDDEN_CLEANROOM_CONSTANTS, strip_cpp_comments))
+    violations["G2_fn_phase1_cleanroom_source"] = g2_hits
 
     # 3. Bare Lean purity on held_out_referee/phase1_* and constitution
     lean_files = sorted(REFEREE_DIR.glob("phase1_*.lean")) + sorted(CONST_DIR.glob("*.lean"))

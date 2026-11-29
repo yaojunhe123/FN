@@ -250,6 +250,7 @@ private:
     std::map<std::string, Entry> entries_;
     std::map<std::string, std::string> proof_scripts_;
     std::map<uint32_t, RouteDomainRequirement> route_reqs_by_idx_;
+    std::set<std::string> verified_cache_keys_;
 };
 
 // Independent native C++ vs CheckedInt128 VM differential verifier supporting multi-organ callable pools.
@@ -557,36 +558,52 @@ public:
             std::ofstream ofs(tmp_lean, std::ios::binary | std::ios::trunc);
             ofs << lean_doc.str();
         }
-        BareLeanCmdOutcome out = run_phase1_bare_lean_bounded(tmp_lean);
-        std::error_code ec;
-        fs::remove(tmp_lean, ec);
-
-        LeanCheckClassification cls = classify_lean_outcome(out);
-        if (cls != LeanCheckClassification::VerifiedTheorem) {
-            error_out = std::string("Bare Lean verification failed (") + lean_classification_name(cls) + "): " +
-                        (out.output.size() > 350 ? out.output.substr(out.output.size() - 350) : out.output);
-            return false;
+        std::string cache_key;
+        {
+            std::ostringstream cks;
+            cks << spec->spec_sha256 << "|" << target_org.ast_sha256 << "|"
+                << req.proved_domain_lo << "|" << req.proved_domain_hi << "|"
+                << req.resource_tick_bound << "|" << sha256_str(req.lean_proof_script) << "|";
+            for (const auto& o : callable_organs) cks << o.id << ":" << o.ast_sha256 << ",";
+            cache_key = sha256_str(cks.str());
         }
 
-        auto ax_pos = out.output.find("_authority_sig_bind'");
-        if (ax_pos == std::string::npos) {
-            error_out = "Missing _authority_sig_bind axiom printout";
-            return false;
-        }
-        std::string ax_tail = out.output.substr(ax_pos);
-        if (ax_tail.find("sorryAx") != std::string::npos ||
-            ax_tail.find("Lean.ofReduceBool") != std::string::npos ||
-            ax_tail.find("Lean.trustCompiler") != std::string::npos) {
-            error_out = "Forbidden unsound axiom detected in verified certificate";
-            return false;
-        }
+        if (registry.verified_cache_keys_.count(cache_key) == 0) {
+            BareLeanCmdOutcome out = run_phase1_bare_lean_bounded(tmp_lean);
+            std::error_code ec;
+            fs::remove(tmp_lean, ec);
 
-        std::string diff_err;
-        if (!verify_independent_native_vs_vm_diff_phase1(
-                target_org, callable_organs, req.proved_domain_lo, req.proved_domain_hi,
-                req.resource_tick_bound, diff_err)) {
-            error_out = diff_err;
-            return false;
+            LeanCheckClassification cls = classify_lean_outcome(out);
+            if (cls != LeanCheckClassification::VerifiedTheorem) {
+                error_out = std::string("Bare Lean verification failed (") + lean_classification_name(cls) + "): " +
+                            (out.output.size() > 350 ? out.output.substr(out.output.size() - 350) : out.output);
+                return false;
+            }
+
+            auto ax_pos = out.output.find("_authority_sig_bind'");
+            if (ax_pos == std::string::npos) {
+                error_out = "Missing _authority_sig_bind axiom printout";
+                return false;
+            }
+            std::string ax_tail = out.output.substr(ax_pos);
+            if (ax_tail.find("sorryAx") != std::string::npos ||
+                ax_tail.find("Lean.ofReduceBool") != std::string::npos ||
+                ax_tail.find("Lean.trustCompiler") != std::string::npos) {
+                error_out = "Forbidden unsound axiom detected in verified certificate";
+                return false;
+            }
+
+            std::string diff_err;
+            if (!verify_independent_native_vs_vm_diff_phase1(
+                    target_org, callable_organs, req.proved_domain_lo, req.proved_domain_hi,
+                    req.resource_tick_bound, diff_err)) {
+                error_out = diff_err;
+                return false;
+            }
+            registry.verified_cache_keys_.insert(cache_key);
+        } else {
+            std::error_code ec;
+            fs::remove(tmp_lean, ec);
         }
 
         ProofCertRecord pc;

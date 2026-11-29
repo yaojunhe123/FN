@@ -79,38 +79,38 @@ git diff fb02d33bd62e2ec6b8c2a7d0843c4cf78beb293d..HEAD -- \
 
 ---
 
-## Phase I Pre-Run Experimental Code Submission (Awaiting External Review Sign-Off)
+## Phase I Pre-Run Experimental Code Submission (Round-1 Remediated, Awaiting External Review Sign-Off)
 
 - **Gate Status**: `CODE SUBMITTED FOR PRE-RUN REVIEW — ZERO PHASE I TRAINING EXECUTED` (`FN_Experiment/phase1_deliverables/` does **not** exist; formal execution is hard-locked behind explicit `--execute-approved-phase1`).
-- **Frozen Phase 0 Guarantee**: `exp2/`, `exp3/`, `shared_kernel/`, `FN_Experiment/constitution/`, `FN_Experiment/phase0_deliverables/`, `fn_phase0/`, and Phase 0 `held_out_referee/` artifacts remain bit-identical to commit `2cb471cb3325a913041ea963ce5962a86e18fc59`.
+- **Frozen Phase 0 & Held-Out Referee Guarantee**: `exp1/FN_Experiment/`, `exp1/fn_phase0/`, and `exp1/held_out_referee/` remain bit-identical to commit `3e8e48f903501df511886ff04ce17005d310d314`, and this Phase I remediation commit introduces zero changes to `exp2/`, `exp3/`, `shared_kernel/`, repository root `README.md`, `exp1/FN_Experiment/`, `exp1/fn_phase0/`, or `exp1/held_out_referee/` (`HEAD~1`).
+- **Red-Team Remediation Summary**: See [`PHASE1_PRERUN_REDTEAM_REMEDIATION.md`](fn_phase1/PHASE1_PRERUN_REDTEAM_REMEDIATION.md) for the complete `P0-01..07` and `P1-01..09` fix matrix.
 
 ### Submitted Phase I Modules
 
 | Component | Path | Responsibility |
 | :--- | :--- | :--- |
-| **Held-Out Referee Specs** | [`phase1_task_specs.json`](held_out_referee/phase1_task_specs.json), [`phase1_spec_preamble.leanfrag`](held_out_referee/phase1_spec_preamble.leanfrag), [`phase1_referee_theorems.lean`](held_out_referee/phase1_referee_theorems.lean) | Authoritative `task_idx=0..17` domain/tick/spec contracts (`S00B`, `CF01..CF06`, `S04a..d`, `S06` 8-mul vs 6-mul vs 5-mul theorems, `T01..T03` RPAC traps, `U01..U04` unseen continual tasks) verified in Bare Lean `4.36.0` |
-| **Multi-Organ Proof Authority** | [`phase1_proof_authority.hpp`](fn_phase1/include/phase1_proof_authority.hpp), [`phase1_lean_proof_templates.hpp`](fn_phase1/include/phase1_lean_proof_templates.hpp) | Fail-closed `R5-P0-01` routing & `spec_sha256` authority with `phase1Organs` `CallOrgan` Bare Lean verification, RFC 2104 `HMAC-SHA256`, `.so` vs `CheckedInt128` VM parity, and `KnockedOut` callee trapping |
-| **Cleanroom Quotient Search & Static `C0` Worker** | [`phase1_cleanroom_search.hpp`](fn_phase1/include/phase1_cleanroom_search.hpp), [`c0_phase1_learner_worker.cpp`](fn_phase1/src/c0_phase1_learner_worker.cpp) | Observational quotienting (`/~`), 4-role `LearnerOrgan` search, anonymous bottleneck profiling, `D_Autonomous`/`D_Blind`/`D_Shuffled` ($\pi(\mathbf{b})$)/`D_Oracle`/`E_prime` open-frontier selection, 1D/4D/2D-6mul/2D-5mul closure competition, and `pivot_root` + `MS_RDONLY` + `EBADF` isolated static worker |
-| **Gated Phase I Harness & Cold Verifiers** | [`run_phase1_experiments.cpp`](fn_phase1/src/run_phase1_experiments.cpp), [`replay_phase1_cold.cpp`](fn_phase1/src/replay_phase1_cold.cpp), [`verify_phase1_coldstart.cpp`](fn_phase1/src/verify_phase1_coldstart.cpp) | Full 5-part `FN v2.3-Final` pipeline gated behind `--execute-approved-phase1`, cold disk event replay, and cold-start verifier |
-| **Pre-Run Compile & Cleanroom Audit** | [`run_phase1_all.py`](fn_phase1/run_phase1_all.py), [`audit_phase1_code_pre_run.py`](fn_phase1/audit_phase1_code_pre_run.py) | One-command Lean + `-O3 -Werror` + `-static` + ASan/UBSan + ELF byte audit + gate lock verification (cleans temporary build files automatically) |
+| **Held-Out Referee Specs** | [`phase1_task_specs.json`](held_out_referee/phase1_task_specs.json), [`phase1_spec_preamble.leanfrag`](held_out_referee/phase1_spec_preamble.leanfrag), [`phase1_referee_theorems.lean`](held_out_referee/phase1_referee_theorems.lean) | Frozen `task_idx=0..17` domain/tick/spec contracts verified in Bare Lean `4.36.0` |
+| **Multi-Organ Proof Authority** | [`phase1_proof_authority.hpp`](fn_phase1/include/phase1_proof_authority.hpp), [`phase1_lean_proof_templates.hpp`](fn_phase1/include/phase1_lean_proof_templates.hpp) | Fail-closed routing & `spec_sha256` authority with `phase1Organs` `CallOrgan` Bare Lean verification, RFC 2104 `HMAC-SHA256`, content-addressed in-process proof cache, `.so` vs `CheckedInt128` VM parity, and `KnockedOut` callee trapping |
+| **Zero-Prior Quotient Search & Static `C0` Worker** | [`phase1_cleanroom_search.hpp`](fn_phase1/include/phase1_cleanroom_search.hpp), [`c0_phase1_learner_worker.cpp`](fn_phase1/src/c0_phase1_learner_worker.cpp) | Observational quotient pruning (`ObsQuotientBank`) + CEGIS probe splitting, strict `LearnerTopologyEdge`-gated 4-role `LearnerOrgan` execution via serialized `LearnerMechanismState`, anonymous bottleneck profiling, trace-driven modular monoid discovery (`discover_algebraic_closures_from_trace`), and `pivot_root` + `MS_RDONLY` + `EBADF` isolated static worker |
+| **Isolated Oracle Comparison Reference** | [`phase1_oracle_reference.hpp`](fn_phase1/include/phase1_oracle_reference.hpp) | Theoretical reference closures (`fair_ranking_eligible = false`), excluded from C0 cleanroom compilation and blocked by cleanroom source/ELF audits |
+| **Gated Phase I Orchestrator & Independent Cold Verifiers** | [`run_phase1_experiments.cpp`](fn_phase1/src/run_phase1_experiments.cpp), [`verify_phase1_coldstart.cpp`](fn_phase1/src/verify_phase1_coldstart.cpp), [`replay_phase1_cold.cpp`](fn_phase1/src/replay_phase1_cold.cpp) | Full 5-part `FN v2.3-Final` pipeline gated behind `--execute-approved-phase1` (genuine 6-arm x 9-cell x 20-seed sequence runs, unified 4-arm Stage-4 continual learning, all 8 surgical causal interventions, neutral non-prebaked SVGs/reports), 10-gate + 7-fault CoW cold-start verifier, and bit-exact Kraft + Bare Lean certificate cold replay |
+| **Quarantined Red-Team Regression Suite** | [`run_phase1_redteam_regressions.cpp`](fn_phase1/tests_quarantined/run_phase1_redteam_regressions.cpp) | `RT1-01..RT1-16` `/tmp`-only regressions covering `P0-01..07` and `P1-01..09` under `-O3 -Werror` and ASan/UBSan |
+| **Pre-Run Compile & Cleanroom Audit** | [`run_phase1_all.py`](fn_phase1/run_phase1_all.py), [`audit_phase1_code_pre_run.py`](fn_phase1/audit_phase1_code_pre_run.py) | One-command `-O3 -Werror` + `-static` + ASan/UBSan build, 10-surface Phase 0 audit + `G1..G7` Phase 1/ELF audit, `--dry-run-gate-check`, `--selftest-authority-and-jail-tmp`, `10+7` coldstart selfcheck, cold replay selfcheck, and `RT1-01..16` |
 
 ### Pre-Run Verification Reproduction (Does NOT Execute Phase I Experiments)
 
 ```bash
 cd fn_verify/exp1
 
-# 1. Verify Bare Lean 4.36.0, compile all Phase I binaries (-O3 -Werror / -static / ASan+UBSan),
-#    audit static C0 worker ELF bytes, verify pre-run hold lock, & run /tmp authority+jail self-tests
+# 1. Run full Phase 0 provenance audit, Phase I code & ELF audits, -O3 & ASan/UBSan builds,
+#    dry-run gate lock check, authority+jail selftest, 10+7 coldstart selfcheck, bit-exact replay selfcheck, and RT1-01..16
 python3 -B fn_phase1/run_phase1_all.py --pre-run-code-check
 
-# 2. Confirm ZERO bytes changed across Phase 0 deliverables, constitution, or sibling tracks
-git diff 2cb471cb3325a913041ea963ce5962a86e18fc59 -- \
-  exp2 exp3 shared_kernel \
-  exp1/FN_Experiment exp1/fn_phase0 \
-  exp1/held_out_referee/fixture_spec_preamble.leanfrag \
-  exp1/held_out_referee/referee_task_theorems.lean \
-  exp1/held_out_referee/task_domain_specs.json \
-  exp1/held_out_referee/referee_manifest.json
+# 2. Confirm ZERO bytes changed across frozen exp1 Phase 0 / held_out_referee vs 3e8e48f and outside exp1/README.md + exp1/fn_phase1 vs HEAD~1
+git diff --exit-code 3e8e48f903501df511886ff04ce17005d310d314 -- \
+  exp1/FN_Experiment exp1/fn_phase0 exp1/held_out_referee
+git diff --exit-code HEAD~1 -- \
+  exp2 exp3 shared_kernel README.md exp1/FN_Experiment exp1/fn_phase0 exp1/held_out_referee
 ```
 
 ### Post-Approval Execution Command (Run ONLY After Red-Team Sign-Off)

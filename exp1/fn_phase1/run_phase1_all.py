@@ -1,162 +1,226 @@
 #!/usr/bin/env python3
-"""FN v2.3-Final Phase I Pre-Run Code Validation & Approved Execution Wrapper.
-
-Default (`--pre-run-code-check`):
-  1. Verifies Bare Lean 4.36.0 (`-DwarningAsError=true`) across constitution & Phase I held-out referee files.
-  2. Compiles all Phase I binaries into temporary `/tmp/fn_phase1_precheck_bin` under `-O3 -Wall -Wextra -Werror`,
-     static `-static` for `c0_phase1_learner_worker`, and `-fsanitize=address,undefined` for runtime safety.
-  3. Runs `audit_phase1_code_pre_run.py` (cleanroom source scan + compiled ELF byte audit + IP/CRLF check + zero deliverables check).
-  4. Runs `--dry-run-gate-check`, `--selftest-authority-and-jail-tmp` (Release & ASan+UBSan), cold `--pre-run-selfcheck`,
-     and verifies refusal without `--execute-approved-phase1`.
-  5. Deletes `/tmp/fn_phase1_precheck_bin` cleanly and asserts `FN_Experiment/phase1_deliverables` DOES NOT EXIST.
-
-Formal Phase I training runs ONLY if `--execute-approved-phase1` is passed explicitly.
+"""Unified Phase I Builder, Pre-Run Gate Runner, and Locked Execution Wrapper.
+Formal deliverables (`exp1/FN_Experiment/phase1_deliverables`) remain DISABLED unless
+`--execute-approved-phase1` is passed explicitly after external pre-run review sign-off.
 """
+
+import argparse
+import os
 import shutil
 import subprocess
 import sys
-import time
+import tempfile
 from pathlib import Path
 
-FN1_DIR = Path(__file__).resolve().parent
-REPO_EXP1 = FN1_DIR.parent
-EXP_ROOT = REPO_EXP1 / "FN_Experiment"
-CONST_DIR = EXP_ROOT / "constitution"
-REFEREE_DIR = REPO_EXP1 / "held_out_referee"
-LEAN_BIN = shutil.which("lean") or str(Path.home() / ".elan" / "bin" / "lean")
 
-
-def run_cmd(cmd, desc, allow_exit_codes=(0,)):
-    t0 = time.monotonic()
-    print(f"\n=== [{desc}] ===")
-    print("CMD:", " ".join(str(x) for x in cmd))
-    res = subprocess.run(cmd, cwd=str(REPO_EXP1), capture_output=True, text=True)
-    dt = (time.monotonic() - t0) * 1000.0
-    if res.stdout:
-        print(res.stdout.rstrip())
-    if res.stderr:
-        print(res.stderr.rstrip(), file=sys.stderr)
+def run_cmd(cmd, cwd=None, allow_exit_codes=(0,)):
+    print(f"[RUN] {' '.join(str(c) for c in cmd)}", flush=True)
+    res = subprocess.run(cmd, cwd=cwd)
     if res.returncode not in allow_exit_codes:
-        raise RuntimeError(f"Step failed ({desc}) exit={res.returncode}")
-    print(f"OK ({dt:.1f} ms)")
+        raise RuntimeError(f"Command failed (rc={res.returncode}): {' '.join(str(c) for c in cmd)}")
     return res
 
 
-def run_pre_run_code_check() -> int:
-    tmp_bin = Path("/tmp/fn_phase1_precheck_bin")
-    shutil.rmtree(tmp_bin, ignore_errors=True)
-    tmp_bin.mkdir(parents=True, exist_ok=True)
-    try:
-        # 1. Bare Lean 4.36.0 checks on constitution & Phase I referee files
-        run_cmd([LEAN_BIN, "-DwarningAsError=true", str(CONST_DIR / "primitive_semantics.lean")],
-                "Bare Lean 4.36.0: primitive_semantics.lean")
-        run_cmd([LEAN_BIN, "-DwarningAsError=true", str(CONST_DIR / "kraft_prefix_free_proof.lean")],
-                "Bare Lean 4.36.0: kraft_prefix_free_proof.lean")
-        run_cmd([LEAN_BIN, "-DwarningAsError=true", str(REFEREE_DIR / "phase1_referee_theorems.lean")],
-                "Bare Lean 4.36.0: phase1_referee_theorems.lean")
+def compile_binaries(fn_phase1_dir: Path, build_dir: Path, asan: bool = False):
+    sfx = "_asan" if asan else ""
+    flags = [
+        "-std=c++20",
+        "-O1" if asan else "-O3",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+    ]
+    if asan:
+        flags += ["-g", "-fsanitize=address,undefined", "-fno-omit-frame-pointer"]
 
-        tmp_pre = Path("/tmp/fn_p1_preamble_check.lean")
+    bins = {}
+    if not asan:
+        worker_out = build_dir / "c0_phase1_learner_worker"
+        run_cmd([
+            "g++", "-std=c++20", "-O3", "-Wall", "-Wextra", "-Werror", "-static",
+            str(fn_phase1_dir / "src" / "c0_phase1_learner_worker.cpp"),
+            "-o", str(worker_out),
+        ])
+        bins["worker"] = worker_out
+
+    targets = [
+        ("run_phase1_experiments", fn_phase1_dir / "src" / "run_phase1_experiments.cpp", ["-ldl"]),
+        ("verify_phase1_coldstart", fn_phase1_dir / "src" / "verify_phase1_coldstart.cpp", ["-ldl"]),
+        ("replay_phase1_cold", fn_phase1_dir / "src" / "replay_phase1_cold.cpp", []),
+        ("run_phase1_redteam_regressions", fn_phase1_dir / "tests_quarantined" / "run_phase1_redteam_regressions.cpp", ["-ldl"]),
+    ]
+    for name, src, extra in targets:
+        out_p = build_dir / f"{name}{sfx}"
+        run_cmd(["g++", *flags, str(src), *extra, "-o", str(out_p)])
+        bins[name] = out_p
+    return bins
+
+
+def verify_bare_lean_contracts(const_dir: Path, referee_dir: Path):
+    lean_bin = shutil.which("lean") or str(Path.home() / ".elan" / "bin" / "lean")
+    for lean_file in [
+        const_dir / "primitive_semantics.lean",
+        const_dir / "kraft_prefix_free_proof.lean",
+        referee_dir / "phase1_referee_theorems.lean",
+    ]:
+        run_cmd([lean_bin, "-DwarningAsError=true", str(lean_file)])
+
+    fd, tmp_name = tempfile.mkstemp(prefix=f"fn_p1_preamble_check_{os.getpid()}_", suffix=".lean")
+    os.close(fd)
+    tmp_pre = Path(tmp_name)
+    try:
         tmp_pre.write_text(
-            (CONST_DIR / "primitive_semantics.lean").read_text(encoding="utf-8")
+            (const_dir / "primitive_semantics.lean").read_text(encoding="utf-8")
             + "\nnamespace FNP1PreCheck\nopen FNConstitutional\n\n"
-            + (REFEREE_DIR / "phase1_spec_preamble.leanfrag").read_text(encoding="utf-8")
+            + (referee_dir / "phase1_spec_preamble.leanfrag").read_text(encoding="utf-8")
             + "\nend FNP1PreCheck\n",
             encoding="utf-8",
         )
-        try:
-            run_cmd([LEAN_BIN, "-DwarningAsError=true", str(tmp_pre)],
-                    "Bare Lean 4.36.0: phase1_spec_preamble.leanfrag")
-        finally:
-            tmp_pre.unlink(missing_ok=True)
-
-        # 2. Compile Cleanroom Static Worker + Orchestrator + Cold Verifiers (-Wall -Wextra -Werror)
-        worker_elf = tmp_bin / "c0_phase1_learner_worker"
-        orch_bin = tmp_bin / "run_phase1_experiments"
-        orch_asan = tmp_bin / "run_phase1_experiments_asan"
-        replay_bin = tmp_bin / "replay_phase1_cold"
-        verify_bin = tmp_bin / "verify_phase1_coldstart"
-
-        run_cmd([
-            "g++", "-std=c++20", "-O3", "-static", "-mavx2", "-mfma", "-Wall", "-Wextra", "-Werror",
-            "fn_phase1/src/c0_phase1_learner_worker.cpp", "-o", str(worker_elf)
-        ], "Compile Static Cleanroom Worker ELF")
-
-        for out_p, src_rel in [
-            (orch_bin, "fn_phase1/src/run_phase1_experiments.cpp"),
-            (replay_bin, "fn_phase1/src/replay_phase1_cold.cpp"),
-            (verify_bin, "fn_phase1/src/verify_phase1_coldstart.cpp"),
-        ]:
-            run_cmd([
-                "g++", "-std=c++20", "-O3", "-mavx2", "-mfma", "-Wall", "-Wextra", "-Werror",
-                src_rel, "-ldl", "-o", str(out_p)
-            ], f"Compile -O3 -Werror: {src_rel}")
-
-        run_cmd([
-            "g++", "-std=c++20", "-O1", "-g", "-fsanitize=address,undefined", "-fno-omit-frame-pointer",
-            "-Wall", "-Wextra", "-Werror",
-            "fn_phase1/src/run_phase1_experiments.cpp", "-ldl", "-o", str(orch_asan)
-        ], "Compile ASan+UBSan Phase I Orchestrator")
-
-        # 3. Cleanroom Source + Compiled Static ELF + IP Audit
-        run_cmd([
-            "python3", "-B", "fn_phase1/audit_phase1_code_pre_run.py", "--worker-elf", str(worker_elf)
-        ], "Pre-Run Cleanroom, Static ELF & IP Audit")
-
-        # 4. Pre-Run Hold Gate, Refusal Check, Cold Binary Smoke & Authority/Jail Self-Test
-        specs_arg = str(REFEREE_DIR / "phase1_task_specs.json")
-        run_cmd([str(orch_bin), "--dry-run-gate-check", "--exp-root", "FN_Experiment",
-                 "--specs", specs_arg, "--worker-elf", str(worker_elf)],
-                "Dry-Run Pre-Run Gate Check")
-
-        run_cmd([str(orch_bin), "--exp-root", "FN_Experiment", "--specs", specs_arg,
-                 "--worker-elf", str(worker_elf)],
-                "Verify Execution Lock Refusal Without --execute-approved-phase1", allow_exit_codes=(2,))
-
-        run_cmd([str(orch_bin), "--selftest-authority-and-jail-tmp", "--exp-root", "FN_Experiment",
-                 "--specs", specs_arg, "--worker-elf", str(worker_elf)],
-                "Release Authority + C0 Jail Worker Selftest (/tmp only)")
-
-        run_cmd([str(orch_asan), "--selftest-authority-and-jail-tmp", "--exp-root", "FN_Experiment",
-                 "--specs", specs_arg, "--worker-elf", str(worker_elf)],
-                "ASan+UBSan Authority + C0 Jail Worker Selftest (/tmp only)")
-
-        run_cmd([str(replay_bin), "--pre-run-selfcheck"], "Cold Event Replay Binary Self-Check")
-        run_cmd([str(verify_bin), "--pre-run-selfcheck"], "Cold-Start Verifier Binary Self-Check")
-
-        if (EXP_ROOT / "phase1_deliverables").exists():
-            raise RuntimeError("PRE_RUN_VIOLATION: phase1_deliverables was created during pre-run check!")
-
-        print("\nPHASE1_PRE_RUN_CODE_VERIFICATION: FULL_PASS (0 deliverables generated; waiting for review sign-off)")
-        return 0
+        run_cmd([lean_bin, "-DwarningAsError=true", str(tmp_pre)])
     finally:
-        shutil.rmtree(tmp_bin, ignore_errors=True)
+        tmp_pre.unlink(missing_ok=True)
+
+
+def run_frozen_preserving_phase0_audit(fn_phase0_dir: Path, exp_root: Path):
+    # `audit_phase0_provenance.py` rewrites Phase 0 deliverable reports; restore exact bytes afterward
+    # so `--pre-run-code-check` leaves frozen `exp1/FN_Experiment` bit-identical to baseline.
+    frozen_reports = [
+        exp_root / "phase0_deliverables" / "SOURCE_AUDIT_REPORT.md",
+        exp_root / "phase0_deliverables" / "source_and_provenance_audit.json",
+    ]
+    snapshots = [(p, p.read_bytes()) for p in frozen_reports if p.exists()]
+    try:
+        run_cmd([sys.executable, "-B", str(fn_phase0_dir / "audit_phase0_provenance.py")])
+    finally:
+        for p, raw in snapshots:
+            p.write_bytes(raw)
 
 
 def main() -> int:
-    if "--execute-approved-phase1" in sys.argv[1:]:
-        bin_dir = Path("/tmp/fn_phase1_approved_bin")
-        bin_dir.mkdir(parents=True, exist_ok=True)
-        worker_elf = bin_dir / "c0_phase1_learner_worker"
-        orch_bin = bin_dir / "run_phase1_experiments"
-        replay_bin = bin_dir / "replay_phase1_cold"
-        verify_bin = bin_dir / "verify_phase1_coldstart"
-        run_cmd(["g++", "-std=c++20", "-O3", "-static", "-mavx2", "-mfma", "-Wall", "-Wextra", "-Werror",
-                 "fn_phase1/src/c0_phase1_learner_worker.cpp", "-o", str(worker_elf)], "Build Static Worker")
-        run_cmd(["g++", "-std=c++20", "-O3", "-mavx2", "-mfma", "-Wall", "-Wextra", "-Werror",
-                 "fn_phase1/src/run_phase1_experiments.cpp", "-ldl", "-o", str(orch_bin)], "Build Orchestrator")
-        run_cmd(["g++", "-std=c++20", "-O3", "-mavx2", "-mfma", "-Wall", "-Wextra", "-Werror",
-                 "fn_phase1/src/replay_phase1_cold.cpp", "-ldl", "-o", str(replay_bin)], "Build Replay")
-        run_cmd(["g++", "-std=c++20", "-O3", "-mavx2", "-mfma", "-Wall", "-Wextra", "-Werror",
-                 "fn_phase1/src/verify_phase1_coldstart.cpp", "-ldl", "-o", str(verify_bin)], "Build Cold Verifier")
-        specs_arg = str(REFEREE_DIR / "phase1_task_specs.json")
-        run_cmd([str(orch_bin), "--execute-approved-phase1", "--exp-root", "FN_Experiment",
-                 "--specs", specs_arg, "--worker-elf", str(worker_elf)], "Run Approved Phase I Experiments")
-        run_cmd([str(replay_bin), "FN_Experiment", specs_arg], "Cold Event Replay Phase I")
-        run_cmd([str(verify_bin), "FN_Experiment", specs_arg], "Cold-Start Verify Phase I")
-        return 0
+    parser = argparse.ArgumentParser(description="FN Phase I Pre-Run Verification & Locked Runner")
+    parser.add_argument("--pre-run-code-check", action="store_true",
+                        help="Verify Bare Lean, compile -O3 + ASan/UBSan, audit code/ELF, & run pre-run checks")
+    parser.add_argument("--execute-approved-phase1", action="store_true",
+                        help="Execute formal Phase I experiments (requires prior sign-off)")
+    args = parser.parse_args()
 
-    return run_pre_run_code_check()
+    if not args.pre_run_code_check and not args.execute_approved_phase1:
+        print(
+            "REFUSED: Formal Phase I execution is LOCKED pending external review sign-off.\n"
+            "Run `python3 -B fn_phase1/run_phase1_all.py --pre-run-code-check` for pre-run verification.",
+            file=sys.stderr,
+        )
+        return 2
+
+    fn_phase1_dir = Path(__file__).resolve().parent
+    exp1_dir = fn_phase1_dir.parent
+    fn_phase0_dir = exp1_dir / "fn_phase0"
+    exp_root = exp1_dir / "FN_Experiment"
+    referee_dir = exp1_dir / "held_out_referee"
+    specs_path = referee_dir / "phase1_task_specs.json"
+    const_dir = exp_root / "constitution"
+    deliv_dir = exp_root / "phase1_deliverables"
+
+    build_dir = Path(tempfile.mkdtemp(prefix=f"fn_p1_build_{os.getpid()}_"))
+    try:
+        if args.pre_run_code_check:
+            if deliv_dir.exists():
+                print(f"[FAIL] Pre-run hold violated: {deliv_dir} exists!", file=sys.stderr)
+                return 1
+            verify_bare_lean_contracts(const_dir, referee_dir)
+
+        bins_opt = compile_binaries(fn_phase1_dir, build_dir, asan=False)
+        worker_elf = bins_opt["worker"]
+
+        if args.pre_run_code_check:
+            # 1. Phase 0 frozen provenance audit (preserving frozen Phase 0 report bytes) & Phase 1 cleanroom audit
+            run_frozen_preserving_phase0_audit(fn_phase0_dir, exp_root)
+            run_cmd([
+                sys.executable, "-B", str(fn_phase1_dir / "audit_phase1_code_pre_run.py"),
+                "--worker-elf", str(worker_elf),
+            ])
+
+            # 2. -O3 verified binaries: dry-run gate, refusal lock, selftest, 10-gate+7-fault coldstart, replay, RT1-01..16
+            run_cmd([
+                str(bins_opt["run_phase1_experiments"]), "--dry-run-gate-check",
+                "--exp-root", str(exp_root), "--specs", str(specs_path), "--worker-elf", str(worker_elf),
+            ])
+            run_cmd(
+                [
+                    str(bins_opt["run_phase1_experiments"]),
+                    "--exp-root", str(exp_root), "--specs", str(specs_path), "--worker-elf", str(worker_elf),
+                ],
+                allow_exit_codes=(2,),
+            )
+            run_cmd([
+                str(bins_opt["run_phase1_experiments"]), "--selftest-authority-and-jail-tmp",
+                "--exp-root", str(exp_root), "--specs", str(specs_path), "--worker-elf", str(worker_elf),
+            ])
+            run_cmd([
+                str(bins_opt["verify_phase1_coldstart"]), "--pre-run-selfcheck",
+                str(exp_root), str(specs_path), str(worker_elf),
+            ])
+            run_cmd([
+                str(bins_opt["replay_phase1_cold"]), "--pre-run-selfcheck",
+                str(exp_root), str(specs_path),
+            ])
+            run_cmd([
+                str(bins_opt["run_phase1_redteam_regressions"]),
+                "--exp-root", str(exp_root), "--specs", str(specs_path),
+            ])
+
+            # 3. ASan + UBSan builds & checks
+            bins_asan = compile_binaries(fn_phase1_dir, build_dir, asan=True)
+            run_cmd([
+                str(bins_asan["run_phase1_experiments"]), "--dry-run-gate-check",
+                "--exp-root", str(exp_root), "--specs", str(specs_path), "--worker-elf", str(worker_elf),
+            ])
+            run_cmd([
+                str(bins_asan["run_phase1_experiments"]), "--selftest-authority-and-jail-tmp",
+                "--exp-root", str(exp_root), "--specs", str(specs_path), "--worker-elf", str(worker_elf),
+            ])
+            run_cmd([
+                str(bins_asan["verify_phase1_coldstart"]), "--pre-run-selfcheck",
+                str(exp_root), str(specs_path), str(worker_elf),
+            ])
+            run_cmd([
+                str(bins_asan["replay_phase1_cold"]), "--pre-run-selfcheck",
+                str(exp_root), str(specs_path),
+            ])
+            run_cmd([
+                str(bins_asan["run_phase1_redteam_regressions"]),
+                "--exp-root", str(exp_root), "--specs", str(specs_path),
+            ])
+
+            if deliv_dir.exists():
+                print(f"[FAIL] Pre-run hold violated: {deliv_dir} created during check!", file=sys.stderr)
+                return 1
+
+            print("PHASE1_PRE_RUN_SUITE: FULL_PASS", flush=True)
+            return 0
+
+        # Formal Approved Execution (`--execute-approved-phase1`)
+        run_cmd([
+            str(bins_opt["run_phase1_experiments"]), "--execute-approved-phase1",
+            "--exp-root", str(exp_root), "--specs", str(specs_path), "--worker-elf", str(worker_elf),
+        ])
+        for stg in ["S00B_warmup", "S01_empirical", "S02_abstract", "S03_reorganized", "S04_continual"]:
+            run_cmd([
+                str(bins_opt["verify_phase1_coldstart"]),
+                str(deliv_dir / stg), str(specs_path), str(const_dir), str(worker_elf),
+            ])
+        run_cmd([
+            str(bins_opt["replay_phase1_cold"]),
+            str(exp_root / "phase0_deliverables" / "S00_initial" / "genome.fngenome"),
+            str(deliv_dir / "S04_continual" / "events"),
+            str(specs_path),
+            str(deliv_dir),
+        ])
+        print("PHASE1_APPROVED_EXECUTION_AND_COLD_VERIFY: FULL_PASS", flush=True)
+        return 0
+    finally:
+        shutil.rmtree(build_dir, ignore_errors=True)
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(main())
