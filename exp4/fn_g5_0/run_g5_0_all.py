@@ -22,7 +22,7 @@ import pathlib
 import subprocess
 import sys
 
-PINNED_MANIFEST_SHA256 = "4e2388a9c9b5dc861d665d9aba9da9adfd2efed407bbf7e15d141cb41a2593ca"
+PINNED_MANIFEST_SHA256 = "3b06faf5830ac82d69c69d7a85c24d397870f0b91172197c4895ddfddca35643"
 LEAN_BIN = "/home/yaojunhe/.elan/bin/lean"
 
 

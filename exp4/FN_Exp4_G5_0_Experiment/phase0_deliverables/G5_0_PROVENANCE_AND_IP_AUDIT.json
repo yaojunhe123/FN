@@ -1,7 +1,9 @@
 {
-  "schema_version": "FN-Exp4-G5-0-Stage1-Audit-v3",
+  "schema_version": "FN-Exp4-G5-0-Stage1-Audit-v4",
   "verification_assurance_level": "DUAL_GIT_OBJECT_AND_SHA256_PINNED",
   "stage1_release_eligible": true,
+  "historical_tsv_evidence_source": "FIXED_GIT_COMMIT_OBJECTS",
+  "exp4_live_worktree_reports_updated_vs_6010c969": [],
   "worker_elf_status": "DEFERRED_TO_POST_BUILD_GATE",
   "files_scanned": 60,
   "non_exp4_diff_empty": true,
@@ -12,7 +14,7 @@
     "untracked_all": true,
     "untracked_exclude_standard": true
   },
-  "pinned_manifest_sha256": "4e2388a9c9b5dc861d665d9aba9da9adfd2efed407bbf7e15d141cb41a2593ca",
+  "pinned_manifest_sha256": "3b06faf5830ac82d69c69d7a85c24d397870f0b91172197c4895ddfddca35643",
   "stage1_deliverables_verified": {
     "cl_ontology_reuse_manifest": true,
     "protocol_change_audit_ledger": true,

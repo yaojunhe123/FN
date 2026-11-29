@@ -28,13 +28,13 @@
     },
     {
       "path": "constitution/manifest.sha256.json",
-      "sha256": "4e2388a9c9b5dc861d665d9aba9da9adfd2efed407bbf7e15d141cb41a2593ca",
+      "sha256": "3b06faf5830ac82d69c69d7a85c24d397870f0b91172197c4895ddfddca35643",
       "bytes": 1053
     },
     {
       "path": "constitution/protocol_change_audit_ledger.json",
-      "sha256": "df4eb4306b6bd24c9eac87498a9d376113f71dd25000f739d8c2c75661d1d0f0",
-      "bytes": 35791
+      "sha256": "dfd9d9c77c6548a0739b58c05593a3667cca749f692b441e329291634eb93064",
+      "bytes": 36770
     },
     {
       "path": "constitution/protocol_g5_0_locked.json",
@@ -43,8 +43,8 @@
     },
     {
       "path": "fn_g5_0/audit_g5_0_provenance.py",
-      "sha256": "fb8402b348458237b60396d8d89ccb69d3a847407fe445a9ff5d90c5227f1411",
-      "bytes": 65489
+      "sha256": "5482c8ca49868e5797488a56afbf7b2907f6dba601f0d9d2e0a33684e2bd7b6c",
+      "bytes": 83324
     },
     {
       "path": "fn_g5_0/include/bootstrap_stats_engine.hpp",
@@ -103,7 +103,7 @@
     },
     {
       "path": "fn_g5_0/run_g5_0_all.py",
-      "sha256": "612ccc2d14a2cafc45a8e5f9031bf1b8776e4728c7fdeae06f2350b2b64878ac",
+      "sha256": "ba1551352122bff938b6df9536f399eb11bef9855b60c57a4cfeddce175d51ea",
       "bytes": 12165
     },
     {

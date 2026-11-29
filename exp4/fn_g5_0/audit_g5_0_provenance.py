@@ -37,7 +37,7 @@ EXP4_START_COMMIT = "6010c96976eb14624b9354f7bc12631a5a8a4067"
 EXPECTED_CL_THEORY_HEAD = "aba445b86984ff45ea7589ad086be3923741b698"
 EXPECTED_CL_THEORY_TREE = "84c717cb5a6cc6ce27c16e9bfb178dcaa97ba144"
 
-PINNED_MANIFEST_SHA256 = "4e2388a9c9b5dc861d665d9aba9da9adfd2efed407bbf7e15d141cb41a2593ca"
+PINNED_MANIFEST_SHA256 = "3b06faf5830ac82d69c69d7a85c24d397870f0b91172197c4895ddfddca35643"
 
 REQUIRED_MANIFEST_KEYS = [
     "EXP4_V1_2_1_FROZEN_PROTOCOL.md",
@@ -99,25 +99,66 @@ def sha256_file(p: Path) -> str:
     return sha256_bytes(p.read_bytes())
 
 
+_GIT_BLOB_CACHE: dict[tuple[str, str], bytes | None] = {}
+_GIT_TYPE_CACHE: dict[tuple[str, str], str | None] = {}
+
+
+def preload_git_blobs(repo_root: Path, obj_specs: list[str]) -> None:
+    root_key = str(repo_root.resolve())
+    to_fetch = [s for s in dict.fromkeys(obj_specs) if (root_key, s) not in _GIT_BLOB_CACHE]
+    if not to_fetch:
+        return
+    proc = subprocess.Popen(
+        ["git", "-C", root_key, "cat-file", "--batch"],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    payload = ("\n".join(to_fetch) + "\n").encode("utf-8")
+    out, _ = proc.communicate(input=payload)
+    pos = 0
+    n = len(out)
+    for spec in to_fetch:
+        nl = out.find(b"\n", pos)
+        if nl < 0:
+            _GIT_BLOB_CACHE[(root_key, spec)] = None
+            continue
+        hdr = out[pos:nl].decode("utf-8", errors="replace")
+        pos = nl + 1
+        if hdr.endswith(" missing"):
+            _GIT_BLOB_CACHE[(root_key, spec)] = None
+        else:
+            parts = hdr.split()
+            sz = int(parts[2])
+            _GIT_BLOB_CACHE[(root_key, spec)] = out[pos : pos + sz]
+            pos += sz + 1  # skip trailing LF
+
+
 def git_read_object_bytes(repo_root: Path, obj_spec: str) -> bytes | None:
+    key = (str(repo_root.resolve()), obj_spec)
+    if key in _GIT_BLOB_CACHE:
+        return _GIT_BLOB_CACHE[key]
     res = subprocess.run(
         ["git", "-C", str(repo_root), "cat-file", "-p", obj_spec],
         capture_output=True,
     )
-    if res.returncode != 0:
-        return None
-    return res.stdout
+    val = res.stdout if res.returncode == 0 else None
+    _GIT_BLOB_CACHE[key] = val
+    return val
 
 
 def git_object_type(repo_root: Path, obj_spec: str) -> str | None:
+    key = (str(repo_root.resolve()), obj_spec)
+    if key in _GIT_TYPE_CACHE:
+        return _GIT_TYPE_CACHE[key]
     res = subprocess.run(
         ["git", "-C", str(repo_root), "cat-file", "-t", obj_spec],
         capture_output=True,
         text=True,
     )
-    if res.returncode != 0:
-        return None
-    return res.stdout.strip()
+    val = res.stdout.strip() if res.returncode == 0 else None
+    _GIT_TYPE_CACHE[key] = val
+    return val
 
 
 def canonical_t7_instance_sha256(inst: dict) -> str:
@@ -467,54 +508,115 @@ def verify_call_chain(chain_raw: str, git_root: Path, fallback_syms: list[str] |
 
 
 # ============================================================================
-# Shared Canonical 5-Way Practice Outcome Registration & T7 Witness Verifier
+# Shared Canonical 5-Way Practice Outcome Registration & Scale-Free T7 Verifier
 # ============================================================================
+def is_strict_int(v: object) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def is_strict_bool(v: object) -> bool:
+    return isinstance(v, bool)
+
+
+def normalize_outcome_token(raw_val: object, canonical_enum: dict) -> str | None:
+    if not isinstance(raw_val, str) or not raw_val.strip():
+        return None
+    s = raw_val.strip()
+    if s in canonical_enum:
+        return s
+    low_s = s.lower()
+    for k, spec in canonical_enum.items():
+        if low_s == k.lower() or low_s in [a.lower() for a in spec.get("aliases", [])]:
+            return k
+    return None
+
+
 def register_and_validate_practice_outcome(rec: dict, canonical_enum: dict) -> list[str]:
     errs: list[str] = []
     aid = rec.get("assertion_id", "UNKNOWN_OUTCOME_RECORD")
-    raw_cls = rec.get("outcome_class") if rec.get("outcome_class") is not None else rec.get("exec_outcome")
-    if not isinstance(raw_cls, str) or not raw_cls.strip():
-        return [f"EVIDENCE_RULE_VIOLATION:MISSING_EVALUATION_OUTCOME_CLASS:{aid}"]
 
-    raw_s = raw_cls.strip()
-    canonical_name = None
-    if raw_s in canonical_enum:
-        canonical_name = raw_s
-    else:
-        low_s = raw_s.lower()
-        for k, spec in canonical_enum.items():
-            if low_s == k.lower() or low_s in [a.lower() for a in spec.get("aliases", [])]:
-                canonical_name = k
-                break
+    cls_fields = ("outcome_class", "exec_outcome", "verdict", "outcome_verdict")
+    present_cls_fields = [fk for fk in cls_fields if fk in rec and rec[fk] is not None]
+    if not present_cls_fields:
+        errs.append(f"EVIDENCE_RULE_VIOLATION:MISSING_EVALUATION_OUTCOME_CLASS:{aid}")
+        return errs
 
-    if canonical_name is None:
-        return [f"EVIDENCE_RULE_VIOLATION:UNKNOWN_EVALUATION_OUTCOME_CLASS:{aid}:{raw_s}"]
+    normalized_by_field: dict[str, str] = {}
+    for fk in present_cls_fields:
+        norm = normalize_outcome_token(rec[fk], canonical_enum)
+        if norm is None:
+            errs.append(f"EVIDENCE_RULE_VIOLATION:UNKNOWN_EVALUATION_OUTCOME_CLASS:{aid}:{fk}={rec[fk]!r}")
+        else:
+            normalized_by_field[fk] = norm
 
-    spec = canonical_enum[canonical_name]
+    distinct_classes = set(normalized_by_field.values())
+    if len(distinct_classes) > 1:
+        ordered_pairs = ",".join(f"{k}={v}" for k, v in normalized_by_field.items())
+        errs.append(f"EVIDENCE_RULE_VIOLATION:CONFLICTING_OUTCOME_CLASSIFICATION_FIELDS:{aid}:{ordered_pairs}")
+
+    exec_st = rec.get("exec_status")
+    trap_tg = rec.get("trap_tag")
+    timeout_statuses = set(canonical_enum.get("ResourceTimeoutOrFuelExhausted", {}).get("allowed_exec_statuses", []))
+    exec_indicates_timeout = (
+        (isinstance(exec_st, str) and (exec_st.strip() in timeout_statuses or normalize_outcome_token(exec_st, canonical_enum) == "ResourceTimeoutOrFuelExhausted"))
+        or (isinstance(trap_tg, str) and (trap_tg.strip() in timeout_statuses or normalize_outcome_token(trap_tg, canonical_enum) == "ResourceTimeoutOrFuelExhausted"))
+    )
+    involves_timeout = ("ResourceTimeoutOrFuelExhausted" in distinct_classes) or exec_indicates_timeout
+
+    has_explicit_ticks = ("spent_ticks" in rec and is_strict_int(rec["spent_ticks"]) and rec["spent_ticks"] >= 0)
+    spent_ticks_val = rec["spent_ticks"] if has_explicit_ticks else -1
+    if not has_explicit_ticks:
+        errs.append(f"EVIDENCE_RULE_VIOLATION:MISSING_EXPLICIT_SPENT_TICKS:{aid}")
+
     pos_inc = rec.get("pos_increment", 0)
     neg_inc = rec.get("neg_increment", 0)
     sem_ce = rec.get("semantic_counterexample", False)
     hist_ok = rec.get("history_appended")
     work_ok = rec.get("work_charged_positive")
-    spent_ticks = rec.get("spent_ticks", 1 if work_ok is True else 0)
 
-    if canonical_name == "ResourceTimeoutOrFuelExhausted":
-        if neg_inc != 0 or pos_inc != 0 or sem_ce is True:
+    if has_explicit_ticks:
+        if not is_strict_bool(work_ok) or work_ok != (spent_ticks_val > 0):
+            errs.append(
+                f"EVIDENCE_RULE_VIOLATION:WORK_CHARGE_CONSISTENCY_MISMATCH:{aid}:spent_ticks={spent_ticks_val}:work_charged_positive={work_ok!r}"
+            )
+
+    if involves_timeout:
+        if (not is_strict_int(neg_inc)) or neg_inc != 0 or (not is_strict_int(pos_inc)) or pos_inc != 0 or sem_ce is True:
             errs.append(f"EVIDENCE_RULE_VIOLATION:TIMEOUT_RECORDED_AS_SEMANTIC_COUNTEREXAMPLE:{aid}")
-        if hist_ok is not True or work_ok is not True or spent_ticks <= 0:
+        if hist_ok is not True or work_ok is not True or (not has_explicit_ticks) or spent_ticks_val <= 0:
             errs.append(f"EVIDENCE_RULE_VIOLATION:TIMEOUT_DROPPED_HISTORY_OR_WORK:{aid}")
+
+    if not isinstance(exec_st, str) or not exec_st.strip():
+        errs.append(f"EVIDENCE_RULE_VIOLATION:MISSING_EXEC_STATUS:{aid}")
+
+    if len(distinct_classes) != 1:
         return errs
 
-    if pos_inc != spec["pos_increment"] or neg_inc != spec["neg_increment"]:
-        errs.append(f"EVIDENCE_RULE_VIOLATION:OUTCOME_POLE_INCREMENT_MISMATCH:{aid}:{canonical_name}:pos={pos_inc}:neg={neg_inc}")
-    if bool(sem_ce) != bool(spec["semantic_counterexample"]):
+    canonical_name = next(iter(distinct_classes))
+    spec = canonical_enum[canonical_name]
+
+    allowed_exec = spec.get("allowed_exec_statuses", [])
+    if isinstance(exec_st, str) and exec_st.strip() and allowed_exec and exec_st.strip() not in allowed_exec:
+        errs.append(f"EVIDENCE_RULE_VIOLATION:OUTCOME_EXEC_STATUS_CONFLICT:{aid}:{canonical_name}:exec_status={exec_st!r}")
+
+    if spec.get("forbid_trap_tag") and trap_tg not in (None, ""):
+        errs.append(f"EVIDENCE_RULE_VIOLATION:OUTCOME_FORBIDDEN_TRAP_TAG:{aid}:{canonical_name}:trap_tag={trap_tg!r}")
+
+    if canonical_name == "ResourceTimeoutOrFuelExhausted":
+        if trap_tg not in (None, "") and trap_tg not in timeout_statuses:
+            errs.append(f"EVIDENCE_RULE_VIOLATION:OUTCOME_EXEC_STATUS_CONFLICT:{aid}:{canonical_name}:trap_tag={trap_tg!r}")
+        return errs
+
+    if (not is_strict_int(pos_inc)) or (not is_strict_int(neg_inc)) or pos_inc != spec["pos_increment"] or neg_inc != spec["neg_increment"]:
+        errs.append(f"EVIDENCE_RULE_VIOLATION:OUTCOME_POLE_INCREMENT_MISMATCH:{aid}:{canonical_name}:pos={pos_inc!r}:neg={neg_inc!r}")
+    if (not is_strict_bool(sem_ce)) or sem_ce != bool(spec["semantic_counterexample"]):
         errs.append(f"EVIDENCE_RULE_VIOLATION:OUTCOME_COUNTEREXAMPLE_FLAG_MISMATCH:{aid}:{canonical_name}")
     if spec.get("requires_history_append") and hist_ok is not True:
         errs.append(f"EVIDENCE_RULE_VIOLATION:OUTCOME_HISTORY_NOT_APPENDED:{aid}:{canonical_name}")
-    if spec.get("requires_positive_work_charge") and (work_ok is not True or spent_ticks <= 0):
+    if spec.get("requires_positive_work_charge") and (work_ok is not True or (not has_explicit_ticks) or spent_ticks_val <= 0):
         errs.append(f"EVIDENCE_RULE_VIOLATION:OUTCOME_POSITIVE_WORK_NOT_CHARGED:{aid}:{canonical_name}")
 
-    if spec.get("requires_exec_ok") and rec.get("exec_status") != "Ok":
+    if spec.get("requires_exec_ok") and exec_st != "Ok":
         errs.append(f"EVIDENCE_RULE_VIOLATION:OUTCOME_REQUIRES_EXEC_OK:{aid}:{canonical_name}")
     if spec.get("requires_oracle_verified_match") and rec.get("oracle_verified_match") is not True:
         errs.append(f"EVIDENCE_RULE_VIOLATION:VERIFIED_MATCH_MISSING_ORACLE_CHECK:{aid}")
@@ -522,14 +624,116 @@ def register_and_validate_practice_outcome(rec: dict, canonical_enum: dict) -> l
         errs.append(f"EVIDENCE_RULE_VIOLATION:SEMANTIC_MISMATCH_MISSING_COMPARABLE_DOMAIN:{aid}")
     if spec.get("requires_oracle_verified_mismatch") and rec.get("oracle_verified_mismatch") is not True:
         errs.append(f"EVIDENCE_RULE_VIOLATION:SEMANTIC_MISMATCH_MISSING_ORACLE_CHECK:{aid}")
-    if "allowed_trap_tags" in spec and rec.get("trap_tag") not in spec["allowed_trap_tags"]:
-        errs.append(f"EVIDENCE_RULE_VIOLATION:INVALID_EXECUTION_MISSING_TRAP_TAG:{aid}")
+    if "allowed_trap_tags" in spec:
+        if trap_tg not in spec["allowed_trap_tags"] or (isinstance(exec_st, str) and exec_st.strip() and trap_tg != exec_st.strip()):
+            errs.append(f"EVIDENCE_RULE_VIOLATION:INVALID_EXECUTION_MISSING_TRAP_TAG:{aid}")
     if spec.get("requires_dormant_fiber_retention") and rec.get("retained_in_dormant_fiber") is not True:
         errs.append(f"EVIDENCE_RULE_VIOLATION:INSUFFICIENT_OBS_NOT_RETAINED_IN_FIBER:{aid}")
     if spec.get("forbid_pool_deletion") and rec.get("deleted_from_pool") is not False:
         errs.append(f"EVIDENCE_RULE_VIOLATION:INSUFFICIENT_OBS_DELETED_FROM_POOL:{aid}")
 
     return errs
+
+
+def verify_t7_search_tree_witness(
+    tree_obj: dict,
+    actual_inst_sha: str,
+    u_size: int,
+    cand_map: dict[int, dict],
+    target_lb: int | None,
+    prove_infeasible: bool,
+) -> tuple[bool, str]:
+    if not isinstance(tree_obj, dict) or tree_obj.get("instance_sha256") != actual_inst_sha:
+        return False, "TREE_MISSING_OR_INSTANCE_MISMATCH"
+    nodes = tree_obj.get("nodes")
+    root_id = tree_obj.get("root_id")
+    if not isinstance(nodes, list) or not nodes or len(nodes) > 100000 or not is_strict_int(root_id):
+        return False, "TREE_INVALID_NODES_OR_ROOT"
+
+    node_map: dict[int, dict] = {}
+    for nd in nodes:
+        if not isinstance(nd, dict) or not is_strict_int(nd.get("node_id")):
+            return False, "TREE_BAD_NODE_ID"
+        nid = nd["node_id"]
+        if nid in node_map:
+            return False, "TREE_DUPLICATE_NODE_ID"
+        node_map[nid] = nd
+    if root_id not in node_map:
+        return False, "TREE_ROOT_NOT_FOUND"
+
+    full_universe = set(range(u_size))
+
+    def verify_subtree(nid: int, included: frozenset[int], excluded: frozenset[int], visiting: frozenset[int]) -> tuple[bool, str]:
+        if nid in visiting or nid not in node_map or len(included) + len(excluded) > len(cand_map):
+            return False, f"TREE_CYCLE_OR_MISSING_NODE:{nid}"
+        nd = node_map[nid]
+        kind = nd.get("kind")
+
+        cov_inc: set[int] = set()
+        cost_inc = 0
+        for cid in included:
+            c_obj = cand_map[cid]
+            cost_inc += int(c_obj["cost"])
+            cov_inc.update(int(p) for p in c_obj["covered_points"])
+        rem_u = full_universe - cov_inc
+
+        if kind == "uncovered_leaf":
+            up = nd.get("uncovered_point")
+            if not is_strict_int(up) or up not in rem_u:
+                return False, f"TREE_UNCOVERED_LEAF_POINT_ALREADY_COVERED:{nid}"
+            for cid, c_obj in cand_map.items():
+                if cid not in included and cid not in excluded:
+                    if up in [int(p) for p in c_obj["covered_points"]]:
+                        return False, f"TREE_UNCOVERED_LEAF_HAS_AVAILABLE_CANDIDATE:{nid}:clause={cid}"
+            return True, "OK"
+
+        if kind == "bound_leaf":
+            if prove_infeasible or target_lb is None:
+                return False, f"TREE_BOUND_LEAF_CANNOT_PROVE_INFEASIBLE:{nid}"
+            if cost_inc >= target_lb:
+                return True, "OK"
+            if not rem_u:
+                return False, f"TREE_FEASIBLE_LEAF_BELOW_TARGET_LB:{nid}:cost={cost_inc}<{target_lb}"
+            rd = nd.get("residual_dual")
+            if not isinstance(rd, dict):
+                return False, f"TREE_BOUND_LEAF_MISSING_RESIDUAL_DUAL:{nid}"
+            scale = rd.get("weight_scale")
+            weights = rd.get("point_weights")
+            if not is_strict_int(scale) or scale < 1 or not isinstance(weights, list) or len(weights) != u_size:
+                return False, f"TREE_BOUND_LEAF_BAD_DUAL_SPEC:{nid}"
+            if any((not is_strict_int(w)) or w < 0 for w in weights):
+                return False, f"TREE_BOUND_LEAF_NEGATIVE_WEIGHT:{nid}"
+            if any(weights[p] != 0 for p in cov_inc):
+                return False, f"TREE_BOUND_LEAF_NONZERO_WEIGHT_ON_COVERED_POINT:{nid}"
+            for cid, c_obj in cand_map.items():
+                if cid in included or cid in excluded:
+                    continue
+                lhs = sum(weights[int(p)] for p in c_obj["covered_points"] if int(p) in rem_u)
+                rhs = scale * int(c_obj["cost"])
+                if lhs > rhs:
+                    return False, f"TREE_BOUND_LEAF_DUAL_VIOLATED:{nid}:clause={cid}:{lhs}>{rhs}"
+            res_lb = (sum(weights[p] for p in rem_u) + scale - 1) // scale
+            if cost_inc + res_lb < target_lb:
+                return False, f"TREE_BOUND_LEAF_INSUFFICIENT:{nid}:{cost_inc}+{res_lb}<{target_lb}"
+            return True, "OK"
+
+        if kind == "branch":
+            bcid = nd.get("branch_clause_id")
+            inc_c = nd.get("include_child")
+            exc_c = nd.get("exclude_child")
+            if not (is_strict_int(bcid) and bcid in cand_map and bcid not in included and bcid not in excluded):
+                return False, f"TREE_BAD_BRANCH_CLAUSE:{nid}:{bcid}"
+            if not (is_strict_int(inc_c) and is_strict_int(exc_c)):
+                return False, f"TREE_BAD_BRANCH_CHILDREN:{nid}"
+            nxt_vis = visiting | {nid}
+            ok_l, msg_l = verify_subtree(inc_c, included | {bcid}, excluded, nxt_vis)
+            if not ok_l:
+                return False, msg_l
+            return verify_subtree(exc_c, included, excluded | {bcid}, nxt_vis)
+
+        return False, f"TREE_UNKNOWN_NODE_KIND:{nid}:{kind}"
+
+    return verify_subtree(root_id, frozenset(), frozenset(), frozenset())
 
 
 def verify_t7_certificate_record(rec: dict) -> list[str]:
@@ -544,47 +748,76 @@ def verify_t7_certificate_record(rec: dict) -> list[str]:
 
     if status not in {"Unknown", "Feasible", "Bounded", "Optimal", "Infeasible"}:
         errs.append(f"EVIDENCE_RULE_VIOLATION:T7_UNKNOWN_STATUS_LABEL:{aid}:{status}")
+    if ub is not None and not is_strict_int(ub):
+        errs.append(f"EVIDENCE_RULE_VIOLATION:T7_NON_INT_UB:{aid}")
+        ub = None
+    if lb is not None and not is_strict_int(lb):
+        errs.append(f"EVIDENCE_RULE_VIOLATION:T7_NON_INT_LB:{aid}")
+        lb = None
     if ub is not None and lb is not None and lb > ub:
         errs.append(f"EVIDENCE_RULE_VIOLATION:T7_LB_EXCEEDS_UB:{aid}")
+    if status in {"Unknown", "Infeasible"} and ub is not None:
+        errs.append(f"EVIDENCE_RULE_VIOLATION:T7_UB_PRESENT_ON_UNKNOWN_OR_INFEASIBLE:{aid}")
 
     if term != "EXHAUSTIVE_DFS_COMPLETED":
         if basis == "copied_from_incumbent_best_cost":
             errs.append(f"EVIDENCE_RULE_VIOLATION:T7_COPIED_INCUMBENT_LB_ON_TRUNCATED_SEARCH:{aid}")
-        if lb is not None and (ind_dual is None or lb > ind_dual):
+        if lb is not None and lb > 0 and (not is_strict_int(ind_dual) or lb > ind_dual) and "search_tree_witness" not in rec:
             errs.append(f"EVIDENCE_RULE_VIOLATION:T7_UNVERIFIED_LB_ON_TRUNCATED_SEARCH:{aid}")
 
-    # Instance & mathematical witness verification
     inst = rec.get("instance")
     inst_sha = rec.get("instance_sha256", "")
-    if not isinstance(inst, dict) or not inst_sha:
+    if not isinstance(inst, dict) or not isinstance(inst_sha, str) or not inst_sha:
         errs.append(f"EVIDENCE_RULE_VIOLATION:T7_MISSING_BOUND_INSTANCE:{aid}")
         if status == "Optimal":
             errs.append(f"EVIDENCE_RULE_VIOLATION:T7_INVALID_OPTIMAL_CLAIM:{aid}")
+        if status == "Infeasible":
+            errs.append(f"EVIDENCE_RULE_VIOLATION:T7_INFEASIBLE_WITNESS_INVALID:{aid}")
         return errs
+
+    u_raw = inst.get("universe_size")
+    cands_raw = inst.get("candidates")
+    if not is_strict_int(u_raw) or u_raw < 1 or not isinstance(cands_raw, list):
+        errs.append(f"EVIDENCE_RULE_VIOLATION:T7_INVALID_INSTANCE_SPEC:{aid}")
+        return errs
+
+    u_size = int(u_raw)
+    full_universe = set(range(u_size))
+    cand_map: dict[int, dict] = {}
+    for c_obj in cands_raw:
+        if not isinstance(c_obj, dict) or not is_strict_int(c_obj.get("clause_id")) or not is_strict_int(c_obj.get("cost")) or c_obj["cost"] <= 0:
+            errs.append(f"EVIDENCE_RULE_VIOLATION:T7_INVALID_CANDIDATE_SPEC:{aid}")
+            return errs
+        cid = int(c_obj["clause_id"])
+        pts = c_obj.get("covered_points")
+        if cid in cand_map or not isinstance(pts, list) or any((not is_strict_int(p)) or p < 0 or p >= u_size for p in pts):
+            errs.append(f"EVIDENCE_RULE_VIOLATION:T7_INVALID_CANDIDATE_POINTS_OR_DUP_ID:{aid}")
+            return errs
+        cand_map[cid] = c_obj
 
     actual_inst_sha = canonical_t7_instance_sha256(inst)
     if actual_inst_sha != inst_sha:
         errs.append(f"EVIDENCE_RULE_VIOLATION:T7_INSTANCE_SHA256_MISMATCH:{aid}")
 
-    u_size = int(inst["universe_size"])
-    cand_map = {int(c["clause_id"]): c for c in inst["candidates"]}
-    full_universe = set(range(u_size))
-
-    # Primal witness check whenever UB exists or status claims feasibility/optimality
+    # 1. Primal witness verification
     primal_verified = False
     if ub is not None or status in {"Feasible", "Bounded", "Optimal"}:
         pw = rec.get("primal_witness")
         if not isinstance(pw, dict) or pw.get("instance_sha256") != actual_inst_sha:
             errs.append(f"EVIDENCE_RULE_VIOLATION:T7_PRIMAL_WITNESS_MISSING_OR_UNBOUND:{aid}")
         else:
-            sel_ids = pw.get("selected_clause_ids", [])
-            if not isinstance(sel_ids, list) or any(int(cid) not in cand_map for cid in sel_ids):
+            sel_ids = pw.get("selected_clause_ids")
+            if (
+                not isinstance(sel_ids, list)
+                or any((not is_strict_int(cid)) or cid not in cand_map for cid in sel_ids)
+                or len(sel_ids) != len(set(sel_ids))
+            ):
                 errs.append(f"EVIDENCE_RULE_VIOLATION:T7_PRIMAL_WITNESS_BAD_CLAUSE_ID:{aid}")
             else:
                 covered = set()
                 exact_cost = 0
                 for cid in sel_ids:
-                    c_obj = cand_map[int(cid)]
+                    c_obj = cand_map[cid]
                     exact_cost += int(c_obj["cost"])
                     covered.update(int(p) for p in c_obj["covered_points"])
                 if covered != full_universe:
@@ -594,87 +827,147 @@ def verify_t7_certificate_record(rec: dict) -> list[str]:
                 else:
                     primal_verified = True
 
-    # Dual witness check
+    # 2. Dual packing witness verification (valid at ALL candidate counts N)
     dual_verified_lb: int | None = None
-    if basis == "independent_dual_packing_witness" or (lb is not None and lb > 0 and term != "EXHAUSTIVE_DFS_COMPLETED"):
+    has_dual_field = ("dual_witness" in rec and rec["dual_witness"] is not None)
+    if has_dual_field or basis == "independent_dual_packing_witness" or (lb is not None and lb > 0 and term != "EXHAUSTIVE_DFS_COMPLETED" and "search_tree_witness" not in rec):
         dw = rec.get("dual_witness")
         if not isinstance(dw, dict) or dw.get("instance_sha256") != actual_inst_sha:
             errs.append(f"EVIDENCE_RULE_VIOLATION:T7_DUAL_WITNESS_MISSING_OR_UNBOUND:{aid}")
         else:
-            scale = int(dw.get("weight_scale", 0))
-            weights = dw.get("point_weights", [])
-            if scale < 1 or not isinstance(weights, list) or len(weights) != u_size or any(int(w) < 0 for w in weights):
+            scale = dw.get("weight_scale")
+            weights = dw.get("point_weights")
+            if (
+                not is_strict_int(scale)
+                or scale < 1
+                or not isinstance(weights, list)
+                or len(weights) != u_size
+                or any((not is_strict_int(w)) or w < 0 for w in weights)
+            ):
                 errs.append(f"EVIDENCE_RULE_VIOLATION:T7_DUAL_WITNESS_INVALID_WEIGHTS:{aid}")
             else:
                 packing_ok = True
-                for c_obj in inst["candidates"]:
-                    lhs = sum(int(weights[int(p)]) for p in c_obj["covered_points"])
+                for c_obj in cands_raw:
+                    lhs = sum(weights[int(p)] for p in c_obj["covered_points"])
                     rhs = scale * int(c_obj["cost"])
                     if lhs > rhs:
                         packing_ok = False
                         errs.append(f"EVIDENCE_RULE_VIOLATION:T7_DUAL_PACKING_CONSTRAINT_VIOLATED:{aid}:clause={c_obj['clause_id']}:{lhs}>{rhs}")
                         break
                 if packing_ok:
-                    computed_lb = (sum(int(w) for w in weights) + scale - 1) // scale
+                    computed_lb = (sum(weights) + scale - 1) // scale
                     dual_verified_lb = computed_lb
-                    if ind_dual is not None and computed_lb != ind_dual:
+                    if ind_dual is not None and (not is_strict_int(ind_dual) or computed_lb != ind_dual):
                         errs.append(f"EVIDENCE_RULE_VIOLATION:T7_DUAL_VALUE_MISMATCH:{aid}:computed={computed_lb}:claimed={ind_dual}")
-                    if lb is not None and lb > computed_lb:
+                    if lb is not None and lb > computed_lb and "search_tree_witness" not in rec and not (term == "EXHAUSTIVE_DFS_COMPLETED" and len(cands_raw) <= 16):
                         errs.append(f"EVIDENCE_RULE_VIOLATION:T7_UNVERIFIED_LB_ON_TRUNCATED_SEARCH:{aid}")
 
-    # Exhaustive completion receipt check
-    exhaust_verified = False
+    # 3. Branch-and-bound search proof tree verification (valid at ALL candidate counts N)
+    tree_proved_lb = False
+    tree_proved_infeasible = False
+    if "search_tree_witness" in rec and rec["search_tree_witness"] is not None:
+        ok_t, msg_t = verify_t7_search_tree_witness(
+            rec["search_tree_witness"],
+            actual_inst_sha,
+            u_size,
+            cand_map,
+            lb,
+            prove_infeasible=(status == "Infeasible"),
+        )
+        if not ok_t:
+            errs.append(f"EVIDENCE_RULE_VIOLATION:T7_INVALID_SEARCH_TREE_WITNESS:{aid}:{msg_t}")
+        else:
+            if status == "Infeasible":
+                tree_proved_infeasible = True
+            elif lb is not None:
+                tree_proved_lb = True
+
+    # 4. Direct exact subset enumeration ONLY for |C| <= 16; NEVER auto-trust self-reported exhaustive_receipt for |C| > 16!
+    exact_enum_lb: int | None = None
+    exact_enum_infeasible = False
     if term == "EXHAUSTIVE_DFS_COMPLETED":
         er = rec.get("exhaustive_receipt")
         if not isinstance(er, dict) or er.get("instance_sha256") != actual_inst_sha or er.get("truncated") is not False:
             errs.append(f"EVIDENCE_RULE_VIOLATION:T7_EXHAUSTIVE_RECEIPT_MISSING_OR_TRUNCATED:{aid}")
-        elif int(er.get("nodes_explored", 0)) >= int(er.get("node_budget_cap", 0)):
+        elif (
+            not is_strict_int(er.get("nodes_explored"))
+            or not is_strict_int(er.get("node_budget_cap"))
+            or er["nodes_explored"] < 0
+            or er["nodes_explored"] >= er["node_budget_cap"]
+        ):
             errs.append(f"EVIDENCE_RULE_VIOLATION:T7_EXHAUSTIVE_HIT_BUDGET_CAP:{aid}")
-        else:
-            c_list = list(inst["candidates"])
-            if len(c_list) <= 16:
-                best_exact = None
-                for r_len in range(len(c_list) + 1):
-                    for comb in itertools.combinations(c_list, r_len):
-                        cov = set()
-                        cst = 0
-                        for item in comb:
-                            cst += int(item["cost"])
-                            cov.update(int(p) for p in item["covered_points"])
-                        if cov == full_universe:
-                            if best_exact is None or cst < best_exact:
-                                best_exact = cst
-                if status == "Infeasible":
-                    if best_exact is not None:
-                        errs.append(f"EVIDENCE_RULE_VIOLATION:T7_FALSE_INFEASIBLE_CLAIM:{aid}")
-                    else:
-                        exhaust_verified = True
+        elif len(cands_raw) <= 16:
+            best_exact = None
+            for r_len in range(len(cands_raw) + 1):
+                for comb in itertools.combinations(cands_raw, r_len):
+                    cov = set()
+                    cst = 0
+                    for item in comb:
+                        cst += int(item["cost"])
+                        cov.update(int(p) for p in item["covered_points"])
+                    if cov == full_universe:
+                        if best_exact is None or cst < best_exact:
+                            best_exact = cst
+            if status == "Infeasible":
+                if best_exact is not None:
+                    errs.append(f"EVIDENCE_RULE_VIOLATION:T7_FALSE_INFEASIBLE_CLAIM:{aid}")
                 else:
-                    if best_exact is None or lb != best_exact:
-                        errs.append(f"EVIDENCE_RULE_VIOLATION:T7_EXHAUSTIVE_LB_FALSIFIED:{aid}:true_opt={best_exact}:claimed={lb}")
-                    else:
-                        exhaust_verified = True
+                    exact_enum_infeasible = True
             else:
-                exhaust_verified = True
+                if best_exact is None or (lb is not None and lb > best_exact) or (status == "Optimal" and lb != best_exact):
+                    errs.append(f"EVIDENCE_RULE_VIOLATION:T7_EXHAUSTIVE_LB_FALSIFIED:{aid}:true_opt={best_exact}:claimed={lb}")
+                else:
+                    exact_enum_lb = best_exact
+        else:
+            # |C| > 16: self-reported exhaustive_receipt is NOT sufficient without a verified dual_witness, search_tree_witness, or uncovered_point_witness!
+            has_uncovered_pt = False
+            if status == "Infeasible" and is_strict_int(rec.get("uncovered_point_witness")):
+                up_cand = rec["uncovered_point_witness"]
+                union_all_tmp = {int(p) for c_obj in cands_raw for p in c_obj["covered_points"]}
+                has_uncovered_pt = (up_cand in full_universe and up_cand not in union_all_tmp)
+            lb_backed = (lb is None or lb <= 0) or (dual_verified_lb is not None and lb <= dual_verified_lb) or tree_proved_lb
+            infeas_backed = (status != "Infeasible") or has_uncovered_pt or tree_proved_infeasible
+            if not (lb_backed and infeas_backed):
+                errs.append(f"EVIDENCE_RULE_VIOLATION:T7_EXHAUSTIVE_OVER_16_REQUIRES_VERIFIABLE_CERTIFICATE:{aid}:num_candidates={len(cands_raw)}")
 
-    if status == "Infeasible" and not exhaust_verified:
-        up = rec.get("uncovered_point_witness")
-        union_all = set()
-        for c_obj in inst["candidates"]:
-            union_all.update(int(p) for p in c_obj["covered_points"])
-        if up is None or int(up) not in full_universe or int(up) in union_all:
-            errs.append(f"EVIDENCE_RULE_VIOLATION:T7_INFEASIBLE_WITNESS_INVALID:{aid}")
+    # 5. Aggregate verified lower bound & status-level proof obligations (identical across ALL N!)
+    verified_lb_max = 0
+    if dual_verified_lb is not None:
+        verified_lb_max = max(verified_lb_max, dual_verified_lb)
+    if exact_enum_lb is not None:
+        verified_lb_max = max(verified_lb_max, exact_enum_lb)
+    if tree_proved_lb and lb is not None:
+        verified_lb_max = max(verified_lb_max, lb)
 
-    if status == "Optimal":
-        valid_exhaust = (term == "EXHAUSTIVE_DFS_COMPLETED" and basis == "exhaustive_search_completed" and exhaust_verified)
-        valid_dual = (basis == "independent_dual_packing_witness" and dual_verified_lb is not None and ub is not None and dual_verified_lb == ub)
-        if not primal_verified or ub is None or lb != ub or not (valid_exhaust or valid_dual):
+    if lb is not None and lb > verified_lb_max:
+        errs.append(f"EVIDENCE_RULE_VIOLATION:T7_UNVERIFIED_LOWER_BOUND:{aid}:claimed_lb={lb}:verified_max={verified_lb_max}")
+
+    if status == "Unknown":
+        if term == "EXHAUSTIVE_DFS_COMPLETED":
+            errs.append(f"EVIDENCE_RULE_VIOLATION:T7_UNKNOWN_FORBIDDEN_AFTER_EXHAUSTIVE:{aid}")
+    elif status == "Feasible":
+        if not primal_verified or ub is None:
+            errs.append(f"EVIDENCE_RULE_VIOLATION:T7_INVALID_FEASIBLE_CLAIM:{aid}")
+    elif status == "Bounded":
+        if not primal_verified or ub is None or lb is None or not (0 < lb < ub) or lb > verified_lb_max:
+            errs.append(f"EVIDENCE_RULE_VIOLATION:T7_INVALID_BOUNDED_CLAIM:{aid}")
+    elif status == "Optimal":
+        if basis == "copied_from_incumbent_best_cost":
             errs.append(f"EVIDENCE_RULE_VIOLATION:T7_INVALID_OPTIMAL_CLAIM:{aid}")
+        elif not primal_verified or ub is None or lb is None or lb != ub or verified_lb_max < ub:
+            errs.append(f"EVIDENCE_RULE_VIOLATION:T7_INVALID_OPTIMAL_CLAIM:{aid}")
+    elif status == "Infeasible":
+        up = rec.get("uncovered_point_witness")
+        union_all = {int(p) for c_obj in cands_raw for p in c_obj["covered_points"]}
+        uncovered_verified = is_strict_int(up) and (up in full_universe) and (up not in union_all)
+        if not (uncovered_verified or exact_enum_infeasible or tree_proved_infeasible):
+            errs.append(f"EVIDENCE_RULE_VIOLATION:T7_INFEASIBLE_WITNESS_INVALID:{aid}")
 
     return errs
 
 
 def validate_evidence_assertions(assertions: list[dict], canonical_outcome_enum: dict, violations: list[str], require_fixture_flag: bool = False) -> None:
+    outcome_trigger_keys = {"outcome_class", "exec_outcome", "verdict", "outcome_verdict"}
     for rec in assertions:
         aid = rec.get("assertion_id", "UNKNOWN_ASSERTION")
         ck = rec.get("claim_kind", "")
@@ -683,7 +976,7 @@ def validate_evidence_assertions(assertions: list[dict], canonical_outcome_enum:
 
         if ck == "constructive_closure" or rec.get("obl_unity_01_pass") is True:
             if (
-                rec.get("evidence_mode") == "rank_only"
+                rec.get("evidence_mode") in {"rank_only", "output_dropped", "sham_only"}
                 or rec.get("pre_rank_ast_stream_changed_task") is not True
                 or rec.get("pre_rank_ast_stream_changed_learner") is not True
                 or rec.get("output_consumed") is not True
@@ -691,18 +984,29 @@ def validate_evidence_assertions(assertions: list[dict], canonical_outcome_enum:
             ):
                 violations.append(f"EVIDENCE_RULE_VIOLATION:RANK_ONLY_OR_UNCONSUMED_CLAIMED_AS_CLOSURE:{aid}")
 
-        if ck == "evaluation_outcome_record" or "outcome_class" in rec or "exec_outcome" in rec:
+        if ck == "evaluation_outcome_record" or bool(outcome_trigger_keys.intersection(rec.keys())):
             violations.extend(register_and_validate_practice_outcome(rec, canonical_outcome_enum))
 
         if ck == "t7_optimization_certificate":
             violations.extend(verify_t7_certificate_record(rec))
 
         if ck == "rollback_transition":
+            w0 = rec.get("w0")
+            w1 = rec.get("w1")
+            prefix_ok = (rec.get("h0_is_prefix_of_h1") is True)
+            if isinstance(rec.get("h0_events"), list) and isinstance(rec.get("h1_events"), list):
+                h0_ev = rec["h0_events"]
+                h1_ev = rec["h1_events"]
+                if h1_ev[: len(h0_ev)] != h0_ev:
+                    prefix_ok = False
             if (
                 rec.get("k_restored") is not True
                 or rec.get("a_restored") is not True
-                or rec.get("h0_is_prefix_of_h1") is not True
-                or rec.get("w1", -1) < rec.get("w0", 0)
+                or not prefix_ok
+                or not is_strict_int(w0)
+                or not is_strict_int(w1)
+                or w0 < 0
+                or w1 < w0
             ):
                 violations.append(f"EVIDENCE_RULE_VIOLATION:ROLLBACK_INVARIANT_BROKEN:{aid}")
 
@@ -921,6 +1225,21 @@ def run_audit(args: argparse.Namespace) -> tuple[int, dict]:
                     violations.append(f"CL_THEORY_TREE_MISMATCH:expected={EXPECTED_CL_THEORY_TREE}:actual={th_tree}")
 
         entries = reuse.get("entries", [])
+        if require_git:
+            if has_cl_git:
+                cl_specs = [
+                    f"{EXPECTED_CL_THEORY_HEAD}:contradiction_algebra_lib/{e['rel_path']}"
+                    for e in entries
+                    if e.get("source_root_id") == "CL_THEORY_LIB"
+                ]
+                preload_git_blobs(cl_repo_root, cl_specs)
+            if has_fn_git:
+                fn_specs = [
+                    f"{e['git_commit_or_tree'].split('commit:', 1)[1].strip()}:{e['rel_path']}"
+                    for e in entries
+                    if e.get("source_root_id") == "FN_REPO" and str(e.get("git_commit_or_tree", "")).startswith("commit:")
+                ]
+                preload_git_blobs(git_root, fn_specs)
         cats_seen = {e.get("artifact_category") for e in entries}
         for req_cat in ("lean_theorem", "contract_declaration", "native_reference_impl", "active_runtime_impl"):
             if req_cat not in cats_seen:
@@ -1104,13 +1423,21 @@ def run_audit(args: argparse.Namespace) -> tuple[int, dict]:
         extra_assertions = json.loads(Path(args.extra_evidence_json).read_text(encoding="utf-8"))
         validate_evidence_assertions(extra_assertions, canonical_outcome_enum, violations, require_fixture_flag=False)
 
-    # 5. Four-Track Semantics TSV Check (32 rows, pinpoint report assertions & subscope vs full verdict)
+    # 5. Four-Track Semantics TSV Check (32 rows; historical evidence read from fixed Git object, live worktree reports preserved)
     tsv_path = const_dir / "cl_four_track_semantics.tsv"
+    live_exp4_updated_reports: set[str] = set()
     if not tsv_path.is_file():
         violations.append("MISSING_FOUR_TRACK_SEMANTICS_TSV")
     else:
         with tsv_path.open("r", encoding="utf-8", newline="") as f:
             rows = list(csv.DictReader(f, delimiter="\t"))
+        if require_git and has_fn_git:
+            tsv_git_specs = [
+                f"{r.get('fixed_commit', '')}:{r.get('public_execution_evidence', '')}"
+                for r in rows
+                if r.get("public_execution_evidence") and not str(r.get("public_execution_evidence")).startswith("NONE")
+            ]
+            preload_git_blobs(git_root, tsv_git_specs)
         if len(rows) < 32:
             violations.append(f"FOUR_TRACK_TSV_INCOMPLETE_ROWS:{len(rows)}")
         by_obl: dict[str, set[str]] = {}
@@ -1173,24 +1500,44 @@ def run_audit(args: argparse.Namespace) -> tuple[int, dict]:
                     violations.append(f"TSV_VERIFIED_MISSING_EVIDENCE_LOCATOR:row{r_idx}:{oid}:{trk}")
                 else:
                     disk_f = git_root / ev_path
-                    if not disk_f.is_file():
-                        violations.append(f"TSV_EXECUTION_ARTIFACT_NOT_FOUND:row{r_idx}:{oid}:{trk}:{ev_path}")
+                    if require_git and has_fn_git:
+                        git_bytes = git_read_object_bytes(git_root, f"{fcommit}:{ev_path}")
+                        if git_bytes is None:
+                            violations.append(f"TSV_EVIDENCE_MISSING_IN_FIXED_COMMIT:row{r_idx}:{fcommit}:{ev_path}")
+                        else:
+                            hist_txt = git_bytes.decode("utf-8", errors="replace")
+                            try:
+                                hist_val = evaluate_report_locator(hist_txt, locator)
+                            except Exception as exc:
+                                hist_val = f"LOCATOR_ERROR:{exc}"
+                            if exp_val != obs_val or hist_val != exp_val:
+                                violations.append(
+                                    f"TSV_EVIDENCE_ASSERTION_MISMATCH:row{r_idx}:{oid}:{trk}:locator={locator}:expected={exp_val}:observed={obs_val}:hist={hist_val}"
+                                )
+                            # For Exp4, allow live runs to update worktree report timing/metrics without clobbering historical 6010c969 verification
+                            if trk == "Exp4" and disk_f.is_file():
+                                if disk_f.suffix == ".json":
+                                    try:
+                                        json.loads(disk_f.read_text(encoding="utf-8"))
+                                    except Exception as exc:
+                                        violations.append(f"LIVE_EXP4_REPORT_INVALID_JSON:{ev_path}:{exc}")
+                                if sha256_bytes(git_bytes) != sha256_file(disk_f):
+                                    live_exp4_updated_reports.add(ev_path)
+                            elif trk in {"Exp1", "Exp2", "Exp3"} and not disk_f.is_file():
+                                violations.append(f"TSV_EXECUTION_ARTIFACT_NOT_FOUND:row{r_idx}:{oid}:{trk}:{ev_path}")
                     else:
-                        disk_txt = disk_f.read_text(encoding="utf-8", errors="replace")
-                        if require_git and has_fn_git:
-                            git_bytes = git_read_object_bytes(git_root, f"{fcommit}:{ev_path}")
-                            if git_bytes is None:
-                                violations.append(f"TSV_EVIDENCE_MISSING_IN_FIXED_COMMIT:row{r_idx}:{fcommit}:{ev_path}")
-                            elif sha256_bytes(git_bytes) != sha256_file(disk_f):
-                                violations.append(f"TSV_EVIDENCE_DRIFT_FROM_FIXED_COMMIT:row{r_idx}:{ev_path}")
-                        try:
-                            live_val = evaluate_report_locator(disk_txt, locator)
-                        except Exception as exc:
-                            live_val = f"LOCATOR_ERROR:{exc}"
-                        if exp_val != obs_val or live_val != exp_val:
-                            violations.append(
-                                f"TSV_EVIDENCE_ASSERTION_MISMATCH:row{r_idx}:{oid}:{trk}:locator={locator}:expected={exp_val}:observed={obs_val}:live={live_val}"
-                            )
+                        if not disk_f.is_file():
+                            violations.append(f"TSV_EXECUTION_ARTIFACT_NOT_FOUND:row{r_idx}:{oid}:{trk}:{ev_path}")
+                        else:
+                            disk_txt = disk_f.read_text(encoding="utf-8", errors="replace")
+                            try:
+                                live_val = evaluate_report_locator(disk_txt, locator)
+                            except Exception as exc:
+                                live_val = f"LOCATOR_ERROR:{exc}"
+                            if exp_val != obs_val or live_val != exp_val:
+                                violations.append(
+                                    f"TSV_EVIDENCE_ASSERTION_MISMATCH:row{r_idx}:{oid}:{trk}:locator={locator}:expected={exp_val}:observed={obs_val}:live={live_val}"
+                                )
 
             if "tests_quarantined/" in chain and vst in {"ExecutionVerified", "PartialCoverage"}:
                 violations.append(f"TSV_FIXTURE_OVERCLAIMED_AS_EXECUTION_VERIFIED:row{r_idx}:{oid}:{trk}")
@@ -1258,9 +1605,11 @@ def run_audit(args: argparse.Namespace) -> tuple[int, dict]:
     non_exp4_clean = (not any(git_checks.values())) and has_fn_git
 
     rep = {
-        "schema_version": "FN-Exp4-G5-0-Stage1-Audit-v3",
+        "schema_version": "FN-Exp4-G5-0-Stage1-Audit-v4",
         "verification_assurance_level": assurance_level,
         "stage1_release_eligible": release_eligible,
+        "historical_tsv_evidence_source": "FIXED_GIT_COMMIT_OBJECTS" if (require_git and has_fn_git) else "WORKTREE_FILES_CONTENT_ONLY",
+        "exp4_live_worktree_reports_updated_vs_6010c969": sorted(live_exp4_updated_reports),
         "worker_elf_status": worker_elf_status,
         "files_scanned": files_scanned,
         "non_exp4_diff_empty": non_exp4_clean,

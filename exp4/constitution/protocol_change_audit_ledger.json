@@ -56,6 +56,10 @@
         "aliases": [
           "verified_match"
         ],
+        "allowed_exec_statuses": [
+          "Ok"
+        ],
+        "forbid_trap_tag": true,
         "requires_exec_ok": true,
         "requires_oracle_verified_match": true,
         "pos_increment": 1,
@@ -69,6 +73,10 @@
           "verified_semantic_mismatch",
           "semantic_mismatch"
         ],
+        "allowed_exec_statuses": [
+          "Ok"
+        ],
+        "forbid_trap_tag": true,
         "requires_exec_ok": true,
         "requires_comparable_domain": true,
         "requires_oracle_verified_mismatch": true,
@@ -85,8 +93,17 @@
           "cpu_limit",
           "wall_limit",
           "budget_limit",
-          "trap_fuel"
+          "trap_fuel",
+          "unknown_resourcelimit"
         ],
+        "allowed_exec_statuses": [
+          "TrapFuel",
+          "CpuLimitExceeded",
+          "WallClockTimeout",
+          "BudgetExhausted",
+          "Timeout"
+        ],
+        "forbid_trap_tag": false,
         "requires_exec_ok": false,
         "pos_increment": 0,
         "neg_increment": 0,
@@ -99,7 +116,14 @@
           "invalid_or_trap",
           "trap_overflow",
           "trap_invalid",
-          "trap_oob"
+          "trap_oob",
+          "trap_memory"
+        ],
+        "allowed_exec_statuses": [
+          "TrapOverflow",
+          "TrapInvalid",
+          "TrapOOB",
+          "TrapMemory"
         ],
         "allowed_trap_tags": [
           "TrapOverflow",
@@ -119,6 +143,12 @@
           "insufficient_observation",
           "insufficient_obs"
         ],
+        "allowed_exec_statuses": [
+          "ProbeCapReached",
+          "Ok_Undecided",
+          "InsufficientProbes"
+        ],
+        "forbid_trap_tag": true,
         "requires_exec_ok": false,
         "pos_increment": 0,
         "neg_increment": 0,
@@ -148,9 +178,9 @@
     "optimization_scoped_five_labels": {
       "Unknown": "No feasible cover found yet AND search terminated early (e.g., DFS_TRUNCATED_4096 or BudgetLimit); any verified dual packing lower bound (e.g. LB=7) is STILL retained.",
       "Feasible": "Independently verified cover witness bound to instance_sha256 exists (UB = exact sum of selected candidate costs), no non-trivial lower bound or LB == 0.",
-      "Bounded": "Independently verified primal cover witness (UB) AND independently verified dual packing witness (0 < LB < UB) bound to the SAME instance_sha256.",
-      "Optimal": "Independently verified primal cover witness (UB) AND verified_lb == UB bound to the SAME instance_sha256, backed by EITHER verified exhaustive search completion receipt (EXHAUSTIVE_DFS_COMPLETED) OR an independently verified feasible LP dual packing vector w >= 0 satisfying sum_{p in S_j} w_p <= scale * cost_j for all candidates j with ceil(sum(w)/scale) == UB. Copying incumbent best_cost as dual_lb on a truncated run (cl_cpp_synth_engine.hpp:210) is FORBIDDEN.",
-      "Infeasible": "Either verified exhaustive search receipt with zero covers OR an explicit uncovered element u in 0..U-1 absent from every candidate's covered_points on the bound instance."
+      "Bounded": "Independently verified primal cover witness (UB) AND independently verified lower bound (0 < LB < UB) bound to the SAME instance_sha256.",
+      "Optimal": "Independently verified primal cover witness (UB) AND verified_lb == UB bound to the SAME instance_sha256, backed at ALL candidate scales by independently verified evidence: (1) an LP dual packing vector w >= 0 satisfying sum_{p in S_j} w_p <= scale * cost_j for all candidates j with ceil(sum(w)/scale) == UB, (2) direct exact 2^|C| verification by the auditor when |C| <= 16, or (3) an independently verified branch-and-bound proof tree (`search_tree_witness`) proving every branch costs >= UB. Self-reported exhaustive counters without verified bounds above |C|=16 and copying incumbent best_cost (cl_cpp_synth_engine.hpp:210) are FORBIDDEN.",
+      "Infeasible": "Verified absence of any cover on the bound instance via an explicit uncovered element u in 0..U-1 absent from every candidate's covered_points (or verified exhaustive B&B uncovered-leaf tree / |C| <= 16 exact check)."
     }
   },
   "f16_clarified_task_contract": {
