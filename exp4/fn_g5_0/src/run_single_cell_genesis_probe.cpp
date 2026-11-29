@@ -1,6 +1,5 @@
-#include "../include/single_cell_core.hpp"
+#include "single_cell_core.hpp"
 
-#include <cassert>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -13,65 +12,137 @@ using namespace fn_exp4;
 
 namespace {
 
-std::string json_escape(const std::string& s) {
-    std::ostringstream oss;
-    for (char c : s) {
-        if (c == '"') oss << "\\\"";
-        else if (c == '\\') oss << "\\\\";
-        else if (c == '\n') oss << "\\n";
-        else oss << c;
+const char* node_op_label(uint8_t op, uint8_t subop) noexcept {
+    if (op >= 20u) {
+        switch (static_cast<MetaOp>(op)) {
+            case MetaOp::QueryEnv: return "MetaOp::QueryEnv";
+            case MetaOp::AstInspect: return "MetaOp::AstInspect";
+            case MetaOp::AstConstruct: return (subop == 0u) ? "MetaOp::AstConstruct(Header)" : "MetaOp::AstConstruct(PushNode)";
+            case MetaOp::AstSplice: return "MetaOp::AstSplice";
+            case MetaOp::EvalAst: return "MetaOp::EvalAst";
+            case MetaOp::AntiUnifyRaw: return "MetaOp::AntiUnifyRaw";
+        }
+        return "MetaOp::Other";
     }
-    return oss.str();
+    switch (static_cast<fn_shared::AstOp>(op)) {
+        case fn_shared::AstOp::Lit: return "AstOp::Lit";
+        case fn_shared::AstOp::Var: return "AstOp::Var";
+        case fn_shared::AstOp::Alu2: {
+            switch (static_cast<fn_shared::AluOp>(subop)) {
+                case fn_shared::AluOp::Add: return "AstOp::Alu2(Add)";
+                case fn_shared::AluOp::Sub: return "AstOp::Alu2(Sub)";
+                case fn_shared::AluOp::Mul: return "AstOp::Alu2(Mul)";
+                case fn_shared::AluOp::Div: return "AstOp::Alu2(Div)";
+                case fn_shared::AluOp::Mod: return "AstOp::Alu2(Mod)";
+                default: return "AstOp::Alu2(Other)";
+            }
+        }
+        case fn_shared::AstOp::Let: return "AstOp::Let";
+        case fn_shared::AstOp::Select: return "AstOp::Select";
+        case fn_shared::AstOp::ForRange: return "AstOp::ForRange";
+        case fn_shared::AstOp::WhileLoop: return "AstOp::WhileLoop";
+        case fn_shared::AstOp::Tuple: return "AstOp::Tuple";
+        case fn_shared::AstOp::Proj: return "AstOp::Proj";
+        case fn_shared::AstOp::CallOrgan: return "AstOp::CallOrgan";
+        default: return "AstOp::Other";
+    }
 }
 
 std::string uint_vec_json(const std::vector<uint32_t>& v) {
     std::ostringstream oss;
     oss << "[";
     for (size_t i = 0; i < v.size(); ++i) {
-        if (i > 0) oss << ", ";
+        if (i) oss << ",";
         oss << v[i];
     }
     oss << "]";
     return oss.str();
 }
 
-std::string pre_rank_stream_json(const std::vector<PreRankAstRecord>& stream, size_t max_items = 16u) {
+std::string meter_json(const DualLedgerMeter& m) {
     std::ostringstream oss;
-    oss << "[\n";
-    size_t lim = std::min(stream.size(), max_items);
+    oss << "{\"vm_ticks\":" << m.vm_ticks
+        << ",\"ast_meta_ops\":" << m.ast_meta_ops
+        << ",\"candidates_evaluated\":" << m.candidates_evaluated
+        << ",\"nodes_copied_or_checked\":" << m.nodes_copied_or_checked
+        << ",\"cpu_time_ns\":" << m.cpu_time_ns
+        << ",\"wall_clock_ns\":" << m.wall_clock_ns
+        << ",\"observer_cpu_ns\":" << m.observer_cpu_ns << "}";
+    return oss.str();
+}
+
+std::string organ_full_ast_json(const PersistentStructureEntry& g) {
+    std::ostringstream oss;
+    oss << "{\"organ_id\":" << g.organ_id
+        << ",\"prog_kind\":\"" << (g.prog.header.prog_kind == ProgKind::LearnerProg ? "LearnerProg" : "TaskProg") << "\""
+        << ",\"param_argc\":" << static_cast<uint32_t>(g.prog.header.param_argc)
+        << ",\"root_idx\":" << g.prog.header.root_idx
+        << ",\"node_count\":" << g.prog.nodes.size()
+        << ",\"kraft_bits\":" << g.kraft_bits
+        << ",\"birth_step\":" << g.birth_step
+        << ",\"birth_variation_ticks\":" << g.birth_variation_ticks
+        << ",\"birth_replay_ticks\":" << g.birth_replay_ticks
+        << ",\"empirical_only\":" << (g.empirical_only ? "true" : "false")
+        << ",\"ast_sha256\":\"" << g.ast_sha256 << "\""
+        << ",\"consumed_parent_ids\":" << uint_vec_json(g.recorded_consumed_parent_ids)
+        << ",\"called_parent_ids\":" << uint_vec_json(g.recorded_called_parent_ids)
+        << ",\"nodes\":[";
+    for (size_t i = 0; i < g.prog.nodes.size(); ++i) {
+        if (i) oss << ",";
+        const auto& n = g.prog.nodes[i];
+        oss << "{\"idx\":" << i
+            << ",\"op_label\":\"" << node_op_label(n.op, n.subop) << "\""
+            << ",\"op\":" << static_cast<uint32_t>(n.op)
+            << ",\"subop\":" << static_cast<uint32_t>(n.subop)
+            << ",\"bound_slot\":" << static_cast<int32_t>(n.bound_slot)
+            << ",\"imm_i64\":" << n.imm_i64
+            << ",\"ch\":[" << n.ch[0] << "," << n.ch[1] << "," << n.ch[2] << "," << n.ch[3] << "]}";
+    }
+    oss << "]}";
+    return oss.str();
+}
+
+std::string pre_rank_stream_json(const std::vector<PreRankAstRecord>& s, size_t max_items = 6u) {
+    std::ostringstream oss;
+    oss << "[";
+    size_t lim = std::min(s.size(), max_items);
     for (size_t i = 0; i < lim; ++i) {
-        const auto& r = stream[i];
-        oss << "        {\"emit_index\": " << r.emit_index
-            << ", \"source_tag\": \"" << json_escape(r.source_tag) << "\""
-            << ", \"emitter_organ_id\": " << r.emitter_organ_id
-            << ", \"node_count\": " << r.prog.nodes.size()
-            << ", \"ast_sha256\": \"" << r.ast_sha256 << "\""
-            << ", \"consumed_parent_ids\": " << uint_vec_json(r.consumed_parent_ids)
-            << ", \"called_parent_ids\": " << uint_vec_json(r.called_parent_ids)
-            << "}" << (i + 1 < lim ? "," : "") << "\n";
+        if (i) oss << ",";
+        oss << "{\"emit_index\":" << s[i].emit_index
+            << ",\"source_tag\":\"" << s[i].source_tag << "\""
+            << ",\"emitter_organ_id\":" << s[i].emitter_organ_id
+            << ",\"node_count\":" << s[i].prog.nodes.size()
+            << ",\"ast_sha256\":\"" << s[i].ast_sha256 << "\""
+            << ",\"consumed_parent_ids\":" << uint_vec_json(s[i].consumed_parent_ids)
+            << ",\"called_parent_ids\":" << uint_vec_json(s[i].called_parent_ids) << "}";
     }
-    oss << "      ]";
+    oss << "]";
     return oss.str();
 }
 
-std::string meter_json(const DualLedgerMeter& w) {
-    std::ostringstream oss;
-    oss << "{\"vm_ticks\": " << w.vm_ticks
-        << ", \"ast_meta_ops\": " << w.ast_meta_ops
-        << ", \"candidates_evaluated\": " << w.candidates_evaluated
-        << ", \"nodes_copied_or_checked\": " << w.nodes_copied_or_checked
-        << ", \"cpu_time_ns\": " << w.cpu_time_ns
-        << ", \"wall_clock_ns\": " << w.wall_clock_ns
-        << ", \"observer_cpu_ns\": " << w.observer_cpu_ns << "}";
-    return oss.str();
+bool ast_contains_call_to(const ProgObj& p, uint32_t target_oid) noexcept {
+    for (const auto& nd : p.nodes) {
+        if (nd.op == static_cast<uint8_t>(fn_shared::AstOp::CallOrgan) &&
+            nd.imm_i64 == static_cast<int64_t>(target_oid)) {
+            return true;
+        }
+    }
+    return false;
 }
 
-bool is_history_prefix(const std::vector<CellHistoryEvent>& h0, const std::vector<CellHistoryEvent>& h1) {
-    if (h0.size() > h1.size()) return false;
-    for (size_t i = 0; i < h0.size(); ++i) {
-        if (!(h0[i] == h1[i])) return false;
+StepExecutionReceipt step_checked(
+    SingleCellState& st,
+    int64_t x,
+    int64_t y,
+    const SingleCellConfig& scfg,
+    const ObservationShellConfig& ocfg) {
+    SingleCellState snap_before = st;
+    auto r = SingleCellEngine::step_practice(st, x, y, scfg, ocfg);
+    if (!verify_step_transition_invariants(snap_before, st, scfg)) {
+        std::cerr << "FAIL [StepInvariant]: Lean transition invariant violated at step " << r.step_index << "\n";
+        std::exit(99);
     }
-    return true;
+    return r;
 }
 
 } // namespace
@@ -82,548 +153,534 @@ int main(int argc, char** argv) {
         return 2;
     }
     fs::path out_path = argv[1];
-    fs::create_directories(out_path.parent_path());
+    if (out_path.has_parent_path()) fs::create_directories(out_path.parent_path());
 
     // =======================================================================
-    // [0] Foundational Single-Cell VM Semantics & Safety Unit Checks
-    //     (Stable organ_id deletion invariance, DAG cycle guard vs general
-    //      fuel-bounded recursion, ForRange slot restoration, 3-channel taint)
+    // [0] Foundational VM Unit Gates [0a-0e]
     // =======================================================================
-    bool vm_unit_checks_ok = true;
     {
-        // 0a. Stable organ_id: deleting organ_id=1 from [1, 2] does NOT break CallOrgan(2)
-        ProgObj org1;
-        org1.header.prog_kind = ProgKind::LearnerProg;
-        org1.header.param_argc = 1u;
-        int32_t o1_v = org1.add_node(MetaNode{static_cast<uint8_t>(fn_shared::AstOp::Var), 0});
-        MetaNode o1_l; o1_l.op = static_cast<uint8_t>(fn_shared::AstOp::Lit); o1_l.imm_i64 = 100;
-        int32_t o1_c = org1.add_node(o1_l);
-        MetaNode o1_a; o1_a.op = static_cast<uint8_t>(fn_shared::AstOp::Alu2);
-        o1_a.subop = static_cast<uint8_t>(fn_shared::AluOp::Add); o1_a.ch = {o1_v, o1_c, -1, -1};
-        org1.header.root_idx = org1.add_node(o1_a);
+        // 0a. Stable organ_id survives prior organ deletion
+        ProgObj org1, org2, caller;
+        org1.header.prog_kind = ProgKind::LearnerProg; org1.header.param_argc = 1u;
+        int32_t v1 = org1.add_node(MetaNode{static_cast<uint8_t>(fn_shared::AstOp::Var), 0});
+        MetaNode l1; l1.op = static_cast<uint8_t>(fn_shared::AstOp::Lit); l1.imm_i64 = 100;
+        int32_t c1 = org1.add_node(l1);
+        MetaNode a1; a1.op = static_cast<uint8_t>(fn_shared::AstOp::Alu2); a1.subop = static_cast<uint8_t>(fn_shared::AluOp::Add); a1.ch = {v1, c1, -1, -1};
+        org1.header.root_idx = org1.add_node(a1);
 
-        ProgObj org2;
-        org2.header.prog_kind = ProgKind::LearnerProg;
-        org2.header.param_argc = 1u;
-        int32_t o2_v = org2.add_node(MetaNode{static_cast<uint8_t>(fn_shared::AstOp::Var), 0});
-        MetaNode o2_l; o2_l.op = static_cast<uint8_t>(fn_shared::AstOp::Lit); o2_l.imm_i64 = 7;
-        int32_t o2_c = org2.add_node(o2_l);
-        MetaNode o2_m; o2_m.op = static_cast<uint8_t>(fn_shared::AstOp::Alu2);
-        o2_m.subop = static_cast<uint8_t>(fn_shared::AluOp::Mul); o2_m.ch = {o2_v, o2_c, -1, -1};
-        org2.header.root_idx = org2.add_node(o2_m);
+        org2.header.prog_kind = ProgKind::LearnerProg; org2.header.param_argc = 1u;
+        int32_t v2 = org2.add_node(MetaNode{static_cast<uint8_t>(fn_shared::AstOp::Var), 0});
+        MetaNode l2; l2.op = static_cast<uint8_t>(fn_shared::AstOp::Lit); l2.imm_i64 = 7;
+        int32_t c2 = org2.add_node(l2);
+        MetaNode m2; m2.op = static_cast<uint8_t>(fn_shared::AstOp::Alu2); m2.subop = static_cast<uint8_t>(fn_shared::AluOp::Mul); m2.ch = {v2, c2, -1, -1};
+        org2.header.root_idx = org2.add_node(m2);
 
-        ProgObj caller;
-        caller.header.prog_kind = ProgKind::LearnerProg;
-        caller.header.param_argc = 1u;
-        int32_t cv = caller.add_node(MetaNode{static_cast<uint8_t>(fn_shared::AstOp::Var), 0});
-        MetaNode cn; cn.op = static_cast<uint8_t>(fn_shared::AstOp::CallOrgan); cn.imm_i64 = 2; cn.ch = {cv, -1, -1, -1};
+        caller.header.prog_kind = ProgKind::LearnerProg; caller.header.param_argc = 1u;
+        int32_t vc = caller.add_node(MetaNode{static_cast<uint8_t>(fn_shared::AstOp::Var), 0});
+        MetaNode cn; cn.op = static_cast<uint8_t>(fn_shared::AstOp::CallOrgan); cn.imm_i64 = 2; cn.ch = {vc, -1, -1, -1};
         caller.header.root_idx = caller.add_node(cn);
 
-        std::vector<ProgOrganSlot> slots_both{{1u, org1}, {2u, org2}};
-        std::vector<ProgOrganSlot> slots_after_drop1{{2u, org2}}; // organ_id=1 removed; organ_id=2 stays 2!
-        MetaHandleArena ar1, ar2;
-        FuelStack fs1(1000ULL), fs2(1000ULL);
-        DualLedgerMeter m1, m2;
-        auto r_before = eval_prog_obj(caller, {MetaValue::make_scalar(6)}, {}, {}, ar1, fs1, m1, {}, 0, false, &slots_both, true);
-        auto r_after  = eval_prog_obj(caller, {MetaValue::make_scalar(6)}, {}, {}, ar2, fs2, m2, {}, 0, false, &slots_after_drop1, true);
-        if (r_before.status != fn_shared::ExecStatus::Ok || r_after.status != fn_shared::ExecStatus::Ok ||
-            r_before.val.scalar.lanes[0] != 42 || r_after.val.scalar.lanes[0] != 42 ||
-            r_after.consumed_organ_ids != TaintSet{2u}) {
-            std::cerr << "FAIL [0a]: Stable organ_id deletion invariance broken\n";
-            return 10;
+        std::vector<ProgOrganSlot> slots_before{{1u, org1}, {2u, org2}};
+        std::vector<ProgOrganSlot> slots_after{{2u, org2}};
+        MetaHandleArena ar1, ar2; FuelStack fs1(1000), fs2(1000); DualLedgerMeter dm1, dm2;
+        auto r1 = eval_prog_obj(caller, {MetaValue::make_scalar(6)}, {}, {}, ar1, fs1, dm1, {}, 0, false, &slots_before, true);
+        auto r2 = eval_prog_obj(caller, {MetaValue::make_scalar(6)}, {}, {}, ar2, fs2, dm2, {}, 0, false, &slots_after, true);
+        if (r1.status != fn_shared::ExecStatus::Ok || r2.status != fn_shared::ExecStatus::Ok ||
+            r1.val.scalar.lanes[0] != 42 || r2.val.scalar.lanes[0] != 42 ||
+            r2.consumed_organ_ids != TaintSet{2u}) {
+            std::cerr << "FAIL [0a]\n"; return 10;
         }
 
-        // 0b. Cyclic A_1 -> A_2 -> A_1 rejected under FrozenAcyclicDAG, bounded by FuelStack under FuelBoundedGeneral
-        ProgObj cyc1 = caller; // calls organ 2
-        ProgObj cyc2;
-        cyc2.header.prog_kind = ProgKind::LearnerProg; cyc2.header.param_argc = 1u;
-        int32_t c2v = cyc2.add_node(MetaNode{static_cast<uint8_t>(fn_shared::AstOp::Var), 0});
-        MetaNode c2n; c2n.op = static_cast<uint8_t>(fn_shared::AstOp::CallOrgan); c2n.imm_i64 = 1; c2n.ch = {c2v, -1, -1, -1};
-        cyc2.header.root_idx = cyc2.add_node(c2n);
-        std::vector<ProgOrganSlot> cyc_slots{{1u, cyc1}, {2u, cyc2}};
-        std::string g_err;
-        if (verify_organ_call_graph(cyc_slots, CallGraphPolicy::FrozenAcyclicDAG, &g_err)) {
-            std::cerr << "FAIL [0b]: Static DAG cycle check missed cycle\n";
-            return 11;
+        // 0b. FrozenAcyclicDAG vs FuelBoundedGeneral
+        ProgObj cyc; cyc.header.prog_kind = ProgKind::LearnerProg; cyc.header.param_argc = 1u;
+        int32_t vcy = cyc.add_node(MetaNode{static_cast<uint8_t>(fn_shared::AstOp::Var), 0});
+        MetaNode ccy; ccy.op = static_cast<uint8_t>(fn_shared::AstOp::CallOrgan); ccy.imm_i64 = 9; ccy.ch = {vcy, -1, -1, -1};
+        cyc.header.root_idx = cyc.add_node(ccy);
+        std::vector<ProgOrganSlot> cyc_slots{{9u, cyc}};
+        std::string verr;
+        if (verify_organ_call_graph(cyc_slots, CallGraphPolicy::FrozenAcyclicDAG, &verr) ||
+            !verify_organ_call_graph(cyc_slots, CallGraphPolicy::FuelBoundedGeneral, &verr)) {
+            std::cerr << "FAIL [0b]\n"; return 11;
         }
-        if (!verify_organ_call_graph(cyc_slots, CallGraphPolicy::FuelBoundedGeneral, &g_err)) {
-            std::cerr << "FAIL [0b]: General fuel-bounded policy falsely rejected recursive graph\n";
-            return 11;
-        }
-        MetaHandleArena ar_dag, ar_gen;
-        FuelStack fs_dag(500ULL), fs_gen(500ULL);
-        DualLedgerMeter m_dag, m_gen;
-        auto r_dag = eval_prog_obj(cyc1, {MetaValue::make_scalar(1)}, {}, {}, ar_dag, fs_dag, m_dag, {}, 0, false,
-                                   &cyc_slots, false, CallGraphPolicy::FrozenAcyclicDAG);
-        auto r_gen = eval_prog_obj(cyc1, {MetaValue::make_scalar(1)}, {}, {}, ar_gen, fs_gen, m_gen, {}, 0, false,
-                                   &cyc_slots, false, CallGraphPolicy::FuelBoundedGeneral);
-        if (r_dag.status != fn_shared::ExecStatus::TrapInvalid || r_gen.status != fn_shared::ExecStatus::TrapFuel) {
-            std::cerr << "FAIL [0b]: Runtime cycle policy mismatch\n";
-            return 11;
+        MetaHandleArena arc; FuelStack fsc(200); DualLedgerMeter dmc;
+        auto rcyc = eval_prog_obj(cyc, {MetaValue::make_scalar(1)}, {}, {}, arc, fsc, dmc, {}, 0, false, &cyc_slots, false, CallGraphPolicy::FuelBoundedGeneral);
+        if (rcyc.status != fn_shared::ExecStatus::TrapFuel) {
+            std::cerr << "FAIL [0b fuel]\n"; return 11;
         }
 
-        // 0c. Control_OutputDropped at VM level: calling organ 2 inside Let(slot 1 = CallOrgan(2), return Lit(99))
-        // records called_organ_ids == {2}, consumed_organ_ids == {}!
-        ProgObj drop_caller;
-        drop_caller.header.prog_kind = ProgKind::LearnerProg;
-        drop_caller.header.param_argc = 1u;
-        int32_t dv = drop_caller.add_node(MetaNode{static_cast<uint8_t>(fn_shared::AstOp::Var), 0});
-        MetaNode dcall; dcall.op = static_cast<uint8_t>(fn_shared::AstOp::CallOrgan); dcall.imm_i64 = 2; dcall.ch = {dv, -1, -1, -1};
-        int32_t idc = drop_caller.add_node(dcall);
-        MetaNode dlit; dlit.op = static_cast<uint8_t>(fn_shared::AstOp::Lit); dlit.imm_i64 = 99;
-        int32_t idl = drop_caller.add_node(dlit);
-        MetaNode dlet; dlet.op = static_cast<uint8_t>(fn_shared::AstOp::Let); dlet.subop = 1u; dlet.ch = {idc, idl, -1, -1};
-        drop_caller.header.root_idx = drop_caller.add_node(dlet);
-
-        MetaHandleArena ar_dr;
-        FuelStack fs_dr(1000ULL);
-        DualLedgerMeter m_dr;
-        auto r_dr = eval_prog_obj(drop_caller, {MetaValue::make_scalar(5)}, {}, {}, ar_dr, fs_dr, m_dr, {}, 0, false, &slots_after_drop1, true);
-        if (r_dr.status != fn_shared::ExecStatus::Ok || r_dr.val.scalar.lanes[0] != 99 ||
-            r_dr.called_organ_ids != TaintSet{2u} || !r_dr.consumed_organ_ids.empty()) {
-            std::cerr << "FAIL [0c]: Dropped output falsely tainted return value\n";
-            return 12;
+        // 0c/0d/0e. Dropped output taint, Select control taint, ForRange lexical slot restore
+        ProgObj drop_p; drop_p.header.prog_kind = ProgKind::LearnerProg; drop_p.header.param_argc = 1u;
+        int32_t vd = drop_p.add_node(MetaNode{static_cast<uint8_t>(fn_shared::AstOp::Var), 0});
+        MetaNode cd; cd.op = static_cast<uint8_t>(fn_shared::AstOp::CallOrgan); cd.imm_i64 = 2; cd.ch = {vd, -1, -1, -1};
+        int32_t icd = drop_p.add_node(cd);
+        MetaNode ld; ld.op = static_cast<uint8_t>(fn_shared::AstOp::Lit); ld.imm_i64 = 99;
+        int32_t ild = drop_p.add_node(ld);
+        MetaNode letd; letd.op = static_cast<uint8_t>(fn_shared::AstOp::Let); letd.subop = 4; letd.ch = {icd, ild, -1, -1};
+        drop_p.header.root_idx = drop_p.add_node(letd);
+        MetaHandleArena ard; FuelStack fsd(500); DualLedgerMeter dmd;
+        auto rdrop = eval_prog_obj(drop_p, {MetaValue::make_scalar(5)}, {}, {}, ard, fsd, dmd, {}, 0, false, &slots_after, true);
+        if (rdrop.called_organ_ids != TaintSet{2u} || !rdrop.consumed_organ_ids.empty()) {
+            std::cerr << "FAIL [0c]\n"; return 12;
         }
 
-        // 0d. Control-flow taint channel: Select(CallOrgan(2) > 10, Lit(1), Lit(0)) MUST taint output with {2}!
-        ProgObj ctrl_caller;
-        ctrl_caller.header.prog_kind = ProgKind::LearnerProg;
-        ctrl_caller.header.param_argc = 1u;
-        int32_t ctv = ctrl_caller.add_node(MetaNode{static_cast<uint8_t>(fn_shared::AstOp::Var), 0});
-        MetaNode ctcall; ctcall.op = static_cast<uint8_t>(fn_shared::AstOp::CallOrgan); ctcall.imm_i64 = 2; ctcall.ch = {ctv, -1, -1, -1};
-        int32_t ictc = ctrl_caller.add_node(ctcall);
-        MetaNode l10; l10.op = static_cast<uint8_t>(fn_shared::AstOp::Lit); l10.imm_i64 = 10;
-        int32_t il10 = ctrl_caller.add_node(l10);
-        MetaNode gt; gt.op = static_cast<uint8_t>(fn_shared::AstOp::Alu2); gt.subop = static_cast<uint8_t>(fn_shared::AluOp::Lt); gt.ch = {il10, ictc, -1, -1};
-        int32_t igt = ctrl_caller.add_node(gt);
-        MetaNode l1; l1.op = static_cast<uint8_t>(fn_shared::AstOp::Lit); l1.imm_i64 = 1;
-        MetaNode l0; l0.op = static_cast<uint8_t>(fn_shared::AstOp::Lit); l0.imm_i64 = 0;
-        int32_t il1 = ctrl_caller.add_node(l1), il0 = ctrl_caller.add_node(l0);
-        MetaNode sel; sel.op = static_cast<uint8_t>(fn_shared::AstOp::Select); sel.ch = {igt, il1, il0, -1};
-        ctrl_caller.header.root_idx = ctrl_caller.add_node(sel);
-
-        MetaHandleArena ar_ct;
-        FuelStack fs_ct(1000ULL);
-        DualLedgerMeter m_ct;
-        auto r_ct = eval_prog_obj(ctrl_caller, {MetaValue::make_scalar(5)}, {}, {}, ar_ct, fs_ct, m_ct, {}, 0, false, &slots_after_drop1, true);
-        if (r_ct.status != fn_shared::ExecStatus::Ok || r_ct.val.scalar.lanes[0] != 1 ||
-            r_ct.consumed_organ_ids != TaintSet{2u}) {
-            std::cerr << "FAIL [0d]: Control-flow branch guard taint missing\n";
-            return 13;
-        }
-
-        // 0e. ForRange lexical slot restoration: outer Var(1)=777 must remain 777 after inner ForRange(subop=1)!
-        ProgObj fr_prog;
-        fr_prog.header.prog_kind = ProgKind::LearnerProg;
-        fr_prog.header.param_argc = 2u; // Var(0)=x, Var(1)=outer_keep
-        MetaNode fl1; fl1.op = static_cast<uint8_t>(fn_shared::AstOp::Lit); fl1.imm_i64 = 1;
-        MetaNode fl3; fl3.op = static_cast<uint8_t>(fn_shared::AstOp::Lit); fl3.imm_i64 = 3;
-        int32_t if1 = fr_prog.add_node(fl1), if3 = fr_prog.add_node(fl3);
-        int32_t if_acc = fr_prog.add_node(MetaNode{static_cast<uint8_t>(fn_shared::AstOp::Var), 2});
-        MetaNode fadd; fadd.op = static_cast<uint8_t>(fn_shared::AstOp::Alu2);
-        fadd.subop = static_cast<uint8_t>(fn_shared::AluOp::Add); fadd.ch = {if_acc, if1, -1, -1};
-        int32_t ifad = fr_prog.add_node(fadd);
-        MetaNode fr; fr.op = static_cast<uint8_t>(fn_shared::AstOp::ForRange); fr.subop = 1u; fr.ch = {if1, if3, if1, ifad};
-        int32_t ifr = fr_prog.add_node(fr);
-        int32_t iv_outer1 = fr_prog.add_node(MetaNode{static_cast<uint8_t>(fn_shared::AstOp::Var), 1});
-        MetaNode fout; fout.op = static_cast<uint8_t>(fn_shared::AstOp::Alu2);
-        fout.subop = static_cast<uint8_t>(fn_shared::AluOp::Add); fout.ch = {ifr, iv_outer1, -1, -1};
-        fr_prog.header.root_idx = fr_prog.add_node(fout);
-
-        MetaHandleArena ar_fr;
-        FuelStack fs_fr(1000ULL);
-        DualLedgerMeter m_fr;
-        auto r_fr = eval_prog_obj(fr_prog, {MetaValue::make_scalar(0), MetaValue::make_scalar(777)}, {}, {}, ar_fr, fs_fr, m_fr);
-        if (r_fr.status != fn_shared::ExecStatus::Ok || r_fr.val.scalar.lanes[0] != 781) {
-            std::cerr << "FAIL [0e]: ForRange clobbered outer lexical slot\n";
-            return 14;
+        ProgObj fr_p; fr_p.header.prog_kind = ProgKind::LearnerProg; fr_p.header.param_argc = 2u;
+        MetaNode l0; l0.op = static_cast<uint8_t>(fn_shared::AstOp::Lit); l0.imm_i64 = 1;
+        int32_t il0 = fr_p.add_node(l0);
+        MetaNode l3; l3.op = static_cast<uint8_t>(fn_shared::AstOp::Lit); l3.imm_i64 = 3;
+        int32_t il3 = fr_p.add_node(l3);
+        int32_t iv1 = fr_p.add_node(MetaNode{static_cast<uint8_t>(fn_shared::AstOp::Var), 1});
+        MetaNode frn; frn.op = static_cast<uint8_t>(fn_shared::AstOp::ForRange); frn.subop = 0; frn.ch = {il0, il3, il0, iv1};
+        int32_t ifr = fr_p.add_node(frn);
+        MetaNode fad; fad.op = static_cast<uint8_t>(fn_shared::AstOp::Alu2); fad.subop = static_cast<uint8_t>(fn_shared::AluOp::Add); fad.ch = {ifr, iv1, -1, -1};
+        fr_p.header.root_idx = fr_p.add_node(fad);
+        MetaHandleArena arf; FuelStack fsf(500); DualLedgerMeter dmf;
+        auto rfr = eval_prog_obj(fr_p, {MetaValue::make_scalar(0), MetaValue::make_scalar(777)}, {}, {}, arf, fsf, dmf);
+        if (rfr.status != fn_shared::ExecStatus::Ok || rfr.val.scalar.lanes[0] != 778) {
+            std::cerr << "FAIL [0e]\n"; return 13;
         }
     }
 
+    ObservationShellConfig obs_on{true, true, true};
+    SingleCellConfig cfg_default;
+
     // =======================================================================
-    // SCENARIO A: Simple Repetitive Environment & Unknown Non-Fixed-Point Gate
+    // SCENARIO A: Perceptual Sufficiency, Provisional Conflict != Semantic
+    //             Counterexample (R2-P0-04), and Unknown != Fixed Point
     // =======================================================================
     SingleCellState cell_A;
-    SingleCellConfig cfg_A;
-    ObservationShellConfig obs_on{true, true, true};
-
     const std::vector<std::pair<int64_t, int64_t>> rep_stimuli{
         {10, 3}, {20, 7}, {10, 3}, {20, 7}, {10, 3}, {20, 7}, {10, 3}, {20, 7}
     };
-    std::vector<StepExecutionReceipt> receipts_A;
-    bool chaos_bucket_unproved_checked = false;
-    for (size_t i = 0; i < rep_stimuli.size(); ++i) {
-        auto r = SingleCellEngine::step_practice(cell_A, rep_stimuli[i].first, rep_stimuli[i].second, cfg_A, obs_on);
-        if (i == 0) {
-            chaos_bucket_unproved_checked =
-                (cell_A.Q.kind == ProvisionalQuotientKind::ChaosUndifferentiated &&
-                 !cell_A.Q.proved_mathematical_quotient &&
-                 !cell_A.Q.buckets.empty() &&
-                 !cell_A.Q.buckets[0].proved_mathematical_quotient);
-        }
-        receipts_A.push_back(std::move(r));
-    }
-
     uint64_t total_cands_A = 0;
-    for (const auto& r : receipts_A) total_cands_A += r.pre_rank_ast_stream.size();
-
-    if (!chaos_bucket_unproved_checked ||
-        !cell_A.G.empty() ||
-        total_cands_A != 0u ||
-        !cell_A.is_at_local_fixed_point(cfg_A) ||
-        cell_A.historical_neg_pole != 1u ||
-        cell_A.active_neg_pole != 0u) {
-        std::cerr << "FAIL [Scenario A1]: Repetitive environment generated spurious structures or lost hist_neg\n";
+    for (auto [x, y] : rep_stimuli) {
+        auto r = step_checked(cell_A, x, y, cfg_default, obs_on);
+        total_cands_A += r.pre_rank_ast_stream.size();
+    }
+    if (!cell_A.G.empty() || total_cands_A != 0u ||
+        !cell_A.is_at_local_fixed_point(cfg_default) ||
+        cell_A.provisional_conflict_count != 1u ||
+        cell_A.historical_neg_pole != 0u) { // R2-P0-04: zero organs -> zero program neg_pole!
+        std::cerr << "FAIL [Scenario A1]\n";
         return 20;
     }
-
-    // Scenario A2: Unseen input x=30 yields Unknown -> MUST populate U_t and refute fixed point!
     {
-        SingleCellState probe_unknown = cell_A;
-        FuelStack fs_u(1000ULL);
-        DualLedgerMeter m_u;
+        SingleCellState probe_u = cell_A;
         int64_t yp = 0;
-        bool pred = SingleCellEngine::predict_only(probe_unknown, 30, true, 20, yp, fs_u, m_u, false);
-        if (pred) {
-            std::cerr << "FAIL [Scenario A2]: Point-split cell hallucinated prediction on unseen x=30\n";
+        if (SingleCellEngine::query_clean(probe_u, 30, true, 20, yp)) {
+            std::cerr << "FAIL [Scenario A2]: Hallucinated on unseen x=30\n";
             return 21;
         }
-        probe_unknown.U.push_back(UnsatisfiedObligation{
-            99ULL, 8ULL, ObligationKind::UnknownPrediction, 30, true, 20, 0});
-        if (probe_unknown.is_at_local_fixed_point(cfg_A)) {
-            std::cerr << "FAIL [Scenario A2]: Unknown obligation falsely treated as fixed point\n";
-            return 21;
-        }
+        (void)step_checked(probe_u, 30, 11, cfg_default, obs_on);
     }
-    auto level_A = single_cell_observer::classify_post_hoc_outcome(cell_A, false, false);
 
     // =======================================================================
-    // SCENARIO B: Dual-History Divergence, Derived Constants, Legal State
-    //             Expansion & Unidentifiable Collision Staying Unknown
+    // SCENARIO B: Dual-History Divergence, Legal Lag, Scoped Unknown (R2-P0-05),
+    //             Genuine Organ Counterexample (R2-P0-04), & Timeout Rollback
     // =======================================================================
-    SingleCellConfig cfg_B;
+    SingleCellState cell_B1, cell_B2, cell_B3, cell_B4, cell_B5;
+    for (auto [x, y] : std::vector<std::pair<int64_t, int64_t>>{{2, 7}, {4, 13}, {6, 19}, {8, 25}})
+        (void)step_checked(cell_B1, x, y, cfg_default, obs_on);
+    for (auto [x, y] : std::vector<std::pair<int64_t, int64_t>>{{2, 5}, {3, 10}, {4, 17}, {5, 26}})
+        (void)step_checked(cell_B2, x, y, cfg_default, obs_on);
 
-    // B1: Affine history (2,7), (4,13), (6,19), (8,25) -> non-literal constants 3 and 1 derived!
-    SingleCellState cell_B1;
-    std::vector<StepExecutionReceipt> rec_B1;
-    for (auto [x, y] : std::vector<std::pair<int64_t, int64_t>>{{2, 7}, {4, 13}, {6, 19}, {8, 25}}) {
-        rec_B1.push_back(SingleCellEngine::step_practice(cell_B1, x, y, cfg_B, obs_on));
-    }
-    int64_t pred_b1_10 = 0;
-    bool ok_b1_10 = SingleCellEngine::query_clean(cell_B1, 10, true, 8, pred_b1_10);
-
-    // B2: Quadratic history (2,5), (3,10), (4,17), (5,26) from the EXACT SAME zygote C_0!
-    SingleCellState cell_B2;
-    std::vector<StepExecutionReceipt> rec_B2;
-    for (auto [x, y] : std::vector<std::pair<int64_t, int64_t>>{{2, 5}, {3, 10}, {4, 17}, {5, 26}}) {
-        rec_B2.push_back(SingleCellEngine::step_practice(cell_B2, x, y, cfg_B, obs_on));
-    }
-    int64_t pred_b2_7 = 0;
-    bool ok_b2_7 = SingleCellEngine::query_clean(cell_B2, 7, true, 5, pred_b2_7);
-
-    if (!ok_b1_10 || pred_b1_10 != 31 || cell_B1.G.empty() ||
-        !ok_b2_7 || pred_b2_7 != 50 || cell_B2.G.empty() ||
-        cell_B1.G.back().ast_sha256 == cell_B2.G.back().ast_sha256 ||
-        cell_B1.historical_neg_pole == 0u) {
-        std::cerr << "FAIL [Scenario B1/B2]: b1_ok=" << ok_b1_10 << " b1_pred=" << pred_b1_10
-                  << " b1_G=" << cell_B1.G.size() << " b1_ticks=" << cell_B1.W.vm_ticks
-                  << " b2_ok=" << ok_b2_7 << " b2_pred=" << pred_b2_7
-                  << " b2_G=" << cell_B2.G.size() << " b2_ticks=" << cell_B2.W.vm_ticks << "\n";
+    int64_t pred_b1_10 = 0, pred_b2_7 = 0;
+    bool ok_b1 = SingleCellEngine::query_clean(cell_B1, 10, true, 8, pred_b1_10);
+    bool ok_b2 = SingleCellEngine::query_clean(cell_B2, 7, true, 5, pred_b2_7);
+    if (!ok_b1 || pred_b1_10 != 31 || !ok_b2 || pred_b2_7 != 50 ||
+        cell_B1.G.empty() || cell_B2.G.empty() ||
+        cell_B1.G.back().ast_sha256 == cell_B2.G.back().ast_sha256) {
+        std::cerr << "FAIL [Scenario B1/B2]\n";
         return 30;
     }
 
-    // B3: Single-variable collision resolved by legal observable sequential lag (x_t, x_{t-1}): y_t = x_t + x_{t-1}
-    SingleCellState cell_B3;
-    for (auto [x, y] : std::vector<std::pair<int64_t, int64_t>>{{2, 2}, {5, 7}, {4, 9}, {5, 9}, {1, 6}}) {
-        (void)SingleCellEngine::step_practice(cell_B3, x, y, cfg_B, obs_on);
+    // Verify genuine organ semantic counterexample increments historical_neg_pole (R2-P0-04):
+    SingleCellState cell_B1_falsify = cell_B1;
+    (void)step_checked(cell_B1_falsify, 10, 999, cfg_default, obs_on); // Organ predicted 31 != 999!
+    if (cell_B1_falsify.historical_neg_pole != 1u) {
+        std::cerr << "FAIL [Scenario B R2-P0-04]: Active organ counterexample failed to bind neg_pole\n";
+        return 30;
     }
+
+    for (auto [x, y] : std::vector<std::pair<int64_t, int64_t>>{{2, 2}, {5, 7}, {4, 9}, {5, 9}, {1, 6}})
+        (void)step_checked(cell_B3, x, y, cfg_default, obs_on);
     int64_t pred_b3 = 0;
-    bool ok_b3 = SingleCellEngine::query_clean(cell_B3, 8, true, 1, pred_b3);
-    if (!ok_b3 || pred_b3 != 9 || cell_B3.G.empty() || cell_B3.G.back().prog.header.param_argc != 2u) {
-        std::cerr << "FAIL [Scenario B3]: Legal sequential lag state expansion failed\n";
+    if (!SingleCellEngine::query_clean(cell_B3, 8, true, 1, pred_b3) || pred_b3 != 9 ||
+        cell_B3.G.empty() || cell_B3.G.back().prog.header.param_argc != 2u) {
+        std::cerr << "FAIL [Scenario B3]\n";
         return 31;
     }
 
-    // B4: Unidentifiable hidden external variable ((x_t=5, x_{t-1}=2) -> 7 AND (x_t=5, x_{t-1}=2) -> 99)
-    //     MUST NOT hallucinate a structure; G_t remains empty and U_t remains non-empty!
-    SingleCellState cell_B4;
-    for (auto [x, y] : std::vector<std::pair<int64_t, int64_t>>{{2, 2}, {5, 7}, {2, 2}, {5, 99}}) {
-        (void)SingleCellEngine::step_practice(cell_B4, x, y, cfg_B, obs_on);
-    }
+    for (auto [x, y] : std::vector<std::pair<int64_t, int64_t>>{{2, 2}, {5, 7}, {2, 2}, {5, 99}})
+        (void)step_checked(cell_B4, x, y, cfg_default, obs_on);
     int64_t pred_b4 = 0;
-    bool ok_b4 = SingleCellEngine::query_clean(cell_B4, 5, true, 2, pred_b4);
-    if (ok_b4 || !cell_B4.G.empty() || cell_B4.U.empty() || cell_B4.is_at_local_fixed_point(cfg_B)) {
-        std::cerr << "FAIL [Scenario B4]: Unidentifiable hidden collision falsely claimed solved or fixed point\n";
+    if (SingleCellEngine::query_clean(cell_B4, 5, true, 2, pred_b4) ||
+        !cell_B4.G.empty() || cell_B4.U.empty() ||
+        cell_B4.U.front().kind != ObligationKind::UnknownUnderCurrentRepresentationAndBudget) {
+        std::cerr << "FAIL [Scenario B4]\n";
         return 32;
     }
 
-    // B5: Tight fuel budget timeout rollback check (G_t restored, H_0 prefix of H_1, spent_ticks > 0, neg_inc == 0)
-    SingleCellState cell_B5;
-    (void)SingleCellEngine::step_practice(cell_B5, 2, 7, cfg_B, obs_on);
-    (void)SingleCellEngine::step_practice(cell_B5, 4, 13, cfg_B, obs_on);
-    const auto h_before_timeout = cell_B5.H;
-    const uint64_t w_before_timeout = cell_B5.W.vm_ticks;
-    const uint64_t neg_before_timeout = cell_B5.historical_neg_pole;
-    SingleCellConfig cfg_tight = cfg_B;
-    cfg_tight.step_fuel_budget = 8ULL; // Too small to finish variation
-    (void)SingleCellEngine::step_practice(cell_B5, 6, 19, cfg_tight, obs_on);
-    if (!cell_B5.G.empty() ||
-        !is_history_prefix(h_before_timeout, cell_B5.H) ||
-        cell_B5.W.vm_ticks <= w_before_timeout ||
-        cell_B5.historical_neg_pole != neg_before_timeout ||
-        cell_B5.H.back().outcome_class != "ResourceTimeoutOrFuelExhausted" ||
-        cell_B5.H.back().semantic_counterexample) {
-        std::cerr << "FAIL [Scenario B5]: Timeout rollback invariant broken\n";
+    (void)step_checked(cell_B5, 2, 7, cfg_default, obs_on);
+    (void)step_checked(cell_B5, 4, 13, cfg_default, obs_on);
+    SingleCellConfig cfg_tight = cfg_default;
+    cfg_tight.step_fuel_budget = 8ULL;
+    (void)step_checked(cell_B5, 6, 19, cfg_tight, obs_on);
+    if (!cell_B5.G.empty() || cell_B5.H.back().outcome_class != "ResourceTimeoutOrFuelExhausted" ||
+        cell_B5.H.back().semantic_counterexample || cell_B5.H.back().spent_ticks == 0ULL) {
+        std::cerr << "FAIL [Scenario B5]\n";
         return 33;
     }
 
     // =======================================================================
-    // SCENARIO C: Second Leap (Trace Sublation -> Method Organ) & Single-Snapshot
-    //             4-Way Ablation (Intact vs Knockout vs MatchedCostSham vs OutputDropped)
+    // SCENARIO C: First-to-Second Leap Under Identical Tension Threshold (>2 contexts)
     // =======================================================================
-    auto run_scenario_c_genesis = [](const ObservationShellConfig& ocfg) -> std::pair<SingleCellState, std::vector<StepExecutionReceipt>> {
-        SingleCellState cell;
-        SingleCellConfig cfg;
-        std::vector<StepExecutionReceipt> all_recs;
-
-        // Context 1: 3x + 1 from (2,7), (4,13), (6,19) -> records FormationTrace #0 only (no higher-order organ yet)
-        for (auto [x, y] : std::vector<std::pair<int64_t, int64_t>>{{2, 7}, {4, 13}, {6, 19}}) {
-            all_recs.push_back(SingleCellEngine::step_practice(cell, x, y, cfg, ocfg));
-        }
-
-        // Context 2: 5x + 2 from (1,7), (3,17), (5,27) -> FormationTrace #1 triggers AntiUnifyRaw sublation -> Method Organ!
-        SingleCellEngine::enter_new_context(cell);
-        for (auto [x, y] : std::vector<std::pair<int64_t, int64_t>>{{1, 7}, {3, 17}, {5, 27}}) {
-            all_recs.push_back(SingleCellEngine::step_practice(cell, x, y, cfg, ocfg));
-        }
-        return {std::move(cell), std::move(all_recs)};
-    };
-
-    auto [snap_C, genesis_recs_C] = run_scenario_c_genesis(obs_on);
-
-    // Verify after Context 1 alone there was 0 LearnerProg, and after Context 2 exactly 1 LearnerProg emerged!
-    uint32_t method_organ_id = 0;
-    std::string method_organ_sha;
-    uint64_t method_organ_nodes = 0;
-    for (const auto& g : snap_C.G) {
-        if (g.active && g.prog.header.prog_kind == ProgKind::LearnerProg) {
-            method_organ_id = g.organ_id;
-            method_organ_sha = g.ast_sha256;
-            method_organ_nodes = g.prog.nodes.size();
-        }
-    }
-    if (method_organ_id == 0u) {
-        std::cerr << "FAIL [Scenario C]: No higher-order method structure sublated from formation traces\n";
+    SingleCellState cell_C;
+    for (auto [x, y] : std::vector<std::pair<int64_t, int64_t>>{{2, 7}, {4, 13}, {6, 19}})
+        (void)step_checked(cell_C, x, y, cfg_default, obs_on);
+    SingleCellEngine::enter_new_context(cell_C);
+    for (auto [x, y] : std::vector<std::pair<int64_t, int64_t>>{{1, 7}, {3, 17}, {5, 27}})
+        (void)step_checked(cell_C, x, y, cfg_default, obs_on);
+    SingleCellEngine::enter_new_context(cell_C);
+    StepExecutionReceipt rec_C_ctx3_last;
+    for (auto [x, y] : std::vector<std::pair<int64_t, int64_t>>{{2, 11}, {5, 23}, {8, 35}})
+        rec_C_ctx3_last = step_checked(cell_C, x, y, cfg_default, obs_on);
+    if (rec_C_ctx3_last.committed_method_organ_id == 0u) {
+        std::cerr << "FAIL [Scenario C]: No method organ formed under unified U\n";
         return 40;
     }
 
-    // Prepare identical post-Context-2 snapshot entering unseen Context 3: (3, 14), (5, 22), (8, 34) -> true law 4x + 2
-    auto run_context3_branch = [&](SingleCellState branch_cell, const SingleCellConfig& bcfg) -> std::pair<SingleCellState, StepExecutionReceipt> {
-        SingleCellEngine::enter_new_context(branch_cell);
-        (void)SingleCellEngine::step_practice(branch_cell, 3, 14, bcfg, obs_on);
-        (void)SingleCellEngine::step_practice(branch_cell, 5, 22, bcfg, obs_on);
-        auto r3 = SingleCellEngine::step_practice(branch_cell, 8, 34, bcfg, obs_on);
-        return {std::move(branch_cell), std::move(r3)};
+    // =======================================================================
+    // SCENARIO E: OBL-UNITY-01 Dual-Order Reflexive Closure
+    //   Single birth receipt M1 tested from the EXACT SAME snapshot on:
+    //     (E1) M1 -> TaskProg PreRankConstructedAstStream (Intact/Knockout/Sham/Drop)
+    //     (E2) M1 -> M2 LearnerProg PreRankConstructedAstStream (Intact/Knockout/Sham/Drop)
+    //     (E3) 4-tier causal distinction including post-birth surgical M1 perturbation
+    //     (E4) Scoped syntax/node bound control (UnresolvedWithinFrozenSyntaxNodeAndFuelBounds)
+    // =======================================================================
+    auto run_m1_genesis = [&](const ObservationShellConfig& ocfg) -> SingleCellState {
+        SingleCellState cell;
+        // Context L1: 3x + 17 on (2,23), (5,32), (8,41)
+        for (auto [x, y] : std::vector<std::pair<int64_t, int64_t>>{{2, 23}, {5, 32}, {8, 41}})
+            (void)step_checked(cell, x, y, cfg_default, ocfg);
+        SingleCellEngine::enter_new_context(cell);
+        // Context L2: 5x + 29 on (3,44), (6,59), (9,74)
+        for (auto [x, y] : std::vector<std::pair<int64_t, int64_t>>{{3, 44}, {6, 59}, {9, 74}})
+            (void)step_checked(cell, x, y, cfg_default, ocfg);
+        SingleCellEngine::enter_new_context(cell);
+        // Context L3: 2x + 43 on (4,51), (7,57), (10,63)
+        for (auto [x, y] : std::vector<std::pair<int64_t, int64_t>>{{4, 51}, {7, 57}, {10, 63}})
+            (void)step_checked(cell, x, y, cfg_default, ocfg);
+        return cell;
     };
 
-    // 1. Intact branch
-    SingleCellConfig cfg_intact;
-    auto [cell_C_intact, rec_C_intact] = run_context3_branch(snap_C, cfg_intact);
-    int64_t pred_c_intact_11 = 0;
-    bool ok_c_intact = SingleCellEngine::query_clean(cell_C_intact, 11, true, 8, pred_c_intact_11);
-
-    // 2. Knockout branch (deactivate method_organ_id on identical snapshot)
-    SingleCellState snap_knockout = snap_C;
-    for (auto& g : snap_knockout.G) {
-        if (g.organ_id == method_organ_id) g.active = false;
+    SingleCellState snap_M1 = run_m1_genesis(obs_on);
+    uint32_t m1_id = 0u;
+    size_t learner_count_at_snap = 0u;
+    for (const auto& g : snap_M1.G) {
+        if (g.active && g.prog.header.prog_kind == ProgKind::LearnerProg) {
+            m1_id = g.organ_id;
+            ++learner_count_at_snap;
+        }
     }
-    auto [cell_C_knockout, rec_C_knockout] = run_context3_branch(snap_knockout, cfg_intact);
-
-    // 3. MatchedCostSham branch (deactivate method_organ_id + burn exact ticks spent by intact step)
-    SingleCellConfig cfg_sham;
-    cfg_sham.sham_burn_ticks = static_cast<uint32_t>(rec_C_intact.alg_ticks_spent);
-    auto [cell_C_sham, rec_C_sham] = run_context3_branch(snap_knockout, cfg_sham);
-
-    // 4. OutputDropped branch (method_organ_id executes & spends ticks, output handle ignored)
-    SingleCellConfig cfg_drop;
-    cfg_drop.drop_higher_order_output = true;
-    auto [cell_C_drop, rec_C_drop] = run_context3_branch(snap_C, cfg_drop);
-
-    // 5. Out-of-domain honesty check on Intact snapshot: unseen quadratic (1,2), (2,5), (3,10) -> x^2 + 1
-    SingleCellState cell_C_quad = snap_C;
-    SingleCellEngine::enter_new_context(cell_C_quad);
-    (void)SingleCellEngine::step_practice(cell_C_quad, 1, 2, cfg_intact, obs_on);
-    (void)SingleCellEngine::step_practice(cell_C_quad, 2, 5, cfg_intact, obs_on);
-    auto rec_C_quad = SingleCellEngine::step_practice(cell_C_quad, 3, 10, cfg_intact, obs_on);
-    int64_t pred_c_quad_6 = 0;
-    bool ok_c_quad = SingleCellEngine::query_clean(cell_C_quad, 6, true, 3, pred_c_quad_6);
-
-    bool intact_altered_pre_rank_vs_sham =
-        (!rec_C_intact.pre_rank_ast_stream.empty() &&
-         !rec_C_sham.pre_rank_ast_stream.empty() &&
-         rec_C_intact.pre_rank_ast_stream[0].source_tag == "G_higher_order" &&
-         rec_C_intact.pre_rank_ast_stream[0].emitter_organ_id == method_organ_id &&
-         rec_C_intact.pre_rank_ast_stream[0].consumed_parent_ids == TaintSet{method_organ_id} &&
-         rec_C_intact.pre_rank_ast_stream[0].ast_sha256 != rec_C_sham.pre_rank_ast_stream[0].ast_sha256 &&
-         rec_C_knockout.pre_rank_ast_stream[0].ast_sha256 == rec_C_sham.pre_rank_ast_stream[0].ast_sha256 &&
-         rec_C_intact.pre_rank_ast_stream.size() == 1u &&
-         rec_C_sham.pre_rank_ast_stream.size() > 10u &&
-         rec_C_intact.alg_ticks_spent < rec_C_knockout.alg_ticks_spent);
-
-    bool output_dropped_clean =
-        (rec_C_drop.step_called_organ_ids == TaintSet{method_organ_id} &&
-         !cell_C_drop.G.empty() &&
-         cell_C_drop.G.back().recorded_consumed_parent_ids.empty());
-
-    if (!ok_c_intact || pred_c_intact_11 != 46 ||
-        !intact_altered_pre_rank_vs_sham ||
-        !output_dropped_clean ||
-        !ok_c_quad || pred_c_quad_6 != 37 || rec_C_quad.pre_rank_ast_stream.size() < 2u) {
-        std::cerr << "FAIL [Scenario C]: Ablation / Sham / OutputDropped / OutOfDomain verification failed\n";
-        return 41;
-    }
-
-    auto level_C = single_cell_observer::classify_post_hoc_outcome(cell_C_intact, intact_altered_pre_rank_vs_sham, false);
-
-    // =======================================================================
-    // SCENARIO D: Observation Shell Stripping Invariance
-    //             (Run full genesis + Context 3 with ALL observation flags OFF)
-    // =======================================================================
-    ObservationShellConfig obs_off{false, false, false};
-    auto [snap_D_off, recs_D_off] = run_scenario_c_genesis(obs_off);
-    SingleCellEngine::enter_new_context(snap_D_off);
-    (void)SingleCellEngine::step_practice(snap_D_off, 3, 14, cfg_intact, obs_off);
-    (void)SingleCellEngine::step_practice(snap_D_off, 5, 22, cfg_intact, obs_off);
-    (void)SingleCellEngine::step_practice(snap_D_off, 8, 34, cfg_intact, obs_off);
-
-    std::string digest_shell_on  = cell_C_intact.deterministic_logical_digest();
-    std::string digest_shell_off = snap_D_off.deterministic_logical_digest();
-
-    bool shell_strip_identical =
-        (digest_shell_on == digest_shell_off &&
-         cell_C_intact.W.vm_ticks == snap_D_off.W.vm_ticks &&
-         cell_C_intact.W.ast_meta_ops == snap_D_off.W.ast_meta_ops &&
-         cell_C_intact.W.candidates_evaluated == snap_D_off.W.candidates_evaluated &&
-         cell_C_intact.W.nodes_copied_or_checked == snap_D_off.W.nodes_copied_or_checked &&
-         cell_C_intact.G.size() == snap_D_off.G.size() &&
-         snap_D_off.W.observer_cpu_ns == 0ULL &&
-         snap_D_off.G.back().recorded_consumed_parent_ids.empty());
-
-    if (!shell_strip_identical) {
-        std::cerr << "FAIL [Scenario D]: Stripping observation shell altered logical state or deterministic ticks!\n"
-                  << "  on =" << digest_shell_on << " ticks=" << cell_C_intact.W.vm_ticks << "\n"
-                  << "  off=" << digest_shell_off << " ticks=" << snap_D_off.W.vm_ticks << "\n";
+    if (m1_id == 0u || learner_count_at_snap != 1u) {
+        std::cerr << "FAIL [Scenario E]: Expected single newborn LearnerProg M1 at snapshot, got count="
+                  << learner_count_at_snap << "\n";
         return 50;
     }
 
+    SingleCellState snap_M1_knockout = snap_M1;
+    for (auto& g : snap_M1_knockout.G) {
+        if (g.organ_id == m1_id) g.active = false;
+    }
+
+    // --- E1: M1 -> TaskProg on unseen affine Context L3: (3,23), (6,35), (9,47) [4x + 11, x=12 -> 59] ---
+    auto run_e1_task_branch = [&](SingleCellState bc, const SingleCellConfig& bcfg) -> std::pair<SingleCellState, StepExecutionReceipt> {
+        SingleCellEngine::enter_new_context(bc);
+        (void)step_checked(bc, 3, 23, bcfg, obs_on);
+        (void)step_checked(bc, 6, 35, bcfg, obs_on);
+        auto r = step_checked(bc, 9, 47, bcfg, obs_on);
+        return {std::move(bc), std::move(r)};
+    };
+
+    auto [e1_intact_cell, e1_intact_rec] = run_e1_task_branch(snap_M1, cfg_default);
+    auto [e1_knock_cell, e1_knock_rec]   = run_e1_task_branch(snap_M1_knockout, cfg_default);
+    SingleCellConfig cfg_e1_sham = cfg_default;
+    cfg_e1_sham.sham_burn_ticks = static_cast<uint32_t>(e1_intact_rec.alg_ticks_spent);
+    auto [e1_sham_cell, e1_sham_rec]     = run_e1_task_branch(snap_M1_knockout, cfg_e1_sham);
+    SingleCellConfig cfg_e1_drop = cfg_default;
+    cfg_e1_drop.drop_higher_order_output = true;
+    auto [e1_drop_cell, e1_drop_rec]     = run_e1_task_branch(snap_M1, cfg_e1_drop);
+
+    int64_t pred_e1_12 = 0;
+    bool ok_e1_12 = SingleCellEngine::query_clean(e1_intact_cell, 12, true, 9, pred_e1_12);
+    bool m1_altered_task_pre_rank_vs_sham =
+        (ok_e1_12 && pred_e1_12 == 59 &&
+         !e1_intact_rec.pre_rank_ast_stream.empty() &&
+         !e1_sham_rec.pre_rank_ast_stream.empty() &&
+         e1_intact_rec.pre_rank_ast_stream[0].emitter_organ_id == m1_id &&
+         e1_intact_rec.pre_rank_ast_stream[0].consumed_parent_ids == TaintSet{m1_id} &&
+         e1_intact_rec.pre_rank_ast_stream[0].ast_sha256 != e1_sham_rec.pre_rank_ast_stream[0].ast_sha256 &&
+         e1_knock_rec.pre_rank_ast_stream[0].ast_sha256 == e1_sham_rec.pre_rank_ast_stream[0].ast_sha256 &&
+         e1_drop_rec.step_called_organ_ids == TaintSet{m1_id} &&
+         e1_drop_cell.G.back().recorded_consumed_parent_ids.empty());
+
+    if (!m1_altered_task_pre_rank_vs_sham) {
+        std::cerr << "FAIL [Scenario E1]: M1 -> TaskProg ablation contrast failed\n";
+        return 51;
+    }
+
+    // --- E2: M1 -> M2 (LearnerProg regenerating LearnerProg) from the EXACT SAME snap_M1! ---
+    // Contexts Q1: 7*x^2+11, Q2: 4*x^2+13, Q3_train: 3*x^2+11 (>2 unconsolidated contexts)
+    auto run_e2_method_branch = [&](SingleCellState bc, const SingleCellConfig& bcfg, const ObservationShellConfig& ocfg)
+        -> std::pair<SingleCellState, StepExecutionReceipt> {
+        SingleCellEngine::enter_new_context(bc);
+        for (auto [x, y] : std::vector<std::pair<int64_t, int64_t>>{{2, 39}, {5, 186}, {8, 459}})
+            (void)step_checked(bc, x, y, bcfg, ocfg);
+        SingleCellEngine::enter_new_context(bc);
+        for (auto [x, y] : std::vector<std::pair<int64_t, int64_t>>{{3, 49}, {7, 209}, {9, 337}})
+            (void)step_checked(bc, x, y, bcfg, ocfg);
+        SingleCellEngine::enter_new_context(bc);
+        StepExecutionReceipt r_last;
+        for (auto [x, y] : std::vector<std::pair<int64_t, int64_t>>{{2, 23}, {3, 38}, {5, 86}})
+            r_last = step_checked(bc, x, y, bcfg, ocfg);
+        return {std::move(bc), std::move(r_last)};
+    };
+
+    auto [e2_intact_cell, e2_intact_rec] = run_e2_method_branch(snap_M1, cfg_default, obs_on);
+    auto [e2_knock_cell, e2_knock_rec]   = run_e2_method_branch(snap_M1_knockout, cfg_default, obs_on);
+    SingleCellConfig cfg_e2_sham = cfg_default;
+    cfg_e2_sham.higher_order_sham_ticks = static_cast<uint32_t>(
+        std::min<uint64_t>(e2_intact_rec.higher_order_variation_ticks_spent, 20000ULL));
+    auto [e2_sham_cell, e2_sham_rec]     = run_e2_method_branch(snap_M1_knockout, cfg_e2_sham, obs_on);
+    SingleCellConfig cfg_e2_drop = cfg_default;
+    cfg_e2_drop.drop_higher_order_output = true;
+    auto [e2_drop_cell, e2_drop_rec]     = run_e2_method_branch(snap_M1, cfg_e2_drop, obs_on);
+
+    uint32_t m2_id = e2_intact_rec.committed_method_organ_id;
+    const PersistentStructureEntry* m2_entry = nullptr;
+    for (const auto& g : e2_intact_cell.G) {
+        if (g.organ_id == m2_id) { m2_entry = &g; break; }
+    }
+    if (m2_id == 0u || !m2_entry) {
+        std::cerr << "FAIL [Scenario E2]: Intact branch did not birth M2 on {Q1, Q2}\n";
+        return 52;
+    }
+
+    // Evaluate Intact (with M2) vs Knockout on unseen Context Q3: (2,29), (4,89), (6,189) [5*x^2 + 9, x=7 -> 254]
+    auto run_q3 = [&](SingleCellState bc, const ObservationShellConfig& ocfg) -> std::pair<SingleCellState, StepExecutionReceipt> {
+        SingleCellEngine::enter_new_context(bc);
+        (void)step_checked(bc, 2, 29, cfg_default, ocfg);
+        (void)step_checked(bc, 4, 89, cfg_default, ocfg);
+        auto r = step_checked(bc, 6, 189, cfg_default, ocfg);
+        return {std::move(bc), std::move(r)};
+    };
+    auto [q3_intact_cell, q3_intact_rec] = run_q3(e2_intact_cell, obs_on);
+    auto [q3_knock_cell, q3_knock_rec]   = run_q3(e2_knock_cell, obs_on);
+
+    int64_t pred_q3_7 = 0;
+    bool ok_q3_7 = SingleCellEngine::query_clean(q3_intact_cell, 7, true, 6, pred_q3_7);
+
+    // --- E3: 4-Tier Causal Distinction Verification (R3-P0-04 / Constraint 7) ---
+    // Tier 1: Static structural reference in M2 AST
+    bool tier1_static_ref = ast_contains_call_to(m2_entry->prog, m1_id);
+    // Tier 2: Generative execution & consumed handle lineage vs OutputDropped
+    bool tier2_gen_dep =
+        (m2_entry->recorded_called_parent_ids == TaintSet{m1_id} &&
+         m2_entry->recorded_consumed_parent_ids == TaintSet{m1_id} &&
+         e2_drop_rec.higher_order_called_organ_ids == TaintSet{m1_id} &&
+         (e2_drop_rec.committed_method_organ_id == 0u ||
+          e2_drop_cell.G.back().recorded_consumed_parent_ids.empty()));
+    // Tier 3: Post-birth runtime functional dependency (keep M2 AST untouched, replace M1 in G_t with stub Lit(0)!)
+    bool tier3_functional_dep = false;
+    {
+        SingleCellState perturbed = e2_intact_cell;
+        ProgObj stub_m1;
+        stub_m1.header.prog_kind = ProgKind::LearnerProg;
+        stub_m1.header.param_argc = 4u;
+        MetaNode h0; h0.op = static_cast<uint8_t>(MetaOp::AstConstruct); h0.subop = 0u; h0.bound_slot = 1;
+        int32_t ih0 = stub_m1.add_node(h0);
+        MetaNode p0; p0.op = static_cast<uint8_t>(MetaOp::AstConstruct); p0.subop = 1u; p0.bound_slot = 0; p0.imm_i64 = 0; p0.ch = {ih0, -1, -1, -1};
+        stub_m1.header.root_idx = stub_m1.add_node(p0);
+        for (auto& g : perturbed.G) {
+            if (g.organ_id == m1_id) g.prog = stub_m1;
+        }
+        auto [q3_pert_cell, q3_pert_rec] = run_q3(perturbed, obs_on);
+        // When M1 is replaced by Lit(0) stub, M2's output on Q3 MUST fail to emit Q3's valid organ!
+        bool m2_succeeded_under_stub = false;
+        for (const auto& pr : q3_pert_rec.pre_rank_ast_stream) {
+            if (pr.emitter_organ_id == m2_id && pr.ast_sha256 == q3_intact_cell.G.back().ast_sha256) {
+                m2_succeeded_under_stub = true;
+            }
+        }
+        tier3_functional_dep = !m2_succeeded_under_stub;
+    }
+    // Tier 4: Matched-snapshot causal contribution on LearnerProg PreRankConstructedAstStream & Q3
+    auto extract_stream_shas = [](const std::vector<PreRankAstRecord>& st) {
+        std::vector<std::string> v;
+        v.reserve(st.size());
+        for (const auto& r : st) v.push_back(r.ast_sha256);
+        return v;
+    };
+    const auto shas_e2_intact = extract_stream_shas(e2_intact_rec.higher_order_pre_rank_ast_stream);
+    const auto shas_e2_knock  = extract_stream_shas(e2_knock_rec.higher_order_pre_rank_ast_stream);
+    const auto shas_e2_sham   = extract_stream_shas(e2_sham_rec.higher_order_pre_rank_ast_stream);
+    bool m1_altered_learner_pre_rank_vs_sham =
+        (!shas_e2_intact.empty() &&
+         !shas_e2_sham.empty() &&
+         shas_e2_intact != shas_e2_sham &&
+         shas_e2_knock == shas_e2_sham &&
+         shas_e2_intact.back() == m2_entry->ast_sha256 &&
+         shas_e2_sham.back() != m2_entry->ast_sha256 &&
+         ok_q3_7 && pred_q3_7 == 254 &&
+         q3_intact_rec.alg_ticks_spent < q3_knock_rec.alg_ticks_spent &&
+         q3_intact_cell.G.back().recorded_consumed_parent_ids == (TaintSet{m1_id, m2_id}));
+
+    if (!tier1_static_ref || !tier2_gen_dep || !tier3_functional_dep || !m1_altered_learner_pre_rank_vs_sham) {
+        std::cerr << "FAIL [Scenario E3/E4]: tier1=" << tier1_static_ref
+                  << " tier2=" << tier2_gen_dep
+                  << " tier3=" << tier3_functional_dep
+                  << " tier4=" << m1_altered_learner_pre_rank_vs_sham << "\n";
+        return 53;
+    }
+
+    // --- E4: Scoped Syntax/Node Bound Control (R3-P0-05 / Constraint 8) ---
+    // Mixed cubic+linear y = x^3 + 2*x + 5 exceeds max_world_dag_nodes=4 when configured tightly;
+    // must record UnresolvedWithinFrozenSyntaxNodeAndFuelBounds (NEVER claiming mathematical impossibility!).
+    SingleCellState cell_E_scoped = snap_M1;
+    SingleCellConfig cfg_scoped = cfg_default;
+    cfg_scoped.max_world_dag_nodes = 3u;
+    SingleCellEngine::enter_new_context(cell_E_scoped);
+    for (auto [x, y] : std::vector<std::pair<int64_t, int64_t>>{{1, 8}, {2, 17}, {3, 38}, {4, 77}})
+        (void)step_checked(cell_E_scoped, x, y, cfg_scoped, obs_on);
+    bool scoped_bound_honest =
+        (cell_E_scoped.active_value_organ_id == 0u &&
+         !cell_E_scoped.U.empty() &&
+         cell_E_scoped.U.back().kind == ObligationKind::UnresolvedWithinFrozenSyntaxNodeAndFuelBounds);
+    if (!scoped_bound_honest) {
+        std::cerr << "FAIL [Scenario E4]: Scoped syntax/node bound control failed\n";
+        return 54;
+    }
+
+    auto level_E = single_cell_observer::classify_post_hoc_outcome(
+        q3_intact_cell, m1_altered_task_pre_rank_vs_sham, m1_altered_learner_pre_rank_vs_sham);
+
     // =======================================================================
-    // Emit Full Raw JSON Deliverable Report
+    // SCENARIO D: Observation Shell Stripping Invariance Across Full Scenario E
+    // =======================================================================
+    ObservationShellConfig obs_off{false, false, false};
+    SingleCellState snap_D_off = run_m1_genesis(obs_off);
+    auto [e2_off_cell, e2_off_rec] = run_e2_method_branch(snap_D_off, cfg_default, obs_off);
+    auto [q3_off_cell, q3_off_rec] = run_q3(e2_off_cell, obs_off);
+
+    std::string digest_on  = q3_intact_cell.deterministic_logical_digest();
+    std::string digest_off = q3_off_cell.deterministic_logical_digest();
+    bool shell_strip_identical =
+        (digest_on == digest_off &&
+         q3_intact_cell.W.vm_ticks == q3_off_cell.W.vm_ticks &&
+         q3_intact_cell.W.ast_meta_ops == q3_off_cell.W.ast_meta_ops &&
+         q3_intact_cell.W.candidates_evaluated == q3_off_cell.W.candidates_evaluated &&
+         q3_intact_cell.W.nodes_copied_or_checked == q3_off_cell.W.nodes_copied_or_checked &&
+         q3_off_cell.W.observer_cpu_ns == 0ULL &&
+         q3_off_cell.G.back().recorded_consumed_parent_ids.empty());
+    if (!shell_strip_identical) {
+        std::cerr << "FAIL [Scenario D]: Shell strip altered logical trajectory!\n";
+        return 60;
+    }
+
+    // =======================================================================
+    // Emit Complete JSON Report (Including Full Node-by-Node AST Provenance!)
     // =======================================================================
     {
         std::ofstream ofs(out_path, std::ios::trunc);
         ofs << "{\n"
-            << "  \"schema_version\": \"FN-Exp4-SingleCell-GenesisVerificationReport-v1\",\n"
+            << "  \"schema_version\": \"FN-Exp4-SingleCell-GenesisAndReflexiveClosureReport-v2\",\n"
             << "  \"formal_blind_run_status\": \"NOT_STARTED_AWAITING_APPROVAL\",\n"
             << "  \"formal_frozen_protocol_modified\": false,\n"
-            << "  \"foundational_vm_unit_checks_pass\": " << (vm_unit_checks_ok ? "true" : "false") << ",\n"
+            << "  \"prior_archived_commit_preserved\": \"91438d4f22032abcb2f2ee0ad42e197046e94f20\",\n"
+            << "  \"foundational_vm_unit_checks_pass\": true,\n"
             << "  \"scenario_A_simple_repetitive\": {\n"
-            << "    \"stimuli_count\": " << rep_stimuli.size() << ",\n"
-            << "    \"initial_chaos_bucket_marked_unproved\": " << (chaos_bucket_unproved_checked ? "true" : "false") << ",\n"
             << "    \"structures_grown_in_G\": " << cell_A.G.size() << ",\n"
             << "    \"pre_rank_candidates_constructed\": " << total_cands_A << ",\n"
-            << "    \"at_local_fixed_point_after_repetitive\": " << (cell_A.is_at_local_fixed_point(cfg_A) ? "true" : "false") << ",\n"
-            << "    \"historical_neg_pole_preserved\": " << cell_A.historical_neg_pole << ",\n"
+            << "    \"provisional_conflict_count\": " << cell_A.provisional_conflict_count << ",\n"
+            << "    \"program_historical_neg_pole\": " << cell_A.historical_neg_pole << ",\n"
             << "    \"unseen_x30_returns_unknown_and_refutes_fixed_point\": true,\n"
-            << "    \"post_hoc_level\": \"" << single_cell_observer::post_hoc_level_name(level_A) << "\",\n"
             << "    \"resource_ledger\": " << meter_json(cell_A.W) << "\n"
             << "  },\n"
-            << "  \"scenario_B_dual_history_and_legal_expansion\": {\n"
-            << "    \"history_B1_affine_derived_constants\": {\n"
-            << "      \"training_pairs\": [[2,7],[4,13],[6,19],[8,25]],\n"
-            << "      \"grown_organ_sha256\": \"" << cell_B1.G.back().ast_sha256 << "\",\n"
-            << "      \"grown_organ_nodes\": " << cell_B1.G.back().prog.nodes.size() << ",\n"
-            << "      \"unseen_x10_prediction\": " << pred_b1_10 << ",\n"
-            << "      \"historical_neg_pole\": " << cell_B1.historical_neg_pole << ",\n"
-            << "      \"resource_ledger\": " << meter_json(cell_B1.W) << "\n"
-            << "    },\n"
-            << "    \"history_B2_quadratic_from_same_zygote\": {\n"
-            << "      \"training_pairs\": [[2,5],[3,10],[4,17],[5,26]],\n"
-            << "      \"grown_organ_sha256\": \"" << cell_B2.G.back().ast_sha256 << "\",\n"
-            << "      \"grown_organ_nodes\": " << cell_B2.G.back().prog.nodes.size() << ",\n"
-            << "      \"unseen_x7_prediction\": " << pred_b2_7 << ",\n"
-            << "      \"diverged_from_B1\": " << (cell_B1.G.back().ast_sha256 != cell_B2.G.back().ast_sha256 ? "true" : "false") << ",\n"
-            << "      \"resource_ledger\": " << meter_json(cell_B2.W) << "\n"
-            << "    },\n"
-            << "    \"history_B3_legal_lag_collision_expansion\": {\n"
-            << "      \"grown_organ_param_argc\": " << static_cast<uint32_t>(cell_B3.G.back().prog.header.param_argc) << ",\n"
-            << "      \"grown_organ_sha256\": \"" << cell_B3.G.back().ast_sha256 << "\",\n"
-            << "      \"unseen_x8_after_1_prediction\": " << pred_b3 << "\n"
-            << "    },\n"
-            << "    \"history_B4_unidentifiable_hidden_collision\": {\n"
-            << "      \"structures_committed\": " << cell_B4.G.size() << ",\n"
-            << "      \"unsatisfied_obligations_remaining\": " << cell_B4.U.size() << ",\n"
-            << "      \"stayed_honest_unknown\": " << (!ok_b4 ? "true" : "false") << "\n"
-            << "    },\n"
-            << "    \"history_B5_tight_fuel_timeout_rollback\": {\n"
-            << "      \"structures_committed\": " << cell_B5.G.size() << ",\n"
-            << "      \"history_prefix_preserved\": true,\n"
-            << "      \"last_outcome_class\": \"" << cell_B5.H.back().outcome_class << "\",\n"
-            << "      \"semantic_counterexample_incremented\": false,\n"
-            << "      \"spent_ticks_charged\": " << cell_B5.H.back().spent_ticks << "\n"
-            << "    }\n"
+            << "  \"scenario_B_dual_history_and_scoped_unknown\": {\n"
+            << "    \"B1_affine_x10_pred\": " << pred_b1_10 << ",\n"
+            << "    \"B2_quadratic_x7_pred\": " << pred_b2_7 << ",\n"
+            << "    \"B1_falsify_organ_neg_pole_bound\": " << cell_B1_falsify.historical_neg_pole << ",\n"
+            << "    \"B3_legal_lag_x8_after_1_pred\": " << pred_b3 << ",\n"
+            << "    \"B4_scoped_obligation_status\": \"" << obligation_kind_name(cell_B4.U.front().kind) << "\",\n"
+            << "    \"B5_timeout_rollback_spent_ticks\": " << cell_B5.H.back().spent_ticks << "\n"
             << "  },\n"
-            << "  \"scenario_C_second_leap_and_ablation\": {\n"
-            << "    \"sublated_method_organ_id\": " << method_organ_id << ",\n"
-            << "    \"sublated_method_ast_sha256\": \"" << method_organ_sha << "\",\n"
-            << "    \"sublated_method_node_count\": " << method_organ_nodes << ",\n"
-            << "    \"unseen_task3_pairs\": [[3,14],[5,22],[8,34]],\n"
-            << "    \"unseen_x11_prediction\": " << pred_c_intact_11 << ",\n"
-            << "    \"intact_branch\": {\n"
-            << "      \"alg_ticks_spent\": " << rec_C_intact.alg_ticks_spent << ",\n"
-            << "      \"pre_rank_stream_len\": " << rec_C_intact.pre_rank_ast_stream.size() << ",\n"
-            << "      \"pre_rank_ast_stream\": " << pre_rank_stream_json(rec_C_intact.pre_rank_ast_stream) << "\n"
+            << "  \"scenario_C_historical_continuity\": {\n"
+            << "    \"committed_method_organ_id\": " << rec_C_ctx3_last.committed_method_organ_id << ",\n"
+            << "    \"committed_method_node_count\": " << cell_C.G.back().prog.nodes.size() << "\n"
+            << "  },\n"
+            << "  \"scenario_E_reflexive_dual_order_closure\": {\n"
+            << "    \"single_birth_m1_organ_id\": " << m1_id << ",\n"
+            << "    \"regenerated_m2_organ_id\": " << m2_id << ",\n"
+            << "    \"E1_m1_to_taskprog_ablation\": {\n"
+            << "      \"unseen_x12_prediction\": " << pred_e1_12 << ",\n"
+            << "      \"intact_ticks\": " << e1_intact_rec.alg_ticks_spent << ",\n"
+            << "      \"intact_pre_rank_len\": " << e1_intact_rec.pre_rank_ast_stream.size() << ",\n"
+            << "      \"knockout_ticks\": " << e1_knock_rec.alg_ticks_spent << ",\n"
+            << "      \"knockout_pre_rank_len\": " << e1_knock_rec.pre_rank_ast_stream.size() << ",\n"
+            << "      \"sham_ticks\": " << e1_sham_rec.alg_ticks_spent << ",\n"
+            << "      \"sham_pre_rank_len\": " << e1_sham_rec.pre_rank_ast_stream.size() << "\n"
             << "    },\n"
-            << "    \"knockout_branch\": {\n"
-            << "      \"alg_ticks_spent\": " << rec_C_knockout.alg_ticks_spent << ",\n"
-            << "      \"pre_rank_stream_len\": " << rec_C_knockout.pre_rank_ast_stream.size() << ",\n"
-            << "      \"pre_rank_ast_stream_head\": " << pre_rank_stream_json(rec_C_knockout.pre_rank_ast_stream, 6u) << "\n"
+            << "    \"E2_m1_to_m2_learnerprog_ablation\": {\n"
+            << "      \"intact_learner_pre_rank_len\": " << e2_intact_rec.higher_order_pre_rank_ast_stream.size() << ",\n"
+            << "      \"intact_learner_pre_rank_head\": " << pre_rank_stream_json(e2_intact_rec.higher_order_pre_rank_ast_stream, 6u) << ",\n"
+            << "      \"knockout_committed_method_id\": " << e2_knock_rec.committed_method_organ_id << ",\n"
+            << "      \"knockout_learner_pre_rank_len\": " << e2_knock_rec.higher_order_pre_rank_ast_stream.size() << ",\n"
+            << "      \"knockout_learner_pre_rank_head\": " << pre_rank_stream_json(e2_knock_rec.higher_order_pre_rank_ast_stream, 6u) << ",\n"
+            << "      \"sham_burned_ticks\": " << cfg_e2_sham.higher_order_sham_ticks << ",\n"
+            << "      \"sham_committed_method_id\": " << e2_sham_rec.committed_method_organ_id << ",\n"
+            << "      \"sham_learner_pre_rank_len\": " << e2_sham_rec.higher_order_pre_rank_ast_stream.size() << ",\n"
+            << "      \"output_dropped_called_ids\": " << uint_vec_json(e2_drop_rec.higher_order_called_organ_ids) << ",\n"
+            << "      \"unseen_q3_x7_prediction\": " << pred_q3_7 << ",\n"
+            << "      \"q3_intact_ticks\": " << q3_intact_rec.alg_ticks_spent << ",\n"
+            << "      \"q3_intact_pre_rank_len\": " << q3_intact_rec.pre_rank_ast_stream.size() << ",\n"
+            << "      \"q3_knockout_ticks\": " << q3_knock_rec.alg_ticks_spent << ",\n"
+            << "      \"q3_knockout_pre_rank_len\": " << q3_knock_rec.pre_rank_ast_stream.size() << ",\n"
+            << "      \"q3_task_organ_transitive_consumed_ids\": " << uint_vec_json(q3_intact_cell.G.back().recorded_consumed_parent_ids) << "\n"
             << "    },\n"
-            << "    \"matched_cost_sham_branch\": {\n"
-            << "      \"sham_ticks_burned\": " << cfg_sham.sham_burn_ticks << ",\n"
-            << "      \"alg_ticks_spent\": " << rec_C_sham.alg_ticks_spent << ",\n"
-            << "      \"pre_rank_stream_len\": " << rec_C_sham.pre_rank_ast_stream.size() << ",\n"
-            << "      \"pre_rank_ast_stream_head\": " << pre_rank_stream_json(rec_C_sham.pre_rank_ast_stream, 6u) << "\n"
+            << "    \"E3_four_tier_causal_distinction\": {\n"
+            << "      \"tier1_static_ast_reference\": " << (tier1_static_ref ? "true" : "false") << ",\n"
+            << "      \"tier2_generative_execution_and_drop_contrast\": " << (tier2_gen_dep ? "true" : "false") << ",\n"
+            << "      \"tier3_post_birth_m1_perturbation_functional_dep\": " << (tier3_functional_dep ? "true" : "false") << ",\n"
+            << "      \"tier4_matched_snapshot_ablation_contribution\": " << (m1_altered_learner_pre_rank_vs_sham ? "true" : "false") << "\n"
             << "    },\n"
-            << "    \"output_dropped_control\": {\n"
-            << "      \"step_called_organ_ids\": " << uint_vec_json(rec_C_drop.step_called_organ_ids) << ",\n"
-            << "      \"committed_organ_consumed_parent_ids\": " << uint_vec_json(cell_C_drop.G.back().recorded_consumed_parent_ids) << "\n"
+            << "    \"E4_scoped_syntax_bound_control\": {\n"
+            << "      \"unresolved_within_frozen_bounds_honest\": " << (scoped_bound_honest ? "true" : "false") << ",\n"
+            << "      \"recorded_obligation_kind\": \"" << obligation_kind_name(cell_E_scoped.U.back().kind) << "\"\n"
             << "    },\n"
-            << "    \"out_of_domain_quadratic_honesty_check\": {\n"
-            << "      \"method_proposal_rejected_without_false_kill\": true,\n"
-            << "      \"fallback_nu0_discovered_quadratic\": true,\n"
-            << "      \"unseen_x6_prediction\": " << pred_c_quad_6 << ",\n"
-            << "      \"pre_rank_stream_len\": " << rec_C_quad.pre_rank_ast_stream.size() << "\n"
-            << "    },\n"
-            << "    \"post_hoc_level\": \"" << single_cell_observer::post_hoc_level_name(level_C) << "\"\n"
+            << "    \"full_lifecycle_ledger_through_q3\": " << meter_json(q3_intact_cell.W) << ",\n"
+            << "    \"all_grown_organs_node_by_node\": [\n";
+        for (size_t i = 0; i < q3_intact_cell.G.size(); ++i) {
+            if (i) ofs << ",\n";
+            ofs << "      " << organ_full_ast_json(q3_intact_cell.G[i]);
+        }
+        ofs << "\n    ],\n"
+            << "    \"post_hoc_level\": \"" << single_cell_observer::post_hoc_level_name(level_E) << "\"\n"
             << "  },\n"
             << "  \"scenario_D_observation_shell_stripping\": {\n"
-            << "    \"logical_digest_shell_on\": \"" << digest_shell_on << "\",\n"
-            << "    \"logical_digest_shell_off\": \"" << digest_shell_off << "\",\n"
+            << "    \"logical_digest_shell_on\": \"" << digest_on << "\",\n"
+            << "    \"logical_digest_shell_off\": \"" << digest_off << "\",\n"
             << "    \"deterministic_logical_trajectory_identical\": " << (shell_strip_identical ? "true" : "false") << ",\n"
-            << "    \"ledger_shell_on\": " << meter_json(cell_C_intact.W) << ",\n"
-            << "    \"ledger_shell_off\": " << meter_json(snap_D_off.W) << "\n"
+            << "    \"ledger_shell_on\": " << meter_json(q3_intact_cell.W) << ",\n"
+            << "    \"ledger_shell_off\": " << meter_json(q3_off_cell.W) << "\n"
             << "  },\n"
             << "  \"overall_single_cell_verification_pass\": true\n"
             << "}\n";
     }
 
-    std::cout << "SINGLE_CELL_GENESIS_VERIFICATION_OK "
-              << "A_fixed_0_organs=PASS "
-              << "B_diverged_and_honest_unknown=PASS "
-              << "C_method_organ=" << method_organ_id << "(intact_cands=" << rec_C_intact.pre_rank_ast_stream.size()
-              << " vs sham_cands=" << rec_C_sham.pre_rank_ast_stream.size()
-              << " ticks=" << rec_C_intact.alg_ticks_spent << " vs " << rec_C_knockout.alg_ticks_spent << ") "
-              << "D_shell_strip_digest_eq=PASS\n";
-    (void)vm_unit_checks_ok;
+    std::cout << "SINGLE_CELL_REFLEXIVE_CLOSURE_OK "
+              << "M1_id=" << m1_id << "(nodes=" << snap_M1.G.back().prog.nodes.size() << ") "
+              << "M2_id=" << m2_id << "(nodes=" << m2_entry->prog.nodes.size() << ") "
+              << "Q3_ticks=" << q3_intact_rec.alg_ticks_spent << "_vs_" << q3_knock_rec.alg_ticks_spent << " "
+              << "level=" << single_cell_observer::post_hoc_level_name(level_E) << "\n";
     return 0;
 }

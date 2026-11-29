@@ -1114,9 +1114,11 @@ inline MetaExecResult eval_prog_obj(
         res.cpu_ns_spent = dc;
         res.wall_ns_spent = dw;
         res.observer_cpu_ns_spent = obs_ns_acc;
-        meter.cpu_time_ns += dc;
-        meter.wall_clock_ns += dw;
-        meter.observer_cpu_ns += obs_ns_acc;
+        if (call_depth == 0u) {
+            meter.cpu_time_ns += dc;
+            meter.wall_clock_ns += dw;
+            meter.observer_cpu_ns += obs_ns_acc;
+        }
     };
 
     if (prog.header.prog_kind == ProgKind::TaskProg && (!prog_organs || prog_organs->empty())) {

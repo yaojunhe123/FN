@@ -648,17 +648,19 @@
         "provisional_chaos_bucket_not_formal_quotient",
         "unknown_obligation_not_fixed_point",
         "step_preserves_prefix_history_monotone_work_and_hist_neg",
-        "lineage_observer_semantic_transparency"
+        "lineage_observer_semantic_transparency",
+        "provisional_bucket_conflict_zero_program_neg_pole",
+        "semantic_counterexample_requires_nonzero_organ"
       ],
-      "sha256": "9e990fe75910a2cc3a91adde4229541dba8790aa6aab4d813a14726643966043",
+      "sha256": "661ce03dd6441cc503049399243f7465d93ff279c4584d625fa2a0f5436fd1b7",
       "git_commit_or_tree": "commit:HEAD",
       "actual_dependencies": [],
       "enters_exp4_cpp_build": false,
       "exp4_usage_sites": [
         "active_gate:exp4/fn_g5_0/run_g5_0_all.py:113"
       ],
-      "supported_proposition": "Bare Lean 4.36.0 zero-import proofs that the initial chaos bucket is never certified as a formal mathematical quotient, unsatisfied Unknown obligations refute local fixed points, all commit/reject/timeout/unknown transitions preserve history prefix H_0 <= H_1 and monotone W_t / historical_neg_pole, and lineage observation is semantically transparent.",
-      "theoretical_boundary": "Covers discrete single-cell state transition invariants; empirical synthesis performance is verified by C++ scenarios A-D.",
+      "supported_proposition": "Bare Lean 4.36.0 zero-import proofs that the initial chaos bucket is never certified as a formal mathematical quotient, unsatisfied Unknown obligations refute local fixed points, all commit/reject/timeout/unknown transitions preserve history prefix H_0 <= H_1 and monotone W_t / historical_neg_pole, lineage observation is semantically transparent, and program semantic counterexamples require a nonzero active organ predictor.",
+      "theoretical_boundary": "Covers abstract discrete single-cell state transition invariants bridged via runtime verify_step_transition_invariants; empirical synthesis is verified by C++ scenarios A-E.",
       "known_defects": []
     },
     {
@@ -1007,17 +1009,18 @@
       "symbols": [
         "cell_state_tuple",
         "innate_comparison_relation",
-        "sensory_constant_derivation_rule",
-        "state_transition_rule_nu"
+        "symmetric_scalar_dag_and_domain_residual_rule",
+        "unified_state_transition_rule_U",
+        "formal_to_runtime_correspondence_boundary"
       ],
-      "sha256": "c8879e9d78ab6774432961aa29ee8be55e671a1f78cc211cce237db68a4f312e",
+      "sha256": "36ac1315d6eb84408731c840d0ea7b65eeb24a8c704167740de32faf6dde6946",
       "git_commit_or_tree": "commit:HEAD",
       "actual_dependencies": [],
       "enters_exp4_cpp_build": false,
       "exp4_usage_sites": [
         "active_gate:exp4/fn_g5_0/audit_g5_0_provenance.py:51"
       ],
-      "supported_proposition": "Publicly pinned single-cell innate capability contract C_t = (P_t, G_t, Q_t, H_t, W_t, U_t), innate exact equality `=`, 2-step sensory Alu2 constant derivation, deterministic transition rule nu, legal sequential lag expansion, and post-hoc observer separation.",
+      "supported_proposition": "Publicly pinned single-cell innate capability contract v2 C_t = (P_t, G_t, Q_t, H_t, W_t, U_t), innate exact equality `=`, symmetric 5-op scalar DAG + domain-lawful residual rules, unified variation operator U across both WorldScalar and TraceAst obligations, and post-hoc observer separation.",
       "theoretical_boundary": "Isolated single-cell genesis contract; does not modify EXP4_V1_2_1_FROZEN_PROTOCOL.md or protocol_g5_0_locked.json.",
       "known_defects": []
     },
@@ -1442,7 +1445,7 @@
       "actual_dependencies": [],
       "enters_exp4_cpp_build": true,
       "exp4_usage_sites": [
-        "exp4/fn_g5_0/src/run_g5_0_verification_and_redteam.cpp:81 -> exp4/fn_g5_0/src/run_g5_0_verification_and_redteam.cpp:167 -> exp4/fn_g5_0/include/dsl_meta_vm.hpp:1144 -> shared_kernel/include/fn_shared/unified_ast_vm.hpp:1319 -> shared_kernel/include/fn_shared/unified_ast_vm.hpp:1076 -> shared_kernel/include/fn_shared/unified_ast_vm.hpp:860 -> shared_kernel/include/fn_shared/carriers_and_wide256.hpp:84::checked_add_i128"
+        "exp4/fn_g5_0/src/run_g5_0_verification_and_redteam.cpp:81 -> exp4/fn_g5_0/src/run_g5_0_verification_and_redteam.cpp:167 -> exp4/fn_g5_0/include/dsl_meta_vm.hpp:1146 -> shared_kernel/include/fn_shared/unified_ast_vm.hpp:1319 -> shared_kernel/include/fn_shared/unified_ast_vm.hpp:1076 -> shared_kernel/include/fn_shared/unified_ast_vm.hpp:860 -> shared_kernel/include/fn_shared/carriers_and_wide256.hpp:84::checked_add_i128"
       ],
       "supported_proposition": "Frozen 4-carrier exact/interval arithmetic (Int128, ModM, ExactRat, IntervalQ64_64).",
       "theoretical_boundary": "Int128 div/0 and mod/0 return 0 (lines 103, 112); +/-/* and a==kI128Min && b==-1 trap (lines 86, 92, 98, 104, 113); checked_emod_i128 at lines 115-117 computes -b when r < 0, which overflows on reachable inputs with b == kI128Min && r < 0 (e.g. a = -1, b = kI128Min where r = -1).",
@@ -1468,7 +1471,7 @@
       ],
       "enters_exp4_cpp_build": true,
       "exp4_usage_sites": [
-        "exp4/fn_g5_0/src/run_g5_pilot_and_power.cpp:78 -> exp4/fn_g5_0/src/run_g5_pilot_and_power.cpp:119 -> exp4/fn_g5_0/include/six_arm_continual_runner.hpp:389 -> exp4/fn_g5_0/include/window_replay_referee.hpp:188 -> exp4/fn_g5_0/include/dsl_meta_vm.hpp:1144 -> shared_kernel/include/fn_shared/unified_ast_vm.hpp:1311::eval_ast"
+        "exp4/fn_g5_0/src/run_g5_pilot_and_power.cpp:78 -> exp4/fn_g5_0/src/run_g5_pilot_and_power.cpp:119 -> exp4/fn_g5_0/include/six_arm_continual_runner.hpp:389 -> exp4/fn_g5_0/include/window_replay_referee.hpp:188 -> exp4/fn_g5_0/include/dsl_meta_vm.hpp:1146 -> shared_kernel/include/fn_shared/unified_ast_vm.hpp:1311::eval_ast"
       ],
       "supported_proposition": "Deterministic fuel-bounded evaluation of 15 Core11+Memory4 task primitives and TaskProg -> K_t CallOrgan.",
       "theoretical_boundary": "Covers TaskProg -> OrganPayload (K_t) up to depth 32; does NOT evaluate MetaOp 20..25 or LearnerProg -> A_t.",
@@ -1561,7 +1564,7 @@
         "MetaHandleArena",
         "eval_prog_obj"
       ],
-      "sha256": "10abd0dd121cd8057a1871350fc25a3f7716d573af571691678146462185f3b3",
+      "sha256": "26be8f96d30627e6ea3c6ab0226437f77985a54c0d91741dad5c2db7198c6699",
       "git_commit_or_tree": "commit:HEAD",
       "actual_dependencies": [
         "shared_kernel/include/fn_shared/unified_ast_vm.hpp",
@@ -1571,10 +1574,10 @@
       "enters_exp4_cpp_build": true,
       "exp4_usage_sites": [
         "exp4/fn_g5_0/src/c0_meta_learner_worker.cpp:19 -> exp4/fn_g5_0/src/c0_meta_learner_worker.cpp:74 -> exp4/fn_g5_0/include/phi0_meta_evolver.hpp:120 -> exp4/fn_g5_0/include/dsl_meta_vm.hpp:1088::eval_prog_obj",
-        "exp4/fn_g5_0/src/run_single_cell_genesis_probe.cpp:79 -> exp4/fn_g5_0/src/run_single_cell_genesis_probe.cpp:256 -> exp4/fn_g5_0/include/single_cell_core.hpp:832 -> exp4/fn_g5_0/include/single_cell_core.hpp:1032 -> exp4/fn_g5_0/include/dsl_meta_vm.hpp:1088::eval_prog_obj"
+        "exp4/fn_g5_0/src/run_single_cell_genesis_probe.cpp:150 -> exp4/fn_g5_0/src/run_single_cell_genesis_probe.cpp:256 -> exp4/fn_g5_0/src/run_single_cell_genesis_probe.cpp:140 -> exp4/fn_g5_0/include/single_cell_core.hpp:1013 -> exp4/fn_g5_0/include/single_cell_core.hpp:1419 -> exp4/fn_g5_0/include/dsl_meta_vm.hpp:1088::eval_prog_obj"
       ],
-      "supported_proposition": "Unified ProgObj evaluator supporting 15 Core11+Memory4 ops and 4 carriers across both TaskProg and LearnerProg, stable organ_id CallOrgan dispatch with configurable FrozenAcyclicDAG vs FuelBoundedGeneral policy, dynamic immediate AstConstruct, lexical ForRange slot restoration, exact TrapFuel tick deduction, and semantically transparent 3-channel (scalar/handle/control) shadow taint provenance.",
-      "theoretical_boundary": "Intra-process single-cell and worker execution semantics verified; outer 600-task continual harness integration remains gated behind subsequent stage approval.",
+      "supported_proposition": "Unified ProgObj evaluator supporting 15 Core11+Memory4 ops and 4 carriers across both TaskProg and LearnerProg, stable organ_id CallOrgan dispatch with configurable FrozenAcyclicDAG vs FuelBoundedGeneral policy, dynamic immediate AstConstruct, MetaOp::AstSplice structural composition, lexical ForRange slot restoration, exact TrapFuel tick deduction, and semantically transparent 3-channel shadow taint provenance.",
+      "theoretical_boundary": "Intra-process single-cell dual-order reflexive closure and worker execution semantics verified; outer 600-task continual harness integration remains gated behind subsequent stage approval.",
       "known_defects": []
     },
     {
@@ -1774,20 +1777,22 @@
         "SingleCellState",
         "SingleCellEngine",
         "step_practice",
-        "build_sensory_derived_constants",
-        "try_sublate_formation_traces"
+        "build_uniform_scalar_dag_pool",
+        "try_solve_exact_domain_residual",
+        "run_unified_variation",
+        "verify_step_transition_invariants"
       ],
-      "sha256": "d47ba5860d31ab2474dae6b007e450deab7787a41ea16311dcb08ae145ce8ff7",
+      "sha256": "9e9520a76538a42d15acbb49b5deff0146653a778152e2e5168b2230054a4733",
       "git_commit_or_tree": "commit:HEAD",
       "actual_dependencies": [
         "exp4/fn_g5_0/include/dsl_meta_vm.hpp"
       ],
       "enters_exp4_cpp_build": true,
       "exp4_usage_sites": [
-        "exp4/fn_g5_0/src/run_single_cell_genesis_probe.cpp:79 -> exp4/fn_g5_0/src/run_single_cell_genesis_probe.cpp:256 -> exp4/fn_g5_0/include/single_cell_core.hpp:675::step_practice"
+        "exp4/fn_g5_0/src/run_single_cell_genesis_probe.cpp:150 -> exp4/fn_g5_0/src/run_single_cell_genesis_probe.cpp:256 -> exp4/fn_g5_0/src/run_single_cell_genesis_probe.cpp:140 -> exp4/fn_g5_0/include/single_cell_core.hpp:856::step_practice"
       ],
-      "supported_proposition": "Minimal perceptual-origin single-cell self-growth kernel starting from G_0 = empty with zero pre-installed learning organs, zero 5-port routers, and zero stage-level branches inside the kernel.",
-      "theoretical_boundary": "Verified across Scenarios A-D (fixed-point non-generation, dual-history divergence, legal sequential lag vs honest Unknown on hidden state collision, trace sublation + 4-way sham/knockout/drop ablation, and shell-strip invariance).",
+      "supported_proposition": "Unified single-cell self-growth kernel starting from G_0 = empty with zero pre-installed learning organs, symmetric 5-op DAG pool, domain-lawful residual checks, and one unified variation operator U across both TaskProg and LearnerProg obligations (supporting dual-order reflexive closure M1 -> TaskProg and M1 -> M2).",
+      "theoretical_boundary": "Verified across Scenarios A-E (fixed-point non-generation, organ-bound negative evidence, dual-history divergence, legal lag vs scoped Unknown, Scenario E dual-order reflexive closure + 4-tier causal perturbation, and shell-strip invariance).",
       "known_defects": []
     }
   ]

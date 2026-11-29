@@ -1,13 +1,13 @@
 {
   "EXP4_V1_2_1_FROZEN_PROTOCOL.md": "c3cf73141c35a745958ecd39f40ae681ed71154e7499f258c113e7d94631c3ae",
-  "constitution/cl_four_track_semantics.tsv": "4c31280285ba2a6bb0a78850541803b59662ea32f8a6e437c0c43c9de94149fc",
-  "constitution/cl_ontology_reuse_manifest.json": "84b4093bd610b4e42b5dd4a3a005e73aa26a6a3dce23cb346fbb99f73e0ebfe5",
+  "constitution/cl_four_track_semantics.tsv": "428e1f77eba8fb5bcaec9b163376a6b8c6d4985fbb1ef122a2b8f2a3fb6859a6",
+  "constitution/cl_ontology_reuse_manifest.json": "c9dfe4a0e7b80d5065ae324cca3e2a6932c560c039f51f439a8fd56ef9653d23",
   "constitution/dsl_meta_and_fuel_semantics.lean": "40dcfc78196a3e352bde1d67947bbb5cbd6595f11685e2eaca9212e4d8a33bac",
   "constitution/innate_epistemic_ledger.json": "fe7c3e11c61f9bbe8a5e1a6fe5fb80280f17875649d155e89ce78990a648c3b6",
   "constitution/kraft_meta_prefix_free_proof.lean": "5e9aed92e4abec57ee78094a996a39b786c62ea0e2d53c82d2cbd3dbf802bc9c",
-  "constitution/protocol_change_audit_ledger.json": "7e2a9bec611f6001e59522ea96007ec353bccea1d9b5e4ca274a1ef3bd512cd3",
+  "constitution/protocol_change_audit_ledger.json": "22190cf93781ad0d0f329e8d7fc8019b93d7034a15697638f215d4bbdd213b93",
   "constitution/protocol_g5_0_locked.json": "8b388e86e0c40124a692a4547197ad51b77d4a2f72ddfbff738de5f548fa0e4e",
-  "constitution/single_cell_innate_contract.json": "c8879e9d78ab6774432961aa29ee8be55e671a1f78cc211cce237db68a4f312e",
-  "constitution/single_cell_transition_invariants.lean": "9e990fe75910a2cc3a91adde4229541dba8790aa6aab4d813a14726643966043",
+  "constitution/single_cell_innate_contract.json": "36ac1315d6eb84408731c840d0ea7b65eeb24a8c704167740de32faf6dde6946",
+  "constitution/single_cell_transition_invariants.lean": "661ce03dd6441cc503049399243f7465d93ff279c4584d625fa2a0f5436fd1b7",
   "held_out_sealed_vault/sealed_6families_commitment.json": "ba2d39d1b52092a909282860be148c448021de8a6d4be6c9cc716fdaf059de56"
 }

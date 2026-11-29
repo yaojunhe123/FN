@@ -23,7 +23,7 @@
     },
     "single_cell_innate_contract_json": {
       "rel_path": "exp4/constitution/single_cell_innate_contract.json",
-      "sha256": "c8879e9d78ab6774432961aa29ee8be55e671a1f78cc211cce237db68a4f312e",
+      "sha256": "36ac1315d6eb84408731c840d0ea7b65eeb24a8c704167740de32faf6dde6946",
       "replaces_formal_frozen_protocol": false
     }
   },
@@ -314,7 +314,7 @@
       "old_behavior": "TaskProg invokes K_t OrganPayload via shared_kernel AstOp::CallOrgan (opcode 10, up to 4 args, depth <= 32).",
       "approved_behavior": "Preserve frozen TaskProg -> K_t execution path unchanged; forbid TaskProg -> A_t.",
       "applicable_domain": "TaskProg evaluation across all 6 arms",
-      "actual_entrypoint": "exp4/fn_g5_0/src/run_g5_0_verification_and_redteam.cpp:81 -> exp4/fn_g5_0/src/run_g5_0_verification_and_redteam.cpp:167 -> exp4/fn_g5_0/include/dsl_meta_vm.hpp:1144 -> shared_kernel/include/fn_shared/unified_ast_vm.hpp:1311::eval_ast",
+      "actual_entrypoint": "exp4/fn_g5_0/src/run_g5_0_verification_and_redteam.cpp:81 -> exp4/fn_g5_0/src/run_g5_0_verification_and_redteam.cpp:167 -> exp4/fn_g5_0/include/dsl_meta_vm.hpp:1146 -> shared_kernel/include/fn_shared/unified_ast_vm.hpp:1311::eval_ast",
       "approval_status": "approved_frozen",
       "implementation_status": "implemented_and_verified_in_6010c969",
       "verification_sample": "TaskProg CallOrgan(0) over K_t organ returns identical Int128 output and FuelStack tick deduction as native .so parity check.",
@@ -327,10 +327,10 @@
       "old_behavior": "In 6010c969, LearnerProg traps with TrapInvalid on AstOp::CallOrgan (dsl_meta_vm.hpp:1170), EvalAst permits only TaskProg targets (dsl_meta_vm.hpp:1062), and window_replay_referee.hpp:95 maps LearnerTopologyEdge IDs to compact vector offsets.",
       "approved_behavior": "Authorize typed DAG-acyclic LearnerProg -> A_t invocation on opcode 10 (keeping 15+6=21 opcodes), stable organ-ID bus routing, 3-channel (scalar/handle/control) provenance taint, and a minimal independent LearnerProg verification/commit/meter adapter prior to Stage 3.",
       "applicable_domain": "LearnerProg execution, L2 bus routing, and L4 generation lineage",
-      "actual_entrypoint": "exp4/fn_g5_0/src/run_single_cell_genesis_probe.cpp:79 -> exp4/fn_g5_0/src/run_single_cell_genesis_probe.cpp:256 -> exp4/fn_g5_0/include/single_cell_core.hpp:832 -> exp4/fn_g5_0/include/single_cell_core.hpp:1032 -> exp4/fn_g5_0/include/dsl_meta_vm.hpp:1088::eval_prog_obj",
+      "actual_entrypoint": "exp4/fn_g5_0/src/run_single_cell_genesis_probe.cpp:150 -> exp4/fn_g5_0/src/run_single_cell_genesis_probe.cpp:256 -> exp4/fn_g5_0/src/run_single_cell_genesis_probe.cpp:140 -> exp4/fn_g5_0/include/single_cell_core.hpp:1013 -> exp4/fn_g5_0/include/single_cell_core.hpp:1419 -> exp4/fn_g5_0/include/dsl_meta_vm.hpp:1088::eval_prog_obj",
       "approval_status": "approved_r3_contract",
       "implementation_status": "implemented_in_single_cell_stage",
-      "verification_sample": "Verified in run_single_cell_genesis_probe [0a-0e] & Scenario C/D: stable organ_id survives prior organ deletion, FrozenAcyclicDAG rejects cycles while FuelBoundedGeneral halts cleanly on fuel, ForRange restores outer slots, OutputDropped yields empty consumed_parent_ids, and enable_lineage_tracking OFF yields bit-identical logical digest.",
+      "verification_sample": "Verified in run_single_cell_genesis_probe [0a-0e] & Scenarios A-E: stable organ_id survives prior organ deletion, FrozenAcyclicDAG rejects cycles while FuelBoundedGeneral halts cleanly on fuel, ForRange restores outer slots, OutputDropped yields empty consumed_parent_ids, and enable_lineage_tracking OFF yields bit-identical logical digest across M1->M2.",
       "target_stage": "Stage2"
     },
     {
@@ -402,13 +402,13 @@
       "change_id": "CELL-GENESIS-01",
       "group": "6_single_cell_perceptual_genesis",
       "change_classification": "isolated_single_cell_contract_verification",
-      "old_behavior": "6010c969 split TaskGrammarEnumerator, 5-port MechanismExecView, and Phi0MetaEvolver across separate host C++ scaffolding.",
-      "approved_behavior": "Implement isolated perceptual-origin single-cell kernel C_t = (P_t, G_t, Q_t, H_t, W_t, U_t) with G_0 = empty, unsatisfied epistemic obligations U_t (Unknown never a fixed point), provisional chaos bucket pi_0(x) = 0, publicly registered `=` comparison + 2-step sensory Alu2 constant derivation + deterministic transition nu, legal sequential lag expansion, and external-only post-hoc observer shell, while keeping formal frozen protocol untouched.",
+      "old_behavior": "91438d4f used {Div, Sub} affine constant filter + separate try_sublate_formation_traces host path and lacked Scenario E dual-order closure.",
+      "approved_behavior": "Unify WorldScalar and TraceAst obligations under a single variation operator U(C_t, O_t) over a symmetric 5-op scalar DAG pool and domain-lawful exact residual checks, bind program negative evidence strictly to active organs, enforce scoped unresolved obligation tags, and verify Scenario E dual-order reflexive closure (M1 -> TaskProg and M1 -> M2) with 4-tier causal perturbation while archiving 91438d4f unaltered and keeping formal frozen protocol untouched.",
       "applicable_domain": "exp4/constitution/single_cell_innate_contract.json; exp4/constitution/single_cell_transition_invariants.lean; exp4/fn_g5_0/include/single_cell_core.hpp; exp4/fn_g5_0/src/run_single_cell_genesis_probe.cpp",
-      "actual_entrypoint": "exp4/fn_g5_0/src/run_single_cell_genesis_probe.cpp:79 -> exp4/fn_g5_0/src/run_single_cell_genesis_probe.cpp:256 -> exp4/fn_g5_0/include/single_cell_core.hpp:675::step_practice",
-      "approval_status": "approved_single_cell_contract_99_of_100",
+      "actual_entrypoint": "exp4/fn_g5_0/src/run_single_cell_genesis_probe.cpp:150 -> exp4/fn_g5_0/src/run_single_cell_genesis_probe.cpp:256 -> exp4/fn_g5_0/src/run_single_cell_genesis_probe.cpp:140 -> exp4/fn_g5_0/include/single_cell_core.hpp:856::step_practice",
+      "approval_status": "approved_reflexive_closure_order_93_of_100",
       "implementation_status": "implemented_in_single_cell_stage",
-      "verification_sample": "Scenarios A-D pass under ASan+UBSan and -O3: A grows 0 organs on repetitive stimuli and refutes fixed point on unseen x=30; B diverges into 3x+1 vs x^2+1 from identical C_0, expands (x_t, x_{t-1}) on legal lag, and stays Unknown on hidden collision; C sublates Method Organ #3 reducing Task 3 pre-rank stream from 213 to 1 AST (641 vs 18,036 ticks) across Knockout/Sham/OutputDropped; D preserves identical logical digest b8157978... with shell ON vs OFF.",
+      "verification_sample": "Scenarios A-E pass under ASan+UBSan and -O3: A verifies organ-bound negative evidence (provisional conflict -> 0 neg_pole); B verifies divergence, legal lag, scoped Unknown, and timeout rollback; C & E verify single birth snapshot M1 participating in both M1 -> TaskProg and M1 -> M2 across Intact/Knockout/Sham/OutputDropped plus 4-tier surgical perturbation; D verifies bit-identical logical digest across the full M1->M2 trajectory with observation shell stripped.",
       "target_stage": "SingleCellGenesis"
     }
   ],

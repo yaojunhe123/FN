@@ -208,4 +208,39 @@ theorem lineage_observer_semantic_transparency
       simp only [runObservedTrace, stepObserved]
       exact ih (applyLogicalTransition initLogical tr) (shOn ++ nt) [] (nsOn + ns) 0
 
+/-- Constraint P0-04: Negative pole & semantic counterexample flag are bound strictly to
+    concrete predictions issued by an active structure (`predictorOrganId > 0`).
+    Provisional undifferentiated bucket splits (`predictorOrganId = 0`) record a classification
+    split without incrementing `historicalNegPole` or minting a program semantic counterexample. -/
+structure PredictionAuditEvent where
+  predictorOrganId       : Nat
+  semanticCounterexample : Bool
+  provisionalSplit       : Bool
+  negIncrement           : Nat
+  deriving DecidableEq, Repr
+
+def classifyDisagreement (predictorOrganId : Nat) : PredictionAuditEvent :=
+  if predictorOrganId = 0 then
+    { predictorOrganId := 0,
+      semanticCounterexample := false,
+      provisionalSplit := true,
+      negIncrement := 0 }
+  else
+    { predictorOrganId := predictorOrganId,
+      semanticCounterexample := true,
+      provisionalSplit := false,
+      negIncrement := 1 }
+
+theorem provisional_bucket_conflict_zero_program_neg_pole :
+    (classifyDisagreement 0).semanticCounterexample = false ∧
+    (classifyDisagreement 0).negIncrement = 0 ∧
+    (classifyDisagreement 0).provisionalSplit = true := by
+  simp [classifyDisagreement]
+
+theorem semantic_counterexample_requires_nonzero_organ (oid : Nat) :
+    (classifyDisagreement oid).semanticCounterexample = true → oid > 0 := by
+  cases oid with
+  | zero => simp [classifyDisagreement]
+  | succ n => intro _; omega
+
 end FNExp4SingleCellInvariants

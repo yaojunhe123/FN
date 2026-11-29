@@ -14,7 +14,7 @@
     "untracked_all": true,
     "untracked_exclude_standard": true
   },
-  "pinned_manifest_sha256": "74e49f2dcc8b82012ba7f8b803b48ae50f22cb635b26f7933b7143d9061609ef",
+  "pinned_manifest_sha256": "0c182d761aa9189f90b45f70300be006f02dcbb8b3d03edd056b1eb93597edad",
   "stage1_deliverables_verified": {
     "cl_ontology_reuse_manifest": true,
     "protocol_change_audit_ledger": true,
