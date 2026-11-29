@@ -1,22 +1,45 @@
 {
   "dataset": "Dev-Power-120_ONLY_disjoint_from_formal_750",
+  "seeds_executed": 20,
+  "arms_executed": 6,
+  "pilot_snapshot_path": "dev_pilot_snapshot",
+  "pilot_s0_full_fn_events": 246,
+  "pilot_s0_full_fn_graveyard": 108,
   "budget_feasibility_grid": [
-    {"b_aux_ticks": 3000000, "solve_rate": 0.4, "aux_ticks_spent": 349433, "l3_commits": 0},
-    {"b_aux_ticks": 6000000, "solve_rate": 0.4, "aux_ticks_spent": 349433, "l3_commits": 0},
-    {"b_aux_ticks": 12000000, "solve_rate": 0.4, "aux_ticks_spent": 349433, "l3_commits": 0}
+    {"b_aux_ticks": 3000000, "solve_rate": 0.0916667, "aux_ticks_spent": 5435007, "l3_commits": 0, "graveyard_count": 108},
+    {"b_aux_ticks": 6000000, "solve_rate": 0.0916667, "aux_ticks_spent": 5435007, "l3_commits": 0, "graveyard_count": 108},
+    {"b_aux_ticks": 12000000, "solve_rate": 0.0916667, "aux_ticks_spent": 5435007, "l3_commits": 0, "graveyard_count": 108}
   ],
-  "dev_6arms_locked_3M": [
-    {"arm": "Frozen", "solve_rate": 0.4, "mean_d_b": 1.20011e+06, "actual_ticks": 38170, "aux_ticks": 0, "cpu_ms": 18.8243},
-    {"arm": "Library-only", "solve_rate": 0.4, "mean_d_b": 1.20004e+06, "actual_ticks": 42895, "aux_ticks": 0, "cpu_ms": 21.6234},
-    {"arm": "Structure-only", "solve_rate": 0.4, "mean_d_b": 1.20011e+06, "actual_ticks": 38170, "aux_ticks": 349433, "cpu_ms": 336.069},
-    {"arm": "Full_FN", "solve_rate": 0.4, "mean_d_b": 1.20004e+06, "actual_ticks": 42895, "aux_ticks": 350767, "cpu_ms": 301.331},
-    {"arm": "Bandit-L1", "solve_rate": 0.4, "mean_d_b": 1.20011e+06, "actual_ticks": 38170, "aux_ticks": 0, "cpu_ms": 22.3244},
-    {"arm": "WakeSleep-LibRec", "solve_rate": 0.4, "mean_d_b": 1.20004e+06, "actual_ticks": 42895, "aux_ticks": 0, "cpu_ms": 22.9725}
+  "dev_20seeds_6arms_locked_3M": [
+    {"arm": "Frozen", "mean_solve_rate": 0.104167, "sd_solve_rate": 0.0182374, "mean_d_b": 1.79167e+06, "mean_actual_ticks": 619684, "mean_aux_ticks": 0, "mean_cpu_ms": 2140.22, "total_l3_commits_20seeds": 0, "total_graveyard_20seeds": 0},
+    {"arm": "Library-only", "mean_solve_rate": 0.104167, "sd_solve_rate": 0.0182374, "mean_d_b": 1.79167e+06, "mean_actual_ticks": 620227, "mean_aux_ticks": 0, "mean_cpu_ms": 2121.44, "total_l3_commits_20seeds": 0, "total_graveyard_20seeds": 0},
+    {"arm": "Structure-only", "mean_solve_rate": 0.104167, "sd_solve_rate": 0.0182374, "mean_d_b": 1.79167e+06, "mean_actual_ticks": 619684, "mean_aux_ticks": 5.25336e+06, "mean_cpu_ms": 17863.4, "total_l3_commits_20seeds": 0, "total_graveyard_20seeds": 2160},
+    {"arm": "Full_FN", "mean_solve_rate": 0.104167, "sd_solve_rate": 0.0182374, "mean_d_b": 1.79167e+06, "mean_actual_ticks": 620227, "mean_aux_ticks": 5.12456e+06, "mean_cpu_ms": 17215.9, "total_l3_commits_20seeds": 0, "total_graveyard_20seeds": 2160},
+    {"arm": "Bandit-L1", "mean_solve_rate": 0.104167, "sd_solve_rate": 0.0182374, "mean_d_b": 1.79172e+06, "mean_actual_ticks": 625681, "mean_aux_ticks": 0, "mean_cpu_ms": 2152.7, "total_l3_commits_20seeds": 0, "total_graveyard_20seeds": 0},
+    {"arm": "WakeSleep-LibRec", "mean_solve_rate": 0.104167, "sd_solve_rate": 0.0182374, "mean_d_b": 1.79167e+06, "mean_actual_ticks": 620252, "mean_aux_ticks": 0, "mean_cpu_ms": 2148.37, "total_l3_commits_20seeds": 0, "total_graveyard_20seeds": 0}
   ],
-  "skewed_mc_calibration_S20_alpha005": {
-    "mc_trials": 400,
-    "empirical_type1_error_under_skew2": 0.015,
-    "empirical_power_vs_zero_at_delta09": 0.9625,
-    "empirical_power_vs_sesoi05_at_delta09": 0.9625
-  }
+  "observed_full_vs_frozen_20seeds": {
+    "delta_y_mean": 0,
+    "delta_y_se": 0,
+    "delta_logd_mean": -1.74671e-07
+  },
+  "mc_10k_type1_calibration_S20_alpha005": {
+    "mc_trials": 10000,
+    "type1_skewed_plus2": 0.0048,
+    "type1_normal": 0.0026,
+    "type1_laplace": 0.0032
+  },
+  "power_curve_solve_rate_sd_0.03": [
+    {"delta_y": 0.03, "power_vs_null": 0.994, "power_vs_sesoi05": 0},
+    {"delta_y": 0.05, "power_vs_null": 1, "power_vs_sesoi05": 0},
+    {"delta_y": 0.07, "power_vs_null": 1, "power_vs_sesoi05": 0.466},
+    {"delta_y": 0.09, "power_vs_null": 1, "power_vs_sesoi05": 1},
+    {"delta_y": 0.12, "power_vs_null": 1, "power_vs_sesoi05": 1}
+  ],
+  "power_curve_log_cost_gain_sesoi_085": [
+    {"log_gain": 0.105361, "power_vs_null": 1, "power_vs_sesoi": 0},
+    {"log_gain": 0.162519, "power_vs_null": 1, "power_vs_sesoi": 0},
+    {"log_gain": 0.223144, "power_vs_null": 1, "power_vs_sesoi": 1},
+    {"log_gain": 0.287682, "power_vs_null": 1, "power_vs_sesoi": 1}
+  ]
 }

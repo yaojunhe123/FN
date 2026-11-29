@@ -1,27 +1,28 @@
-# Exp4 Dev-Power-120 Pilot & Skewed Monte Carlo Calibration Report
+# Dev-Power-120 Feasibility & 20-Seed Statistical Calibration Report
 
-## 1. Window Auxiliary Budget Feasibility (`Structure-only`, Dev-Power-120)
+- **Dataset**: `Dev-Power-120_ONLY_disjoint_from_formal_750` (20 seeds x 6 arms)
 
-| `B_aux_ticks` | Solve Rate | Aux Ticks Spent | `L3` Commits |
-| :---: | :---: | :---: | :---: |
-| `3000000` | 0.4000 | `349433` | `0` |
-| `6000000` | 0.4000 | `349433` | `0` |
-| `12000000` | 0.4000 | `349433` | `0` |
+## Auxiliary Budget Grid (`Structure-only`, Seed 0)
 
-## 2. Six-Arm Dual-Ledger Sanity on `Dev-Power-120` (`B_aux = 3,000,000` ticks)
+| `B_aux_ticks` | SolveRate | Aux Ticks Spent | L3 Commits | Graveyard |
+| --- | --- | --- | --- | --- |
+| `3000000` | 0.0917 | `5435007` | `0` | `108` |
+| `6000000` | 0.0917 | `5435007` | `0` | `108` |
+| `12000000` | 0.0917 | `5435007` | `0` | `108` |
 
-| Arm | Solve Rate | Mean `D_B` | Actual VM Ticks | Aux Ticks | CPU (ms) |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| `Frozen` | 0.4000 | 1200110.0 | `38170` | `0` | 18.824 |
-| `Library-only` | 0.4000 | 1200040.0 | `42895` | `0` | 21.623 |
-| `Structure-only` | 0.4000 | 1200110.0 | `38170` | `349433` | 336.069 |
-| `Full_FN` | 0.4000 | 1200040.0 | `42895` | `350767` | 301.331 |
-| `Bandit-L1` | 0.4000 | 1200110.0 | `38170` | `0` | 22.324 |
-| `WakeSleep-LibRec` | 0.4000 | 1200040.0 | `42895` | `0` | 22.973 |
+## 20-Seed x 6-Arm Summary (`B_aux = 3,000,000`)
 
-## 3. Skewed Bounded Null (`skew = +2.0`, `S=20`, `alpha=0.005`) Monte Carlo Calibration
+| Arm | SolveRate (Mean +/- SD) | Mean D_B | L3 Commits (20 seeds) | Graveyard (20 seeds) |
+| --- | --- | --- | --- | --- |
+| `Frozen` | 0.1042 +/- 0.0182 | `1791670.0` | `0` | `0` |
+| `Library-only` | 0.1042 +/- 0.0182 | `1791670.0` | `0` | `0` |
+| `Structure-only` | 0.1042 +/- 0.0182 | `1791670.0` | `0` | `2160` |
+| `Full_FN` | 0.1042 +/- 0.0182 | `1791670.0` | `0` | `2160` |
+| `Bandit-L1` | 0.1042 +/- 0.0182 | `1791720.0` | `0` | `0` |
+| `WakeSleep-LibRec` | 0.1042 +/- 0.0182 | `1791670.0` | `0` | `0` |
 
-- **MC Trials**: `400`
-- **Empirical Two-Sided Type-I Error**: `0.0150`
-- **Power vs Zero (`delta=+0.09`)**: `0.9625`
-- **Power vs SESOI (`delta=+0.05`, `delta_true=+0.09`)**: `0.9625`
+## 10,000-Trial Finite-Sample Calibration (`S=20`, `alpha=0.005`)
+
+- Skewed (`+2.0`) Empirical Type-I Error: `0.0048`
+- Normal Empirical Type-I Error: `0.0026`
+- Laplace Empirical Type-I Error: `0.0032`

@@ -6,5 +6,14 @@
   "learner_organs_count": 0,
   "topology_edges_count": 0,
   "graveyard_count": 0,
-  "state_sha256": "4bed1418a06e0bade9f8169d1700e8a28d71c02523c1730593522a39c2c4c1df"
+  "counterexamples_count": 0,
+  "solved_task_ids_count": 0,
+  "proof_receipts_count": 0,
+  "raw_enum_cursor": 0,
+  "rng_state": 11400714819323198485,
+  "vm_ticks_total": 0,
+  "ast_meta_ops_total": 0,
+  "cpu_time_ns_total": 0,
+  "wall_clock_ns_total": 0,
+  "state_sha256": "84e3b70553630b372ec03907f0a3b54d65022895eaca896f006e7b09b4a9e2f9"
 }

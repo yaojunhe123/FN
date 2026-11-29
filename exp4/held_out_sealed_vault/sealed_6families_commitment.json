@@ -2,8 +2,11 @@
   "schema_version": "FN-Exp4-v1.2.1-Sealed6Commitment",
   "learner_runs_executed": 0,
   "continual_matrix_24x5_ok": true,
-  "max_ref_ast_nodes_all36": 11,
+  "all_36_refs_independent_oracle_parity": true,
+  "max_ref_ast_nodes_all36": 37,
   "non_markovian_f23_witness": true,
-  "static_direct_call_hits_out_of_150": 0,
-  "families": ["H-F1_MinPlusSemiringStep", "H-F2_GeneralizedFloorQuotientFold", "H-F3_AntisymmetricBilinearScan", "H-F4_StoichiometricManifoldStep", "H-F5_CoupledPoleRationalMap", "H-F6_NonCommutativeIrreducibleTrap"]
+  "anti_unify_pairs_evaluated_p1_07": 276,
+  "anti_unify_schemas_tested_p1_07": 30,
+  "static_direct_and_antiunify_hits_out_of_150": 0,
+  "families": ["H-F1_MinPlusSemiringWalk", "H-F2_FloorQuotientFold", "H-F3_AntisymmetricBilinearScan", "H-F4_StoichiometricScan", "H-F5_CoupledPoleRationalMap", "H-F6_NonCommutativeShearXorTrap"]
 }

@@ -1,8 +1,9 @@
 #pragma once
 
-#include "dsl_meta_vm.hpp"
+#include "task_family_bank.hpp"
 
 #include <array>
+#include <atomic>
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
@@ -32,13 +33,7 @@ enum class KAStageMode : uint8_t {
     SealedRetrospectiveEval   = 2, // Final 150 eval: H physically unmounted (ENOENT), K & A RO frozen
 };
 
-// Explicit little-endian 40-byte IPC wire summary (zero struct padding/alignment dependency):
-//   [0..3]   uint32_t status_flags (bit0 = valid, bit1 = false_kill_free, bit2 = timeout)
-//   [4..7]   uint32_t false_kill_count
-//   [8..15]  uint64_t sum_d_b_before
-//   [16..23] uint64_t sum_d_b_after
-//   [24..31] uint64_t replay_ticks_charged
-//   [32..39] uint64_t replay_cpu_ns_charged
+// Explicit little-endian 40-byte IPC wire summary (zero struct alignment dependency)
 struct ReplaySummaryWire40 {
     uint32_t status_flags{0};
     uint32_t false_kill_count{0};
@@ -92,9 +87,10 @@ enum class IpcMsgKind : uint8_t {
     WorkerAuditResp           = 2,
     WindowCounterfactualReq   = 3,
     WindowCounterfactualResp  = 4,
-    QueryEnvReq               = 5,
-    QueryEnvResp              = 6,
-    Finish                    = 7,
+    WindowDemotionProbeReq    = 5,
+    WindowDemotionProbeResp   = 6,
+    WindowPhiReport           = 7,
+    Finish                    = 8,
 };
 
 inline bool ipc_write_all(int fd, const void* data, size_t len) noexcept {
@@ -145,56 +141,61 @@ inline bool ipc_recv_msg(int fd, IpcMsgKind& kind, std::vector<uint8_t>& payload
     return true;
 }
 
-// Binary serialization of ProgObj for cross-address-space IPC (zero host pointers!)
-inline std::vector<uint8_t> serialize_progobj_wire(const ProgObj& p) {
-    std::vector<uint8_t> buf;
-    auto push_u8 = [&](uint8_t v) { buf.push_back(v); };
-    auto push_u32 = [&](uint32_t v) {
-        uint8_t b[4]; ReplaySummaryWire40::put_u32_le(b, v); buf.insert(buf.end(), b, b + 4);
-    };
-    auto push_u64 = [&](uint64_t v) {
-        uint8_t b[8]; ReplaySummaryWire40::put_u64_le(b, v); buf.insert(buf.end(), b, b + 8);
-    };
-    push_u8(static_cast<uint8_t>(p.header.prog_kind));
-    push_u32(p.header.in_port_mask);
-    push_u8(static_cast<uint8_t>(p.header.out_port_kind));
-    push_u8(p.header.param_argc);
-    push_u8(p.header.return_arity);
-    push_u8(static_cast<uint8_t>(p.header.dsl_tier));
-    push_u8(static_cast<uint8_t>(p.header.default_carrier));
-    push_u64(p.header.default_modulus);
-    push_u32(static_cast<uint32_t>(p.header.root_idx));
-    push_u32(static_cast<uint32_t>(p.nodes.size()));
-    for (const auto& n : p.nodes) {
-        push_u8(n.op);
-        push_u8(n.subop);
-        push_u8(static_cast<uint8_t>(n.carrier));
-        push_u8(static_cast<uint8_t>(n.bound_slot));
-        push_u64(n.modulus);
-        push_u64(static_cast<uint64_t>(n.imm_i64));
-        for (int32_t c : n.ch) push_u32(static_cast<uint32_t>(c));
-    }
-    return buf;
+inline void wire_push_u8(std::vector<uint8_t>& b, uint8_t v) { b.push_back(v); }
+inline void wire_push_u32(std::vector<uint8_t>& b, uint32_t v) {
+    uint8_t t[4]; ReplaySummaryWire40::put_u32_le(t, v); b.insert(b.end(), t, t + 4);
+}
+inline void wire_push_u64(std::vector<uint8_t>& b, uint64_t v) {
+    uint8_t t[8]; ReplaySummaryWire40::put_u64_le(t, v); b.insert(b.end(), t, t + 8);
+}
+inline void wire_push_str(std::vector<uint8_t>& b, const std::string& s) {
+    wire_push_u32(b, static_cast<uint32_t>(s.size()));
+    b.insert(b.end(), s.begin(), s.end());
 }
 
-inline bool deserialize_progobj_wire(const std::vector<uint8_t>& buf, ProgObj& p) {
-    size_t off = 0;
-    auto need = [&](size_t k) { return off + k <= buf.size(); };
-    auto read_u8 = [&](uint8_t& v) { if (!need(1)) return false; v = buf[off++]; return true; };
-    auto read_u32 = [&](uint32_t& v) {
-        if (!need(4)) return false;
-        v = ReplaySummaryWire40::get_u32_le(buf.data() + off); off += 4; return true;
-    };
-    auto read_u64 = [&](uint64_t& v) {
-        if (!need(8)) return false;
-        v = ReplaySummaryWire40::get_u64_le(buf.data() + off); off += 8; return true;
-    };
+struct WireReader {
+    const std::vector<uint8_t>& buf;
+    size_t off{0};
+    bool need(size_t k) const noexcept { return off + k <= buf.size(); }
+    bool u8(uint8_t& v) { if (!need(1)) return false; v = buf[off++]; return true; }
+    bool u32(uint32_t& v) { if (!need(4)) return false; v = ReplaySummaryWire40::get_u32_le(buf.data() + off); off += 4; return true; }
+    bool u64(uint64_t& v) { if (!need(8)) return false; v = ReplaySummaryWire40::get_u64_le(buf.data() + off); off += 8; return true; }
+    bool i64(int64_t& v) { uint64_t t = 0; if (!u64(t)) return false; v = static_cast<int64_t>(t); return true; }
+    bool str(std::string& s) {
+        uint32_t n = 0; if (!u32(n) || !need(n)) return false;
+        s.assign(reinterpret_cast<const char*>(buf.data() + off), n); off += n; return true;
+    }
+};
+
+inline void append_progobj_wire(std::vector<uint8_t>& buf, const ProgObj& p) {
+    wire_push_u8(buf, static_cast<uint8_t>(p.header.prog_kind));
+    wire_push_u32(buf, p.header.in_port_mask);
+    wire_push_u8(buf, static_cast<uint8_t>(p.header.out_port_kind));
+    wire_push_u8(buf, p.header.param_argc);
+    wire_push_u8(buf, p.header.return_arity);
+    wire_push_u8(buf, static_cast<uint8_t>(p.header.dsl_tier));
+    wire_push_u8(buf, static_cast<uint8_t>(p.header.default_carrier));
+    wire_push_u64(buf, p.header.default_modulus);
+    wire_push_u32(buf, static_cast<uint32_t>(p.header.root_idx));
+    wire_push_u32(buf, static_cast<uint32_t>(p.nodes.size()));
+    for (const auto& n : p.nodes) {
+        wire_push_u8(buf, n.op);
+        wire_push_u8(buf, n.subop);
+        wire_push_u8(buf, static_cast<uint8_t>(n.carrier));
+        wire_push_u8(buf, static_cast<uint8_t>(n.bound_slot));
+        wire_push_u64(buf, n.modulus);
+        wire_push_u64(buf, static_cast<uint64_t>(n.imm_i64));
+        for (int32_t c : n.ch) wire_push_u32(buf, static_cast<uint32_t>(c));
+    }
+}
+
+inline bool read_progobj_wire(WireReader& rd, ProgObj& p) {
     uint8_t pk = 0, opk = 0, dt = 0, dc = 0;
     uint32_t ridx_u = 0, ncnt = 0;
-    if (!read_u8(pk) || !read_u32(p.header.in_port_mask) || !read_u8(opk) ||
-        !read_u8(p.header.param_argc) || !read_u8(p.header.return_arity) ||
-        !read_u8(dt) || !read_u8(dc) || !read_u64(p.header.default_modulus) ||
-        !read_u32(ridx_u) || !read_u32(ncnt)) return false;
+    if (!rd.u8(pk) || !rd.u32(p.header.in_port_mask) || !rd.u8(opk) ||
+        !rd.u8(p.header.param_argc) || !rd.u8(p.header.return_arity) ||
+        !rd.u8(dt) || !rd.u8(dc) || !rd.u64(p.header.default_modulus) ||
+        !rd.u32(ridx_u) || !rd.u32(ncnt)) return false;
     p.header.prog_kind = static_cast<ProgKind>(pk);
     p.header.out_port_kind = static_cast<OutPortKind>(opk);
     p.header.dsl_tier = static_cast<fn_shared::DslTier>(dt);
@@ -207,28 +208,101 @@ inline bool deserialize_progobj_wire(const std::vector<uint8_t>& buf, ProgObj& p
         MetaNode n;
         uint8_t cu = 0, bsu = 0;
         uint64_t immu = 0;
-        if (!read_u8(n.op) || !read_u8(n.subop) || !read_u8(cu) || !read_u8(bsu) ||
-            !read_u64(n.modulus) || !read_u64(immu)) return false;
+        if (!rd.u8(n.op) || !rd.u8(n.subop) || !rd.u8(cu) || !rd.u8(bsu) ||
+            !rd.u64(n.modulus) || !rd.u64(immu)) return false;
         n.carrier = static_cast<fn_shared::CarrierTag>(cu);
         n.bound_slot = static_cast<int8_t>(bsu);
         n.imm_i64 = static_cast<int64_t>(immu);
         for (int c = 0; c < 4; ++c) {
             uint32_t cu32 = 0;
-            if (!read_u32(cu32)) return false;
+            if (!rd.u32(cu32)) return false;
             n.ch[static_cast<size_t>(c)] = static_cast<int32_t>(cu32);
         }
         p.nodes.push_back(n);
     }
     p.header.node_count = static_cast<uint32_t>(p.nodes.size());
-    return off == buf.size();
+    return true;
+}
+
+inline std::vector<uint8_t> serialize_progobj_wire(const ProgObj& p) {
+    std::vector<uint8_t> b; append_progobj_wire(b, p); return b;
+}
+
+inline bool deserialize_progobj_wire(const std::vector<uint8_t>& buf, ProgObj& p) {
+    WireReader rd{buf, 0}; return read_progobj_wire(rd, p) && rd.off == buf.size();
+}
+
+// Serialize pure H_syn TaskPracticeTraces (ZERO known_ref_solution, ZERO independent_oracle!)
+inline std::vector<uint8_t> serialize_practice_traces_wire(const std::vector<TaskPracticeTrace>& traces) {
+    std::vector<uint8_t> b;
+    wire_push_u32(b, static_cast<uint32_t>(traces.size()));
+    for (const auto& t : traces) {
+        wire_push_u32(b, t.task_uid);
+        wire_push_u8(b, t.solved ? 1u : 0u);
+        wire_push_u64(b, t.ticks_spent);
+        wire_push_u32(b, static_cast<uint32_t>(t.observed_io.size()));
+        for (const auto& [x, y] : t.observed_io) { wire_push_u64(b, static_cast<uint64_t>(x)); wire_push_u64(b, static_cast<uint64_t>(y)); }
+        wire_push_u32(b, static_cast<uint32_t>(t.counterexamples.size()));
+        for (const auto& [x, y] : t.counterexamples) { wire_push_u64(b, static_cast<uint64_t>(x)); wire_push_u64(b, static_cast<uint64_t>(y)); }
+        wire_push_u32(b, static_cast<uint32_t>(t.dead_cand_asts.size()));
+        for (const auto& da : t.dead_cand_asts) append_progobj_wire(b, da);
+        wire_push_u8(b, t.has_slow_fast_pair ? 1u : 0u);
+        if (t.has_slow_fast_pair) {
+            append_progobj_wire(b, t.slow_fast_pair.first);
+            append_progobj_wire(b, t.slow_fast_pair.second);
+        }
+        wire_push_u32(b, static_cast<uint32_t>(t.state_collision_pairs.size()));
+        for (const auto& [s1, s2] : t.state_collision_pairs) { wire_push_u64(b, static_cast<uint64_t>(s1)); wire_push_u64(b, static_cast<uint64_t>(s2)); }
+    }
+    return b;
+}
+
+inline bool deserialize_practice_traces_wire(const std::vector<uint8_t>& buf, std::vector<TaskPracticeTrace>& traces) {
+    WireReader rd{buf, 0};
+    uint32_t n = 0; if (!rd.u32(n) || n > 256u) return false;
+    traces.clear(); traces.reserve(n);
+    for (uint32_t i = 0; i < n; ++i) {
+        TaskPracticeTrace t;
+        uint8_t sl = 0, sf = 0;
+        uint32_t n_io = 0, n_ce = 0, n_da = 0, n_sc = 0;
+        if (!rd.u32(t.task_uid) || !rd.u8(sl) || !rd.u64(t.ticks_spent) || !rd.u32(n_io)) return false;
+        t.solved = (sl != 0u);
+        for (uint32_t j = 0; j < n_io; ++j) {
+            int64_t x = 0, y = 0; if (!rd.i64(x) || !rd.i64(y)) return false;
+            t.observed_io.push_back({x, y});
+        }
+        if (!rd.u32(n_ce)) return false;
+        for (uint32_t j = 0; j < n_ce; ++j) {
+            int64_t x = 0, y = 0; if (!rd.i64(x) || !rd.i64(y)) return false;
+            t.counterexamples.push_back({x, y});
+        }
+        if (!rd.u32(n_da)) return false;
+        for (uint32_t j = 0; j < n_da; ++j) {
+            ProgObj p; if (!read_progobj_wire(rd, p)) return false;
+            t.dead_cand_asts.push_back(std::move(p));
+        }
+        if (!rd.u8(sf)) return false;
+        t.has_slow_fast_pair = (sf != 0u);
+        if (t.has_slow_fast_pair) {
+            if (!read_progobj_wire(rd, t.slow_fast_pair.first) ||
+                !read_progobj_wire(rd, t.slow_fast_pair.second)) return false;
+        }
+        if (!rd.u32(n_sc)) return false;
+        for (uint32_t j = 0; j < n_sc; ++j) {
+            int64_t s1 = 0, s2 = 0; if (!rd.i64(s1) || !rd.i64(s2)) return false;
+            t.state_collision_pairs.push_back({s1, s2});
+        }
+        traces.push_back(std::move(t));
+    }
+    return rd.off == buf.size();
 }
 
 struct Exp4JailConfig {
     KAStageMode mode{KAStageMode::WindowPhiMetaEvolution};
     std::string k_payload{"{\"organs\":[]}\n"};
-    std::string a_payload{"{\"learner_organs\":[]}\n"};
-    std::string h_syn_payload{};      // Mounted ONLY in WindowPhiMetaEvolution
-    std::string current_obs_payload{}; // Mounted ONLY in TaskSolve / SealedEval
+    std::vector<uint8_t> a_state_bin{};
+    std::vector<uint8_t> h_syn_traces_bin{}; // Pure binary H_syn TaskPracticeTraces ONLY!
+    std::string current_obs_payload{};
 };
 
 struct Exp4JailOutcome {
@@ -269,7 +343,11 @@ inline int enter_exp4_c0_namespace_and_pivot_root(
     fs::create_directories(j_old, ec);
 
     { std::ofstream f(j_k / "k_state.json", std::ios::binary); f << cfg.k_payload; }
-    { std::ofstream f(j_a / "a_state.json", std::ios::binary); f << cfg.a_payload; }
+    {
+        std::ofstream f(j_a / "a_state.bin", std::ios::binary);
+        f.write(reinterpret_cast<const char*>(cfg.a_state_bin.data()),
+                static_cast<std::streamsize>(cfg.a_state_bin.size()));
+    }
 
     auto bind_ro = [&](const fs::path& dir) -> int {
         if (::mount(dir.c_str(), dir.c_str(), nullptr, MS_BIND | MS_REC, nullptr) != 0) return 110;
@@ -279,12 +357,13 @@ inline int enter_exp4_c0_namespace_and_pivot_root(
     if (int rc = bind_ro(j_k)) return rc;
     if (int rc = bind_ro(j_a)) return rc;
 
-    // Physically mount ONLY authorized directories per K-A-H stage matrix:
-    // SealedEval & TaskSolve NEVER see /h_syn! WindowPhi NEVER sees /task_env!
     if (cfg.mode == KAStageMode::WindowPhiMetaEvolution) {
         const fs::path j_hsyn = jail_stage / "h_syn";
         fs::create_directories(j_hsyn, ec);
-        { std::ofstream f(j_hsyn / "syn_traces.json", std::ios::binary); f << cfg.h_syn_payload; }
+        std::ofstream f(j_hsyn / "syn_traces.bin", std::ios::binary);
+        f.write(reinterpret_cast<const char*>(cfg.h_syn_traces_bin.data()),
+                static_cast<std::streamsize>(cfg.h_syn_traces_bin.size()));
+        f.close();
         if (int rc = bind_ro(j_hsyn)) return rc;
     } else {
         const fs::path j_obs = jail_stage / "task_obs";
@@ -303,13 +382,16 @@ inline int enter_exp4_c0_namespace_and_pivot_root(
     return 0;
 }
 
-// Launch SEPARATE standalone ELF worker (`c0_meta_learner_worker`) in isolated address space +
-// sealed memfd + FD 3/4 IPC + all FD >= 5 closed + user/mount namespace + pivot_root RO jail.
+inline std::atomic<uint64_t> g_c0_jail_seq{0};
+
 inline Exp4JailOutcome run_exp4_isolated_worker_in_c0_jail(
     const Exp4JailConfig& cfg,
     const fs::path& worker_elf_path,
     const std::string& worker_action_arg,
-    const std::function<bool(int /*req_read_fd*/, int /*resp_write_fd*/)>& referee_fn) {
+    const std::function<bool(int, int)>& referee_fn,
+    uint64_t arg_seed = 0ULL,
+    uint32_t arg_window = 0u,
+    uint64_t arg_b_aux_ticks = kDefaultBAuxTicks) {
     Exp4JailOutcome res;
     if (!fs::exists(worker_elf_path)) {
         res.detail = "Missing worker ELF: " + worker_elf_path.string();
@@ -323,7 +405,9 @@ inline Exp4JailOutcome run_exp4_isolated_worker_in_c0_jail(
     }
     const uid_t host_uid = ::getuid();
     const gid_t host_gid = ::getgid();
-    const fs::path jail_stage = fs::temp_directory_path() / ("fn_exp4_c0_" + std::to_string(::getpid()));
+    uint64_t uq = ++g_c0_jail_seq;
+    const fs::path jail_stage = fs::temp_directory_path() /
+        ("fn_exp4_c0_" + std::to_string(::getpid()) + "_" + std::to_string(uq));
     std::error_code ec;
     fs::remove_all(jail_stage, ec);
     fs::create_directories(jail_stage, ec);
@@ -378,10 +462,13 @@ inline Exp4JailOutcome run_exp4_isolated_worker_in_c0_jail(
 
         std::string mode_s = std::to_string(static_cast<int>(cfg.mode));
         std::string act_s = worker_action_arg;
+        std::string seed_s = std::to_string(arg_seed);
+        std::string win_s = std::to_string(arg_window);
+        std::string baux_s = std::to_string(arg_b_aux_ticks);
         char arg0[] = "c0_meta_learner_worker";
         char arg1[] = "3";
         char arg2[] = "4";
-        char* argv[] = {arg0, arg1, arg2, mode_s.data(), act_s.data(), nullptr};
+        char* argv[] = {arg0, arg1, arg2, mode_s.data(), act_s.data(), seed_s.data(), win_s.data(), baux_s.data(), nullptr};
         char* empty_env[] = {nullptr};
         ::syscall(SYS_execveat, exec_fd, "", argv, empty_env, AT_EMPTY_PATH);
         _exit(127);

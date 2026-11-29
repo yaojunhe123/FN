@@ -1,10 +1,19 @@
 {
-  "stage_name": "S03_initial",
-  "epoch": 0,
-  "window_idx": 0,
-  "k_organs_count": 0,
+  "stage_name": "Arm_Full_FN",
+  "epoch": 246,
+  "window_idx": 5,
+  "k_organs_count": 11,
   "learner_organs_count": 0,
   "topology_edges_count": 0,
-  "graveyard_count": 0,
-  "state_sha256": "4bed1418a06e0bade9f8169d1700e8a28d71c02523c1730593522a39c2c4c1df"
+  "graveyard_count": 108,
+  "counterexamples_count": 109,
+  "solved_task_ids_count": 11,
+  "proof_receipts_count": 0,
+  "raw_enum_cursor": 11,
+  "rng_state": 14727398573076853118,
+  "vm_ticks_total": 628007,
+  "ast_meta_ops_total": 5371379,
+  "cpu_time_ns_total": 18551471266,
+  "wall_clock_ns_total": 2198901037,
+  "state_sha256": "2d14e676a47b5113b16b8325f163629316647838a5ec48117984dd5b0d757221"
 }

@@ -1,6 +1,6 @@
 {
   "schema_version": "FN-Exp4-G5-0-Audit",
-  "files_scanned": 56,
+  "files_scanned": 63,
   "non_exp4_diff_empty": true,
   "formal_blind_run_status": "NOT_STARTED_AWAITING_APPROVAL",
   "mandate3_blocker": "Mandate_3_shared_proof_P0_from_exp1_3_unresolved_block_main_merge",

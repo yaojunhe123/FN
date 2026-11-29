@@ -9,6 +9,8 @@
 #include <chrono>
 #include <cstdint>
 #include <cstdlib>
+#include <ctime>
+#include <deque>
 #include <dlfcn.h>
 #include <filesystem>
 #include <fstream>
@@ -33,7 +35,20 @@ inline constexpr double   kDefaultTWallMaxSec = 5.0;
 inline constexpr uint64_t kDefaultBAuxTicks = 3000000ULL;
 inline constexpr double   kDefaultBAuxCpuSec = 15.0;
 
-// DSL-Meta opcodes encoded cleanly in uint8_t >= 20 so AstOp 0..14 remains untouched.
+inline uint64_t read_thread_cpu_ns() noexcept {
+    struct timespec ts{};
+    if (::clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts) == 0) {
+        return static_cast<uint64_t>(ts.tv_sec) * 1000000000ULL +
+               static_cast<uint64_t>(ts.tv_nsec);
+    }
+    return 0ULL;
+}
+
+inline uint64_t read_monotonic_wall_ns() noexcept {
+    return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count());
+}
+
 enum class MetaOp : uint8_t {
     QueryEnv     = 20,
     AstInspect   = 21,
@@ -87,22 +102,50 @@ struct DualLedgerMeter {
     uint64_t env_probes{0};
     uint64_t lean_calls{0};
     uint64_t nodes_copied_or_checked{0};
-    // Physical hardware ledger (L_phys)
+    // Distinct physical hardware ledger (L_phys: CLOCK_THREAD_CPUTIME_ID != steady_clock wall_ns)
     uint64_t cpu_time_ns{0};
     uint64_t wall_clock_ns{0};
     uint64_t peak_rss_kb{0};
     uint64_t prover_wall_ns{0};
+
+    bool operator==(const DualLedgerMeter& o) const noexcept = default;
 };
 
-// Multi-frame reference-shared FuelStack:
-// Every spend(k) atomically deducts k from EVERY active caller/parent/grandparent/root frame.
+// Multi-frame reference-shared FuelStack with mid-execution CPU & wall-clock hard cutoff (P1-02 & P1-03):
+// Every spend(k) deducts k from EVERY active caller/parent/grandparent/root frame AND checks physical deadlines.
 struct FuelStack {
     std::vector<uint64_t> frames{};
     uint64_t total_spent{0};
+    uint64_t cpu_deadline_ns{std::numeric_limits<uint64_t>::max()};
+    uint64_t wall_deadline_ns{std::numeric_limits<uint64_t>::max()};
     bool exhausted{false};
+    bool physical_timeout{false};
 
-    explicit FuelStack(uint64_t root_cap = kDefaultBTaskTicks) {
+    explicit FuelStack(
+        uint64_t root_cap = kDefaultBTaskTicks,
+        uint64_t cpu_budget_ns = 0ULL,
+        uint64_t wall_budget_ns = 0ULL) {
         frames.push_back(root_cap);
+        if (cpu_budget_ns > 0ULL) cpu_deadline_ns = read_thread_cpu_ns() + cpu_budget_ns;
+        if (wall_budget_ns > 0ULL) wall_deadline_ns = read_monotonic_wall_ns() + wall_budget_ns;
+    }
+
+    bool check_physical_deadlines() noexcept {
+        if (cpu_deadline_ns != std::numeric_limits<uint64_t>::max()) {
+            if (read_thread_cpu_ns() >= cpu_deadline_ns) {
+                physical_timeout = true;
+                exhausted = true;
+                return false;
+            }
+        }
+        if (wall_deadline_ns != std::numeric_limits<uint64_t>::max()) {
+            if (read_monotonic_wall_ns() >= wall_deadline_ns) {
+                physical_timeout = true;
+                exhausted = true;
+                return false;
+            }
+        }
+        return true;
     }
 
     bool can_spend(uint64_t k) const noexcept {
@@ -118,9 +161,14 @@ struct FuelStack {
             exhausted = true;
             return false;
         }
+        uint64_t prev_bucket = total_spent >> 6u;
         for (uint64_t& f : frames) f -= k;
         total_spent += k;
         if (meter) meter->vm_ticks += k;
+        // Poll physical CPU & wall deadlines periodically (or on any step >= 64) mid-execution
+        if ((total_spent >> 6u) != prev_bucket || k >= 64u) {
+            if (!check_physical_deadlines()) return false;
+        }
         return true;
     }
 
@@ -134,8 +182,7 @@ struct FuelStack {
     bool push_frame(uint64_t req_cap) {
         if (exhausted) return false;
         uint64_t parent_rem = frames.empty() ? req_cap : frames.back();
-        uint64_t bounded = std::min(req_cap, parent_rem);
-        frames.push_back(bounded);
+        frames.push_back(std::min(req_cap, parent_rem));
         return true;
     }
 
@@ -185,6 +232,96 @@ struct ProgObj {
 
     bool operator==(const ProgObj& o) const noexcept = default;
 };
+
+// ---------------------------------------------------------------------------
+// P1-04: Exact Canonical Prefix-Free Kraft Encoder/Decoder for ProgObj
+// Bit-for-bit aligned with kraft_meta_prefix_free_proof.lean:
+//   Header = 1(kind)+32(in_mask)+3(out_port)+4(argc)+4(arity)+2(tier)+2(carrier)+64(mod)+16(root) = 128 bits
+//   NodeCount = 16 bits
+//   Per MetaNode = 5(op)+5(subop)+2(carrier)+5(slot_u5)+64(mod)+64(imm)+4*8(ch+1) = 177 bits
+// ---------------------------------------------------------------------------
+inline std::vector<uint8_t> encode_progobj_kraft_bits(const ProgObj& p) {
+    std::vector<uint8_t> bits;
+    auto push_bits = [&](uint64_t v, int w) {
+        for (int i = w - 1; i >= 0; --i) bits.push_back(static_cast<uint8_t>((v >> i) & 1ULL));
+    };
+    push_bits(static_cast<uint64_t>(p.header.prog_kind), 1);
+    push_bits(static_cast<uint64_t>(p.header.in_port_mask), 32);
+    push_bits(static_cast<uint64_t>(p.header.out_port_kind), 3);
+    push_bits(static_cast<uint64_t>(p.header.param_argc & 15u), 4);
+    push_bits(static_cast<uint64_t>(p.header.return_arity & 15u), 4);
+    push_bits(static_cast<uint64_t>(p.header.dsl_tier) & 3u, 2);
+    push_bits(static_cast<uint64_t>(p.header.default_carrier) & 3u, 2);
+    push_bits(p.header.default_modulus, 64);
+    push_bits(static_cast<uint64_t>(p.header.root_idx + 1), 16);
+    push_bits(static_cast<uint64_t>(p.nodes.size()), 16);
+    for (const auto& n : p.nodes) {
+        push_bits(n.op & 31u, 5);
+        push_bits(n.subop & 31u, 5);
+        push_bits(static_cast<uint64_t>(n.carrier) & 3u, 2);
+        push_bits(static_cast<uint64_t>(static_cast<int32_t>(n.bound_slot) + 1) & 31u, 5);
+        push_bits(n.modulus, 64);
+        push_bits(static_cast<uint64_t>(n.imm_i64), 64);
+        for (int c = 0; c < 4; ++c) {
+            push_bits(static_cast<uint64_t>(n.ch[static_cast<size_t>(c)] + 1) & 255u, 8);
+        }
+    }
+    return bits;
+}
+
+inline bool decode_progobj_kraft_bits(const std::vector<uint8_t>& bits, size_t& pos, ProgObj& p) {
+    auto read_bits = [&](int w, uint64_t& out) -> bool {
+        if (pos + static_cast<size_t>(w) > bits.size()) return false;
+        uint64_t v = 0;
+        for (int i = 0; i < w; ++i) v = (v << 1) | (bits[pos++] & 1u);
+        out = v;
+        return true;
+    };
+    uint64_t pk = 0, imask = 0, opk = 0, argc = 0, arity = 0, tier = 0, car = 0, dmod = 0, r1 = 0, cnt = 0;
+    if (!read_bits(1, pk) || !read_bits(32, imask) || !read_bits(3, opk) ||
+        !read_bits(4, argc) || !read_bits(4, arity) || !read_bits(2, tier) ||
+        !read_bits(2, car) || !read_bits(64, dmod) || !read_bits(16, r1) || !read_bits(16, cnt)) {
+        return false;
+    }
+    if (cnt > 256u) return false;
+    p = ProgObj{};
+    p.header.prog_kind = static_cast<ProgKind>(pk);
+    p.header.in_port_mask = static_cast<uint32_t>(imask);
+    p.header.out_port_kind = static_cast<OutPortKind>(opk);
+    p.header.param_argc = static_cast<uint8_t>(argc);
+    p.header.return_arity = static_cast<uint8_t>(arity);
+    p.header.dsl_tier = static_cast<fn_shared::DslTier>(tier);
+    p.header.default_carrier = static_cast<fn_shared::CarrierTag>(car);
+    p.header.default_modulus = dmod;
+    p.header.root_idx = static_cast<int32_t>(r1) - 1;
+    p.header.node_count = static_cast<uint32_t>(cnt);
+    p.nodes.reserve(cnt);
+    for (uint64_t i = 0; i < cnt; ++i) {
+        uint64_t op = 0, sub = 0, ncar = 0, bs = 0, mod = 0, imm = 0;
+        if (!read_bits(5, op) || !read_bits(5, sub) || !read_bits(2, ncar) ||
+            !read_bits(5, bs) || !read_bits(64, mod) || !read_bits(64, imm)) {
+            return false;
+        }
+        MetaNode n;
+        n.op = static_cast<uint8_t>(op);
+        n.subop = static_cast<uint8_t>(sub);
+        n.carrier = static_cast<fn_shared::CarrierTag>(ncar);
+        n.bound_slot = static_cast<int8_t>(static_cast<int32_t>(bs) - 1);
+        n.modulus = mod;
+        n.imm_i64 = static_cast<int64_t>(imm);
+        for (int c = 0; c < 4; ++c) {
+            uint64_t cv = 0;
+            if (!read_bits(8, cv)) return false;
+            n.ch[static_cast<size_t>(c)] = static_cast<int32_t>(cv) - 1;
+        }
+        p.nodes.push_back(n);
+    }
+    return true;
+}
+
+inline uint64_t compute_prog_kraft_bits(const ProgObj& p) {
+    return static_cast<uint64_t>(encode_progobj_kraft_bits(p).size());
+}
 
 inline fn_shared::AstProgram to_shared_task_ast(const ProgObj& p, bool& ok) {
     ok = true;
@@ -238,29 +375,11 @@ inline ProgObj from_shared_task_ast(const fn_shared::AstProgram& a) {
 
 inline std::string canonical_prog_sha256(const ProgObj& p) {
     fn_shared::Sha256 h;
-    h.update_u8(static_cast<uint8_t>(p.header.prog_kind));
-    h.update_u32(p.header.in_port_mask);
-    h.update_u8(static_cast<uint8_t>(p.header.out_port_kind));
-    h.update_u8(p.header.param_argc);
-    h.update_u8(p.header.return_arity);
-    h.update_u8(static_cast<uint8_t>(p.header.dsl_tier));
-    h.update_u8(static_cast<uint8_t>(p.header.default_carrier));
-    h.update_u64(p.header.default_modulus);
-    h.update_u32(static_cast<uint32_t>(p.header.root_idx));
-    h.update_u32(static_cast<uint32_t>(p.nodes.size()));
-    for (const auto& n : p.nodes) {
-        h.update_u8(n.op);
-        h.update_u8(n.subop);
-        h.update_u8(static_cast<uint8_t>(n.carrier));
-        h.update_u8(static_cast<uint8_t>(n.bound_slot));
-        h.update_u64(n.modulus);
-        h.update_i64(n.imm_i64);
-        for (int32_t c : n.ch) h.update_u32(static_cast<uint32_t>(c));
-    }
+    auto kb = encode_progobj_kraft_bits(p);
+    h.update(kb.data(), kb.size());
     return h.digest_hex();
 }
 
-// Compute DAG subtree sizes and validate DAG + de Bruijn scope + size cap.
 inline bool validate_prog_obj(
     ProgObj& p, FuelStack* fuel = nullptr, DualLedgerMeter* meter = nullptr, std::string* err = nullptr) {
     uint32_t cap = (p.header.prog_kind == ProgKind::TaskProg) ? kNTaskMax : kNMetaMax;
@@ -293,7 +412,6 @@ inline bool validate_prog_obj(
             if (err) *err = "TaskProg cannot use MetaOp";
             return false;
         }
-        // Check Var / slot bounds against de Bruijn active scope
         if (nd.op == static_cast<uint8_t>(fn_shared::AstOp::Var)) {
             if (nd.subop >= scope_slots) {
                 if (err) *err = "de Bruijn Var slot out of lexical scope";
@@ -307,11 +425,11 @@ inline bool validate_prog_obj(
             if (ch_id < 0) continue;
             uint32_t child_scope = scope_slots;
             if (nd.op == static_cast<uint8_t>(fn_shared::AstOp::Let) && c_i == 1) {
-                child_scope = std::min<uint32_t>(16u, scope_slots + 1u);
+                child_scope = std::min<uint32_t>(16u, std::max(scope_slots, static_cast<uint32_t>(nd.subop + 1u)));
             } else if (nd.op == static_cast<uint8_t>(fn_shared::AstOp::ForRange) && c_i == 3) {
-                child_scope = std::min<uint32_t>(16u, scope_slots + 2u);
-            } else if (nd.op == static_cast<uint8_t>(fn_shared::AstOp::WhileLoop) && (c_i == 0 || c_i == 2)) {
-                child_scope = std::min<uint32_t>(16u, scope_slots + 1u);
+                child_scope = std::min<uint32_t>(16u, std::max(scope_slots, static_cast<uint32_t>(nd.subop + 2u)));
+            } else if (nd.op == static_cast<uint8_t>(fn_shared::AstOp::WhileLoop) && (c_i == 0 || c_i == 2 || c_i == 3)) {
+                child_scope = std::min<uint32_t>(16u, std::max(scope_slots, static_cast<uint32_t>(nd.subop + 1u)));
             }
             if (!dfs(ch_id, child_scope)) return false;
             sz += p.nodes[static_cast<size_t>(ch_id)].subtree_size;
@@ -323,9 +441,6 @@ inline bool validate_prog_obj(
     return dfs(p.header.root_idx, std::max<uint32_t>(1u, p.header.param_argc));
 }
 
-// ---------------------------------------------------------------------------
-// 5-Variant MetaValue + Kernel-Only Unforgeable CapHandle
-// ---------------------------------------------------------------------------
 enum class MetaValKind : uint8_t {
     Scalar    = 0,
     Tuple     = 1,
@@ -378,11 +493,15 @@ struct MetaValue {
         m.action_code = code;
         return m;
     }
+
+    static MetaValue make_tuple(std::vector<MetaValue> elems) {
+        MetaValue m;
+        m.kind = MetaValKind::Tuple;
+        m.tuple_elems = std::move(elems);
+        return m;
+    }
 };
 
-// ---------------------------------------------------------------------------
-// HandleArena & 6 DSL-Meta Operations (strictly billed per element inside loop)
-// ---------------------------------------------------------------------------
 class MetaHandleArena {
 public:
     explicit MetaHandleArena(uint64_t kernel_nonce = 0xA4F9E31C72B19D05ULL)
@@ -410,7 +529,6 @@ public:
         return &handles_[static_cast<size_t>(h)];
     }
 
-    // AstInspect(h, idx, field_id): idx == -1 reads 10 Header fields; idx >= 0 reads 11 Node fields (incl imm_i64 at field 5)
     int64_t ast_inspect(int32_t h, int32_t idx, uint8_t field_id, FuelStack& fuel, DualLedgerMeter& meter) {
         if (meter.ast_meta_ops++, !fuel.spend(1, &meter)) return -1;
         const ProgObj* p = get(h);
@@ -448,10 +566,6 @@ public:
         }
     }
 
-    // AstConstruct subcommands:
-    //   cmd == 0: InitHeader
-    //   cmd == 1: PushNode (charges per copied base node inside loop + arity + validation)
-    //   cmd == 2: SetRoot (charges per copied base node inside loop + full DAG/scope validation)
     int32_t ast_construct_header(const ProgHeader& hdr, FuelStack& fuel, DualLedgerMeter& meter) {
         ++meter.ast_meta_ops;
         if (!fuel.spend(1, &meter)) return -1;
@@ -516,8 +630,6 @@ public:
         return alloc_prog(next);
     }
 
-    // AstSplice(h_base, target_idx, h_sub): functional clone replacing target_idx subtree with h_sub,
-    // strictly billing per copied/checked node inside loop.
     int32_t ast_splice(
         int32_t h_base, int32_t target_idx, int32_t h_sub, FuelStack& fuel, DualLedgerMeter& meter) {
         ++meter.ast_meta_ops;
@@ -556,9 +668,7 @@ public:
         std::function<int32_t(int32_t)> rebuild = [&](int32_t idx) -> int32_t {
             if (!fuel.spend(1, &meter)) return -2;
             ++meter.nodes_copied_or_checked;
-            if (idx == target_idx) {
-                return copy_sub(sub, sub->header.root_idx, sub_map);
-            }
+            if (idx == target_idx) return copy_sub(sub, sub->header.root_idx, sub_map);
             auto it = base_map.find(idx);
             if (it != base_map.end()) return it->second;
             const MetaNode& bn = base->nodes[static_cast<size_t>(idx)];
@@ -591,13 +701,16 @@ public:
         bool ok{false};
     };
 
-    // AntiUnifyRaw(h_a, h_b): Syntactic E0 Plotkin LGG billing every pair visited & node built inside loop.
     AntiUnifyResult anti_unify_raw(int32_t h_a, int32_t h_b, FuelStack& fuel, DualLedgerMeter& meter) {
         AntiUnifyResult res;
         ++meter.ast_meta_ops;
-        const ProgObj* pa = get(h_a);
-        const ProgObj* pb = get(h_b);
-        if (!pa || !pb) return res;
+        const ProgObj* pa0 = get(h_a);
+        const ProgObj* pb0 = get(h_b);
+        if (!pa0 || !pb0) return res;
+        const ProgObj a_copy = *pa0;
+        const ProgObj b_copy = *pb0;
+        const ProgObj* pa = &a_copy;
+        const ProgObj* pb = &b_copy;
         if (pa->header.root_idx < 0 || pb->header.root_idx < 0) return res;
 
         ProgObj schema;
@@ -687,12 +800,9 @@ public:
 
 private:
     uint64_t kernel_nonce_;
-    std::vector<ProgObj> handles_{};
+    std::deque<ProgObj> handles_{};
 };
 
-// ---------------------------------------------------------------------------
-// OBL-META-01 C++ Constructive Trace Emitter & Replay Verifier
-// ---------------------------------------------------------------------------
 enum class ConstructCmdKind : uint8_t {
     InitHeader = 0,
     PushNode   = 1,
@@ -709,9 +819,7 @@ struct ConstructCmd {
 inline std::vector<ConstructCmd> emit_construct_trace(const ProgObj& target) {
     std::vector<ConstructCmd> cmds;
     cmds.push_back(ConstructCmd{ConstructCmdKind::InitHeader, target.header, {}, -1});
-    for (const auto& n : target.nodes) {
-        cmds.push_back(ConstructCmd{ConstructCmdKind::PushNode, {}, n, -1});
-    }
+    for (const auto& n : target.nodes) cmds.push_back(ConstructCmd{ConstructCmdKind::PushNode, {}, n, -1});
     cmds.push_back(ConstructCmd{ConstructCmdKind::SetRoot, {}, {}, target.header.root_idx});
     return cmds;
 }
@@ -736,13 +844,12 @@ inline bool replay_construct_trace(
     return true;
 }
 
-// ---------------------------------------------------------------------------
-// Unified Evaluation of TaskProg & LearnerProg (with nested FuelStack & CapHandle)
-// ---------------------------------------------------------------------------
 struct MetaExecResult {
     fn_shared::ExecStatus status{fn_shared::ExecStatus::Ok};
     MetaValue val{};
     uint64_t ticks_spent{0};
+    uint64_t cpu_ns_spent{0};
+    uint64_t wall_ns_spent{0};
     std::string trap_reason{};
 };
 
@@ -761,14 +868,26 @@ inline MetaExecResult eval_prog_obj(
     bool nested_task_mode = false) {
     MetaExecResult res;
     uint64_t t0 = meter.vm_ticks;
+    uint64_t c0_ns = read_thread_cpu_ns();
+    uint64_t w0_ns = read_monotonic_wall_ns();
 
-    // Fast path for non-meta TaskProg delegating to verified shared_kernel VM with remaining frame fuel
+    auto finalize_clocks = [&]() {
+        uint64_t dc = read_thread_cpu_ns() - c0_ns;
+        uint64_t dw = read_monotonic_wall_ns() - w0_ns;
+        res.ticks_spent = meter.vm_ticks - t0;
+        res.cpu_ns_spent = dc;
+        res.wall_ns_spent = dw;
+        meter.cpu_time_ns += dc;
+        meter.wall_clock_ns += dw;
+    };
+
     if (prog.header.prog_kind == ProgKind::TaskProg) {
         bool conv_ok = false;
         fn_shared::AstProgram ast = to_shared_task_ast(prog, conv_ok);
         if (!conv_ok) {
             res.status = fn_shared::ExecStatus::TrapInvalid;
             res.trap_reason = "TaskProg failed conversion";
+            finalize_clocks();
             return res;
         }
         std::vector<fn_shared::RuntimeVal> rparams;
@@ -776,6 +895,7 @@ inline MetaExecResult eval_prog_obj(
             if (mv.kind != MetaValKind::Scalar) {
                 res.status = fn_shared::ExecStatus::TrapInvalid;
                 res.trap_reason = "TaskProg received non-Scalar argument";
+                finalize_clocks();
                 return res;
             }
             rparams.push_back(mv.scalar);
@@ -786,25 +906,24 @@ inline MetaExecResult eval_prog_obj(
         uint64_t spend_amt = std::max<uint64_t>(1ULL, vr.ticks);
         if (!fuel.spend(spend_amt, &meter)) {
             res.status = fn_shared::ExecStatus::TrapFuel;
-            res.trap_reason = "Shared FuelStack exhausted in TaskProg";
-            res.ticks_spent = meter.vm_ticks - t0;
+            res.trap_reason = fuel.physical_timeout ? "Physical CPU/wall budget exhausted" : "Shared FuelStack exhausted";
+            finalize_clocks();
             return res;
         }
         res.status = vr.status;
         res.val.kind = MetaValKind::Scalar;
         res.val.scalar = vr.val;
-        res.ticks_spent = meter.vm_ticks - t0;
+        finalize_clocks();
         return res;
     }
 
-    // LearnerProg interpreter: supports DSL-Core + DSL-Meta (QueryEnv, AstInspect, AstConstruct, AstSplice, EvalAst, AntiUnifyRaw)
     std::array<MetaValue, 16> slots{};
     for (size_t i = 0; i < inputs.size() && i < 16; ++i) slots[i] = inputs[i];
 
     std::function<bool(int32_t, MetaValue&)> ev = [&](int32_t idx, MetaValue& out) -> bool {
         if (!fuel.spend(1, &meter)) {
             res.status = fn_shared::ExecStatus::TrapFuel;
-            res.trap_reason = "Fuel exhausted in LearnerProg";
+            res.trap_reason = fuel.physical_timeout ? "Mid-execution CPU/wall timeout" : "Fuel exhausted in LearnerProg";
             return false;
         }
         if (idx < 0 || static_cast<size_t>(idx) >= prog.nodes.size()) {
@@ -861,8 +980,6 @@ inline MetaExecResult eval_prog_obj(
                     return !fuel.exhausted;
                 }
                 case MetaOp::AstConstruct: {
-                    // n.subop == 0: InitHeader Learner/Task from (kind, carrier, modulus, argc)
-                    // n.subop == 1: PushNode onto handle ch[0] with node fields (ch[1]=c0, ch[2]=c1, n.imm_i64/modulus/bound_slot/carrier encoded)
                     if (n.subop == 0) {
                         ProgHeader hdr;
                         hdr.prog_kind = (n.imm_i64 != 0) ? ProgKind::LearnerProg : ProgKind::TaskProg;
@@ -971,7 +1088,6 @@ inline MetaExecResult eval_prog_obj(
             }
         }
 
-        // Core DSL ops inside LearnerProg
         fn_shared::AstOp aop = static_cast<fn_shared::AstOp>(n.op);
         switch (aop) {
             case fn_shared::AstOp::Lit:
@@ -1002,7 +1118,7 @@ inline MetaExecResult eval_prog_obj(
             case fn_shared::AstOp::Let: {
                 MetaValue vv;
                 if (!ev(n.ch[0], vv)) return false;
-                uint8_t sl = static_cast<uint8_t>(n.bound_slot >= 0 ? n.bound_slot : 4) & 15u;
+                uint8_t sl = static_cast<uint8_t>(n.subop) & 15u;
                 MetaValue prev = slots[sl];
                 slots[sl] = vv;
                 bool ok = ev(n.ch[1], out);
@@ -1019,7 +1135,7 @@ inline MetaExecResult eval_prog_obj(
                 if (!ev(n.ch[0], lov) || !ev(n.ch[1], hiv) || !ev(n.ch[2], initv)) return false;
                 int64_t lo = static_cast<int64_t>(lov.scalar.lanes[0]);
                 int64_t hi = static_cast<int64_t>(hiv.scalar.lanes[0]);
-                uint8_t ivs = static_cast<uint8_t>(n.bound_slot >= 0 ? n.bound_slot : 2) & 15u;
+                uint8_t ivs = static_cast<uint8_t>(n.subop) & 15u;
                 uint8_t acs = (ivs + 1u) & 15u;
                 MetaValue acc = initv;
                 for (int64_t it = lo; it <= hi; ++it) {
@@ -1063,14 +1179,10 @@ inline MetaExecResult eval_prog_obj(
     if (ev(prog.header.root_idx, top)) {
         res.val = std::move(top);
     }
-    res.ticks_spent = meter.vm_ticks - t0;
+    finalize_clocks();
     return res;
 }
 
-// ---------------------------------------------------------------------------
-// Native C++20 .so Codegen & Differential Check for TaskProg (G5-0.1 parity)
-// Uses shared_kernel::emit_native_cpp_module (zero hardcoded repo #include paths).
-// ---------------------------------------------------------------------------
 inline bool verify_task_prog_native_so_parity(
     const ProgObj& prog,
     const std::vector<int64_t>& test_inputs,

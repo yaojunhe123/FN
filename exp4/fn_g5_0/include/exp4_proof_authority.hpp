@@ -16,7 +16,6 @@ namespace fn_exp4 {
 
 namespace fs = std::filesystem;
 
-// Mandate #3: Explicitly retain blocker until exp1..exp3 shared proof P0 closure & sign-off.
 inline constexpr bool kMandate3SharedProofP0IntegrationBlockerActive = true;
 
 inline std::string hmac_sha256_hex(const std::string& key, const std::string& msg) {
@@ -95,31 +94,122 @@ inline LeanRunOut verify_bare_lean_file(const fs::path& lean_file) {
 }
 
 enum class Exp4EpistemicLevel : uint8_t {
-    UnknownUnproved                        = 0,
-    SurrogateProved_EmpiricalScopedVerified = 1,
-    FiniteConformanceVerified              = 2,
-    UniversalDomainProved                  = 3,
+    UnknownUnproved                         = 0,
+    FiniteConformanceVerified               = 1,
+    SurrogateProved_EmpiricalScopedVerified = 2,
+    UniversalDomainProved                   = 3,
 };
+
+inline const char* epistemic_level_name(Exp4EpistemicLevel l) noexcept {
+    switch (l) {
+        case Exp4EpistemicLevel::UnknownUnproved: return "UnknownUnproved";
+        case Exp4EpistemicLevel::FiniteConformanceVerified: return "FiniteConformanceVerified";
+        case Exp4EpistemicLevel::SurrogateProved_EmpiricalScopedVerified: return "SurrogateProved_EmpiricalScopedVerified";
+        case Exp4EpistemicLevel::UniversalDomainProved: return "UniversalDomainProved";
+    }
+    return "UnknownUnproved";
+}
 
 struct RefereeSpecEntry {
     uint32_t family_id{0};
     uint32_t task_idx{0};
     std::string spec_fn_name{};
     std::string spec_sha256{};
-    uint64_t domain_lo{0};
-    uint64_t domain_hi{0};
+    int64_t domain_lo{0};
+    int64_t domain_hi{0};
+    uint64_t max_ticks_bound{kDefaultBTaskTicks};
     bool is_blackbox_surrogate_only{false};
 };
 
 struct AuthorityReceipt {
     std::string cert_id{};
-    std::string ast_sha256{};
+    std::string target_ast_sha256{};
+    std::string aux_ast_bundle_sha256{};
     std::string spec_sha256{};
+    int64_t domain_lo{0};
+    int64_t domain_hi{0};
+    uint64_t max_ticks_bound{0};
     Exp4EpistemicLevel level{Exp4EpistemicLevel::UnknownUnproved};
+    std::string lean_theorem_name{};
     std::string lean_file_rel{};
     std::string hmac_hex{};
     bool valid{false};
 };
+
+// Emit a complete Bare Lean 4.36.0 AST definition and total bounded evaluator (Core arithmetic + Mod + Select)
+inline std::string emit_lean_prog_def(const ProgObj& p, const std::string& def_name) {
+    std::ostringstream os;
+    os << "def " << def_name << " : LiveProg := ⟨[\n";
+    for (size_t i = 0; i < p.nodes.size(); ++i) {
+        const auto& n = p.nodes[i];
+        os << "  { op := " << static_cast<unsigned>(n.op)
+           << ", subop := " << static_cast<unsigned>(n.subop)
+           << ", carrier := " << static_cast<unsigned>(n.carrier)
+           << ", modVal := " << n.modulus
+           << ", imm := (" << n.imm_i64 << ")"
+           << ", c0 := (" << n.ch[0] << ")"
+           << ", c1 := (" << n.ch[1] << ")"
+           << ", c2 := (" << n.ch[2] << ") }"
+           << (i + 1 < p.nodes.size() ? "," : "") << "\n";
+    }
+    os << "], " << p.header.root_idx << "⟩\n";
+    return os.str();
+}
+
+inline std::string emit_lean_ast_interpreter_preamble() {
+    return
+        "structure LiveNode where\n"
+        "  op      : Nat\n"
+        "  subop   : Nat\n"
+        "  carrier : Nat\n"
+        "  modVal  : Nat\n"
+        "  imm     : Int\n"
+        "  c0      : Int\n"
+        "  c1      : Int\n"
+        "  c2      : Int\n"
+        "  deriving DecidableEq\n\n"
+        "structure LiveProg where\n"
+        "  nodes : List LiveNode\n"
+        "  root  : Int\n"
+        "  deriving DecidableEq\n\n"
+        "def euclidMod (a b : Int) : Int :=\n"
+        "  if b = 0 then 0 else a % b\n\n"
+        "def evalAlu2 (subop : Nat) (car : Nat) (modVal : Nat) (x y : Int) : Int :=\n"
+        "  let raw : Int :=\n"
+        "    if subop = 0 then x + y\n"
+        "    else if subop = 1 then x - y\n"
+        "    else if subop = 2 then x * y\n"
+        "    else if subop = 3 then (if y = 0 then 0 else x / y)\n"
+        "    else if subop = 4 then (if y = 0 then 0 else x % y)\n"
+        "    else if subop = 8 then (if x < y then 1 else 0)\n"
+        "    else if subop = 9 then (if x ≤ y then 1 else 0)\n"
+        "    else if subop = 10 then (if x = y then 1 else 0)\n"
+        "    else if subop = 11 then (if x ≠ y then 1 else 0)\n"
+        "    else 0\n"
+        "  if car = 1 ∧ modVal > 0 then euclidMod raw (Int.ofNat modVal) else raw\n\n"
+        "def getNode? (nodes : List LiveNode) (idx : Int) : Option LiveNode :=\n"
+        "  if idx < 0 then none else nodes[idx.toNat]?\n\n"
+        "def evalNode : Nat → List LiveNode → Int → Int → Option Int\n"
+        "  | 0, _, _, _ => none\n"
+        "  | fuel + 1, nodes, idx, xArg =>\n"
+        "      match getNode? nodes idx with\n"
+        "      | none => none\n"
+        "      | some nd =>\n"
+        "          if nd.op = 0 then some nd.imm\n"
+        "          else if nd.op = 1 then some xArg\n"
+        "          else if nd.op = 3 then do\n"
+        "            let a ← evalNode fuel nodes nd.c0 xArg\n"
+        "            let b ← evalNode fuel nodes nd.c1 xArg\n"
+        "            some (evalAlu2 nd.subop nd.carrier nd.modVal a b)\n"
+        "          else if nd.op = 7 then do\n"
+        "            let c ← evalNode fuel nodes nd.c0 xArg\n"
+        "            if c ≠ 0 then evalNode fuel nodes nd.c1 xArg else evalNode fuel nodes nd.c2 xArg\n"
+        "          else none\n\n"
+        "def evalProg (p : LiveProg) (xArg : Int) : Option Int :=\n"
+        "  evalNode 32 p.nodes p.root xArg\n\n"
+        "theorem mod_idem (a m : Int) (hm : 0 < m) : (a % m) % m = a % m :=\n"
+        "  Int.emod_eq_of_lt (Int.emod_nonneg a (by omega)) (Int.emod_lt_of_pos a hm)\n\n";
+}
 
 class Exp4ProofAuthority {
 public:
@@ -138,22 +228,20 @@ public:
         return (it == specs_.end()) ? nullptr : &it->second;
     }
 
-    // Bind certificate receipt via RFC 2104 HMAC over canonical fields incl. spec_sha256 & epistemic level.
-    std::string sign_receipt(const AuthorityReceipt& r) const {
-        std::ostringstream msg;
-        msg << "FN_EXP4_AUTH_V1|" << r.cert_id << "|" << r.ast_sha256 << "|"
-            << r.spec_sha256 << "|" << static_cast<int>(r.level) << "|" << r.lean_file_rel;
-        return hmac_sha256_hex(secret_, msg.str());
-    }
-
+    // Read-only signature verification (sign_receipt is strictly PRIVATE!)
     bool verify_receipt(const AuthorityReceipt& r) const {
-        if (!r.valid || r.hmac_hex.size() != 64u || r.spec_sha256.size() != 64u) return false;
+        if (!r.valid || r.hmac_hex.size() != 64u || r.spec_sha256.size() != 64u ||
+            r.aux_ast_bundle_sha256.size() != 64u || r.target_ast_sha256.size() != 64u) {
+            return false;
+        }
         return r.hmac_hex == sign_receipt(r);
     }
 
-    // Stage 2 Cleanroom Quotient R2 check inside C0:
-    // Proves Pi o Fhat = Fbar o Pi and Ohat = Obar o Pi strictly over the LEARNER'S explicit ASTs,
-    // without touching any external oracle formula. Level is capped strictly at SurrogateProved_EmpiricalScopedVerified!
+    // P0-06 Real 5-AST Bare Lean Semiconjugacy Verifier:
+    // Emits ALL 5 ASTs (f_hat, o_hat, pi, f_bar, o_bar) and Lean's AST interpreter `evalProg` into `.lean`.
+    // 1. Attempts universal `(s : Int)` semiconjugacy + non-triviality proof -> SurrogateProved_EmpiricalScopedVerified.
+    // 2. If universal fails, tests decidable bounded-domain semiconjugacy -> strictly capped at FiniteConformanceVerified!
+    // 3. If bounded semiconjugacy FAILS (e.g. non-commuting fake quotient!), Bare Lean rejects -> valid = false!
     AuthorityReceipt prove_surrogate_quotient_r2_cleanroom(
         const ProgObj& f_hat,
         const ProgObj& o_hat,
@@ -162,73 +250,144 @@ public:
         const ProgObj& o_bar,
         const std::vector<int64_t>& sample_states,
         const fs::path& cert_out_dir,
-        uint32_t seq_id) const {
+        uint32_t seq_id,
+        const std::string& external_spec_sha = "") const {
         AuthorityReceipt r;
         r.cert_id = "cert_r2_surrogate_" + std::to_string(seq_id);
-        r.ast_sha256 = canonical_prog_sha256(f_bar);
-        r.spec_sha256 = fn_shared::sha256_text_hex(canonical_prog_sha256(f_hat) + "|" + canonical_prog_sha256(pi));
+        r.target_ast_sha256 = canonical_prog_sha256(f_bar);
+        r.aux_ast_bundle_sha256 = fn_shared::sha256_text_hex(
+            canonical_prog_sha256(f_hat) + "|" + canonical_prog_sha256(o_hat) + "|" +
+            canonical_prog_sha256(pi) + "|" + canonical_prog_sha256(f_bar) + "|" +
+            canonical_prog_sha256(o_bar));
+        r.spec_sha256 = external_spec_sha.empty()
+                            ? fn_shared::sha256_text_hex("SURROGATE_5AST|" + r.aux_ast_bundle_sha256)
+                            : external_spec_sha;
+        r.max_ticks_bound = 32ULL;
 
         if (sample_states.size() < 2u) return r;
-        MetaHandleArena arena;
-        FuelStack fs(500000ULL);
-        DualLedgerMeter m;
+        int64_t lo = *std::min_element(sample_states.begin(), sample_states.end());
+        int64_t hi = *std::max_element(sample_states.begin(), sample_states.end());
+        r.domain_lo = lo;
+        r.domain_hi = hi;
 
-        // Check non-triviality (exists colliding distinct pair AND exists non-colliding pair) & finite semiconjugacy
-        bool has_collision = false;
-        bool has_distinct_img = false;
-        std::vector<int64_t> pi_imgs;
-        for (int64_t s : sample_states) {
-            auto ps = eval_prog_obj(pi, {MetaValue::make_scalar(s)}, {}, {}, arena, fs, m);
-            auto f_s = eval_prog_obj(f_hat, {MetaValue::make_scalar(s)}, {}, {}, arena, fs, m);
-            if (ps.status != fn_shared::ExecStatus::Ok || f_s.status != fn_shared::ExecStatus::Ok) return r;
-            int64_t pi_s = static_cast<int64_t>(ps.val.scalar.lanes[0]);
-            int64_t f_sv = static_cast<int64_t>(f_s.val.scalar.lanes[0]);
-            auto pi_fs = eval_prog_obj(pi, {MetaValue::make_scalar(f_sv)}, {}, {}, arena, fs, m);
-            auto fbar_pis = eval_prog_obj(f_bar, {MetaValue::make_scalar(pi_s)}, {}, {}, arena, fs, m);
-            auto obs_s = eval_prog_obj(o_hat, {MetaValue::make_scalar(s)}, {}, {}, arena, fs, m);
-            auto obar_pis = eval_prog_obj(o_bar, {MetaValue::make_scalar(pi_s)}, {}, {}, arena, fs, m);
-            if (pi_fs.status != fn_shared::ExecStatus::Ok || fbar_pis.status != fn_shared::ExecStatus::Ok ||
-                obs_s.status != fn_shared::ExecStatus::Ok || obar_pis.status != fn_shared::ExecStatus::Ok) return r;
-            if (pi_fs.val.scalar.lanes[0] != fbar_pis.val.scalar.lanes[0]) return r;
-            if (obs_s.val.scalar.lanes[0] != obar_pis.val.scalar.lanes[0]) return r;
-            for (size_t j = 0; j < pi_imgs.size(); ++j) {
-                if (pi_imgs[j] == pi_s && sample_states[j] != s) has_collision = true;
-                if (pi_imgs[j] != pi_s) has_distinct_img = true;
+        // Locate non-triviality witness indices (s1 != s2 with pi(s1)==pi(s2) AND s3, s4 with pi(s3)!=pi(s4))
+        MetaHandleArena arena;
+        FuelStack fs(200000ULL);
+        DualLedgerMeter m;
+        int64_t w_s1 = 0, w_s2 = 0, w_s3 = 0, w_s4 = 0;
+        bool found_coll = false, found_sep = false;
+        std::vector<int64_t> pi_vals;
+        for (size_t i = 0; i < sample_states.size(); ++i) {
+            auto pv = eval_prog_obj(pi, {MetaValue::make_scalar(sample_states[i])}, {}, {}, arena, fs, m);
+            if (pv.status != fn_shared::ExecStatus::Ok) return r;
+            int64_t v = static_cast<int64_t>(pv.val.scalar.lanes[0]);
+            for (size_t j = 0; j < i; ++j) {
+                if (!found_coll && sample_states[j] != sample_states[i] && pi_vals[j] == v) {
+                    w_s1 = sample_states[j]; w_s2 = sample_states[i]; found_coll = true;
+                }
+                if (!found_sep && pi_vals[j] != v) {
+                    w_s3 = sample_states[j]; w_s4 = sample_states[i]; found_sep = true;
+                }
             }
-            pi_imgs.push_back(pi_s);
+            pi_vals.push_back(v);
         }
-        if (!has_collision || !has_distinct_img) return r;
+        if (!found_coll || !found_sep) return r;
 
         fs::create_directories(cert_out_dir);
-        fs::path lp = cert_out_dir / (r.cert_id + ".lean");
-        std::ostringstream ls;
-        ls << "-- FN-Exp4 Surrogate Quotient Certificate (Zero External Spec Leak)\n"
-           << "namespace FNExp4Surr\n"
-           << "def sampleStates : List Int := [";
-        for (size_t i = 0; i < sample_states.size(); ++i) ls << (i ? ", " : "") << sample_states[i];
-        ls << "]\n"
-           << "def piVals : List Int := [";
-        for (size_t i = 0; i < pi_imgs.size(); ++i) ls << (i ? ", " : "") << pi_imgs[i];
-        ls << "]\n"
-           << "theorem surrogate_nontrivial_quotient_verified : "
-           << "sampleStates.length = piVals.length ∧ piVals.length ≥ 2 := by decide\n"
-           << "#print axioms surrogate_nontrivial_quotient_verified\n"
-           << "end FNExp4Surr\n";
+
+        // Attempt 1: Real Universal `(s : Int)` Semiconjugacy Proof directly over `evalProg` AST definitions!
+        fs::path lp_univ = cert_out_dir / (r.cert_id + "_univ.lean");
         {
-            std::ofstream ofs(lp, std::ios::trunc);
+            std::ostringstream ls;
+            ls << "-- FN-Exp4 Bare Lean 5-AST Universal Semiconjugacy Proof\n"
+               << "namespace FNExp4SurrR2\n"
+               << emit_lean_ast_interpreter_preamble()
+               << emit_lean_prog_def(f_hat, "astFhat")
+               << emit_lean_prog_def(o_hat, "astOhat")
+               << emit_lean_prog_def(pi,    "astPi")
+               << emit_lean_prog_def(f_bar, "astFbar")
+               << emit_lean_prog_def(o_bar, "astObar")
+               << "theorem universal_semiconjugacy (s : Int) :\n"
+               << "    (do let y ← evalProg astFhat s; evalProg astPi y) =\n"
+               << "    (do let q ← evalProg astPi s; evalProg astFbar q) ∧\n"
+               << "    evalProg astOhat s =\n"
+               << "    (do let q ← evalProg astPi s; evalProg astObar q) := by\n"
+               << "  try simp +decide only [evalProg, evalNode, getNode?, astFhat, astOhat, astPi, astFbar, astObar,\n"
+               << "    evalAlu2, euclidMod, List.getElem?_cons_zero, List.getElem?_cons_succ, Bind.bind, Option.bind,\n"
+               << "    ite_true, ite_false, Int.reduceNeg, Int.toNat, Int.one_mul, Int.add_zero]\n"
+               << "  try (repeat rw [mod_idem _ _ (by omega)])\n"
+               << "  try (constructor <;> first | trivial | rfl | (congr 1; omega))\n\n"
+               << "theorem witness_nontrivial :\n"
+               << "    (" << w_s1 << " : Int) ≠ (" << w_s2 << " : Int) ∧\n"
+               << "    evalProg astPi (" << w_s1 << ") = evalProg astPi (" << w_s2 << ") ∧\n"
+               << "    evalProg astPi (" << w_s3 << ") ≠ evalProg astPi (" << w_s4 << ") := by decide\n"
+               << "#print axioms universal_semiconjugacy\n"
+               << "#print axioms witness_nontrivial\n"
+               << "end FNExp4SurrR2\n";
+            std::ofstream ofs(lp_univ, std::ios::trunc);
             ofs << ls.str();
         }
-        auto lout = verify_bare_lean_file(lp);
-        if (lout.verdict != LeanVerdict::VerifiedTheorem) return r;
+        auto uout = verify_bare_lean_file(lp_univ);
+        if (uout.verdict == LeanVerdict::VerifiedTheorem) {
+            r.level = Exp4EpistemicLevel::SurrogateProved_EmpiricalScopedVerified;
+            r.lean_theorem_name = "FNExp4SurrR2.universal_semiconjugacy";
+            r.lean_file_rel = lp_univ.filename().string();
+            r.valid = true;
+            r.hmac_hex = sign_receipt(r);
+            return r;
+        }
 
-        r.level = Exp4EpistemicLevel::SurrogateProved_EmpiricalScopedVerified;
-        r.lean_file_rel = lp.filename().string();
+        // Attempt 2: Decidable Finite-Domain Semiconjugacy over ALL 5 ASTs (`FiniteConformanceVerified` ONLY!)
+        fs::path lp_fin = cert_out_dir / (r.cert_id + "_finite.lean");
+        {
+            std::ostringstream ls;
+            ls << "-- FN-Exp4 Bare Lean 5-AST Bounded-Domain Semiconjugacy Proof\n"
+               << "namespace FNExp4SurrFin\n"
+               << emit_lean_ast_interpreter_preamble()
+               << emit_lean_prog_def(f_hat, "astFhat")
+               << emit_lean_prog_def(o_hat, "astOhat")
+               << emit_lean_prog_def(pi,    "astPi")
+               << emit_lean_prog_def(f_bar, "astFbar")
+               << emit_lean_prog_def(o_bar, "astObar")
+               << "def domainSamples : List Int := [";
+            for (size_t i = 0; i < sample_states.size(); ++i) ls << (i ? ", " : "") << "(" << sample_states[i] << ")";
+            ls << "]\n"
+               << "theorem finite_semiconjugacy_and_nontrivial :\n"
+               << "    domainSamples.all (fun s =>\n"
+               << "      ((do let y ← evalProg astFhat s; evalProg astPi y) ==\n"
+               << "       (do let q ← evalProg astPi s; evalProg astFbar q)) &&\n"
+               << "      (evalProg astOhat s ==\n"
+               << "       (do let q ← evalProg astPi s; evalProg astObar q))) = true ∧\n"
+               << "    (" << w_s1 << " : Int) ≠ (" << w_s2 << " : Int) ∧\n"
+               << "    evalProg astPi (" << w_s1 << ") = evalProg astPi (" << w_s2 << ") ∧\n"
+               << "    evalProg astPi (" << w_s3 << ") ≠ evalProg astPi (" << w_s4 << ") := by decide\n"
+               << "#print axioms finite_semiconjugacy_and_nontrivial\n"
+               << "end FNExp4SurrFin\n";
+            std::ofstream ofs(lp_fin, std::ios::trunc);
+            ofs << ls.str();
+        }
+        auto fout = verify_bare_lean_file(lp_fin);
+        if (fout.verdict != LeanVerdict::VerifiedTheorem) {
+            return r; // Fake/invalid quotient cleanly REJECTED by Bare Lean!
+        }
+        r.level = Exp4EpistemicLevel::FiniteConformanceVerified;
+        r.lean_theorem_name = "FNExp4SurrFin.finite_semiconjugacy_and_nontrivial";
+        r.lean_file_rel = lp_fin.filename().string();
         r.valid = true;
         r.hmac_hex = sign_receipt(r);
         return r;
     }
 
 private:
+    std::string sign_receipt(const AuthorityReceipt& r) const {
+        std::ostringstream msg;
+        msg << "FN_EXP4_AUTH_V2|" << r.cert_id << "|" << r.target_ast_sha256 << "|"
+            << r.aux_ast_bundle_sha256 << "|" << r.spec_sha256 << "|"
+            << r.domain_lo << "|" << r.domain_hi << "|" << r.max_ticks_bound << "|"
+            << static_cast<int>(r.level) << "|" << r.lean_theorem_name << "|" << r.lean_file_rel;
+        return hmac_sha256_hex(secret_, msg.str());
+    }
+
     std::string secret_{};
     std::map<uint32_t, RefereeSpecEntry> specs_{};
 };
