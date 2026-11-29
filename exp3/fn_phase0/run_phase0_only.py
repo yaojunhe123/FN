@@ -46,6 +46,8 @@ def main() -> int:
     for lf in ["cross_domain_polymorphic_and_quotient.lean", "kraft_tridomain_prefix_free_proof.lean"]:
         out, ms = run_cmd([LEAN_BIN, "-DwarningAsError=true", f"FN_TriDomain_Experiment/constitution/{lf}"], f"Bare Lean: {lf}")
         lean_logs[lf] = {"elapsed_ms": round(ms, 2), "axioms_output": out.strip()}
+    out_ref, ms_ref = run_cmd([LEAN_BIN, "-DwarningAsError=true", "held_out_referee/referee_task_specs.lean"], "Bare Lean: held_out_referee/referee_task_specs.lean")
+    lean_logs["held_out_referee/referee_task_specs.lean"] = {"elapsed_ms": round(ms_ref, 2), "axioms_output": out_ref.strip()}
     (DELIV_DIR / "lean_proof_verification_log.json").write_text(json.dumps(lean_logs, indent=2), encoding="utf-8")
 
     src_files = sorted(
@@ -54,6 +56,7 @@ def main() -> int:
         list((FN_DIR / "forensics_vault").glob("*.hpp")) +
         list((FN_DIR / "src").glob("*.cpp")) +
         list((FN_DIR / "tests_quarantined").glob("*.cpp")) +
+        list((REPO_ROOT / "held_out_referee").glob("*")) +
         [CONST_DIR / "cross_domain_polymorphic_and_quotient.lean", CONST_DIR / "kraft_tridomain_prefix_free_proof.lean", CONST_DIR / "grammar.json", CONST_DIR / "protocol_physx_v2_1_exp3.json"]
     )
     manifest = {
@@ -69,6 +72,7 @@ def main() -> int:
     compile_jobs = [
         (["g++", "-std=c++20", "-O1", "-g", "-fsanitize=address,undefined", "-fno-omit-frame-pointer", "-Wall", "-Wextra", "-Werror", "fn_phase0/tests_quarantined/run_phase0_fixture_test.cpp", "-ldl", "-o", asan_bin], "Compile ASan+UBSan"),
         (["g++", "-std=c++20", "-O3", "-mavx2", "-mfma", "-Wall", "-Wextra", "-Werror", "fn_phase0/src/run_blind_transfer_learner.cpp", "-o", "fn_phase0/bin/run_blind_transfer_learner"], "Compile Isolated -O3: fn_phase0/bin/run_blind_transfer_learner"),
+        (["g++", "-static", "-std=c++20", "-O3", "-mavx2", "-mfma", "-Wall", "-Wextra", "-Werror", "fn_phase0/src/c0_blind_learner_worker.cpp", "-o", "fn_phase0/bin/c0_blind_learner_worker"], "Compile Static Cleanroom ELF: fn_phase0/bin/c0_blind_learner_worker"),
         (["g++", "-std=c++20", "-O3", "-mavx2", "-mfma", "-Wall", "-Wextra", "-Werror", "fn_phase0/src/build_phase0_s00.cpp", "-ldl", "-o", "fn_phase0/bin/build_phase0_s00"], "Compile -O3: fn_phase0/bin/build_phase0_s00"),
         (["g++", "-std=c++20", "-O3", "-mavx2", "-mfma", "-Wall", "-Wextra", "-Werror", "fn_phase0/tests_quarantined/run_phase0_fixture_test.cpp", "-ldl", "-o", "fn_phase0/bin/run_phase0_fixture_test"], "Compile -O3: fn_phase0/bin/run_phase0_fixture_test"),
         (["g++", "-std=c++20", "-O3", "-mavx2", "-mfma", "-Wall", "-Wextra", "-Werror", "fn_phase0/src/verify_phase0_coldstart.cpp", "-ldl", "-o", "fn_phase0/bin/verify_phase0_coldstart"], "Compile -O3: fn_phase0/bin/verify_phase0_coldstart"),
@@ -81,6 +85,7 @@ def main() -> int:
     run_cmd(["./fn_phase0/bin/build_phase0_s00", "FN_TriDomain_Experiment"], "Freeze S00_initial")
     run_cmd(["./fn_phase0/bin/run_phase0_fixture_test", "FN_TriDomain_Experiment"], "Run Blind Anti-Unifier, Fair 5-Way Isolated Controls & A/B/C/D")
     run_cmd([f"./{asan_bin}", "FN_TriDomain_Experiment"], "Verify Fixture ASan+UBSan")
+    (REPO_ROOT / asan_bin).unlink(missing_ok=True)
     run_cmd(["./fn_phase0/bin/run_phase0_fixture_test", "FN_TriDomain_Experiment"], "Regenerate Release Snapshot")
     run_cmd(["./fn_phase0/bin/verify_phase0_coldstart", "FN_TriDomain_Experiment"], "Cold-Start 10-Gate & 10-Attack Sabotage Suite")
     run_cmd(["python3", "fn_phase0/audit_phase0_provenance.py"], "9-Surface Provenance & IP Audit")

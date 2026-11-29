@@ -1,10 +1,3 @@
--- CERT_ID: cert_org5_595ddb7b06ee
--- ORGAN_ID: 5
--- AST_SHA256: 595ddb7b06ee617b60b09856400b10b470877f6101496593d7a586434b9f0a48
--- SPEC_KIND: ModM_GroupAdd
--- EVIDENCE_LEVEL: UniversalDomainProved
--- LEAN_THEOREM: FNPhysConstitutional.modAdd_comm_assoc_bounded
-
 
 /-
   FN-PhysX v2.1 Exp2 Constitutional Numerical & Semigroup Semantics (Bare Lean 4.36.0)
@@ -525,98 +518,177 @@ theorem modAdd_comm_assoc_bounded (m a b c : Int) (hm : 0 < m) :
 
 end FNPhysConstitutional
 
+-- Held-Out Independent Referee Specifications for exp2 (Phys-Math-Phys)
+-- Pure Bare Lean 4.36.0 (0 imports, 0 sorry, independent of constitutional proof scripts)
+
+namespace FNRefereePhysSpecs
+
+def specTriangularSum : Nat → Int
+  | 0 => 0
+  | k + 1 => specTriangularSum k + ((k : Int) + 1)
+
+theorem specTriangularSum_nonneg (k : Nat) : 0 ≤ specTriangularSum k := by
+  induction k with
+  | zero => decide
+  | succ m ih => simp only [specTriangularSum]; omega
+
+theorem two_mul_specTriangularSum (k : Nat) : 2 * specTriangularSum k = (k : Int) * ((k : Int) + 1) := by
+  induction k with
+  | zero => rfl
+  | succ m ih =>
+    simp only [specTriangularSum]
+    have hc : ((m + 1 : Nat) : Int) = (m : Int) + 1 := by omega
+    rw [hc]
+    have h1 : ((m : Int) + 1) * ((m : Int) + 1 + 1) =
+        ((m : Int) + 1) * ((m : Int) + 1) + ((m : Int) + 1) * 1 := Int.mul_add _ _ _
+    have h2 : ((m : Int) + 1) * ((m : Int) + 1) =
+        (m : Int) * ((m : Int) + 1) + 1 * ((m : Int) + 1) := Int.add_mul _ _ _
+    omega
+
+theorem specTriangularSum_eq_closed (k : Nat) :
+    specTriangularSum k = ((k * (k + 1) / 2 : Nat) : Int) := by
+  have h2 := two_mul_specTriangularSum k
+  have hcast : (k : Int) * ((k : Int) + 1) = ((k * (k + 1) : Nat) : Int) := by
+    simp [Int.natCast_mul, Int.natCast_add]
+  have hmul_div : 2 * ((k * (k + 1) / 2 : Nat) : Int) = ((k * (k + 1) : Nat) : Int) := by
+    have hev : (k * (k + 1)) % 2 = 0 := by
+      rcases Nat.mod_two_eq_zero_or_one k with hk | hk
+      · simp [Nat.mul_mod, hk]
+      · simp [Nat.mul_mod, Nat.add_mod, hk]
+    have hnat : 2 * (k * (k + 1) / 2) = k * (k + 1) := by omega
+    omega
+  omega
+
+def specMod7Add (a b : Int) : Int := (a + b) % 7
+def specMod11Add (a b : Int) : Int := (a + b) % 11
+def specMod13Add (a b : Int) : Int := (a + b) % 13
+
+def specRot345 (x y : Int) : Int × Int :=
+  (3 * x - 4 * y, 4 * x + 3 * y)
+
+end FNRefereePhysSpecs
+
 namespace FNColdLiveVerify
 
-def liveI128Min : Int := -170141183460469231731687303715884105728
-def liveI128Max : Int := 170141183460469231731687303715884105727
+inductive LiveOp where
+  | lit | var | arrLoad | alu2 | tuple | proj | letBind | select | forRange | whileLoop | callOrgan
+  deriving Repr, DecidableEq
 
-def inI128Live (x : Int) : Bool := decide (liveI128Min ≤ x ∧ x ≤ liveI128Max)
+def opKind (op : Nat) : LiveOp :=
+  match op with
+  | 0 => .lit
+  | 1 => .var
+  | 2 => .arrLoad
+  | 3 => .alu2
+  | 4 => .tuple
+  | 5 => .proj
+  | 6 => .letBind
+  | 7 => .select
+  | 8 => .forRange
+  | 9 => .whileLoop
+  | 10 => .callOrgan
+  | _ => .whileLoop
 
 structure LiveNode where
-  op    : Nat
+  op : Nat
   subop : Nat
-  car   : Nat
-  modM  : Nat
-  imm   : Int
-  c0    : Int
-  c1    : Int
-  c2    : Int
-  c3    : Int
-  deriving DecidableEq, Repr
+  car : Nat
+  modM : Nat
+  imm : Int
+  c0 : Int
+  c1 : Int
+  c2 : Int
+  c3 : Int
+  deriving Repr, DecidableEq
 
 structure LiveProg where
-  paramArgc   : Nat
-  returnArity : Nat
-  defaultMod  : Nat
-  root        : Int
-  nodes       : List LiveNode
-  deriving DecidableEq, Repr
+  defaultMod : Nat
+  root : Int
+  nodes : List LiveNode
+  deriving Repr, DecidableEq
 
 structure LiveVal where
-  car  : Nat
+  car : Nat
   modM : Nat
-  l0   : Int
-  l1   : Int
-  l2   : Int
-  l3   : Int
-  d0   : Int
-  d1   : Int
-  ar   : Nat
-  deriving DecidableEq, Repr
+  l0 : Int
+  l1 : Int
+  l2 : Int
+  l3 : Int
+  d0 : Int
+  d1 : Int
+  ar : Nat
+  deriving Repr, DecidableEq
 
-def mkI (x : Int) : LiveVal := { car := 0, modM := 0, l0 := x, l1 := 0, l2 := 0, l3 := 0, d0 := 1, d1 := 1, ar := 1 }
+def liveI128Min : Int := -(2 ^ 127)
+def liveI128Max : Int := 2 ^ 127 - 1
+
+def inI128Live (x : Int) : Bool :=
+  decide (liveI128Min ≤ x ∧ x ≤ liveI128Max)
+
+def normMod (x : Int) (m : Nat) : Int :=
+  if m = 0 then 0 else x % (m : Int)
+
+def gcdNatFuel : Nat → Nat → Nat → Nat
+  | 0, a, _ => a
+  | fuel + 1, a, b => if b = 0 then a else gcdNatFuel fuel b (a % b)
+
+def gcdNat (a b : Nat) : Nat :=
+  gcdNatFuel (b + 1) a b
+
+def mkI (x : Int) : LiveVal :=
+  { car := 0, modM := 0, l0 := x, l1 := 0, l2 := 0, l3 := 0, d0 := 1, d1 := 1, ar := 1 }
+
 def mkM (x : Int) (m : Nat) : LiveVal :=
-  let mi : Int := (m : Int)
-  let v := if m = 0 then 0 else x % mi
-  { car := 1, modM := m, l0 := v, l1 := 0, l2 := 0, l3 := 0, d0 := 1, d1 := 1, ar := 1 }
+  { car := 1, modM := m, l0 := normMod x m, l1 := 0, l2 := 0, l3 := 0, d0 := 1, d1 := 1, ar := 1 }
+
 def mkQ (n d : Int) : LiveVal :=
-  if d = 0 then mkI 0
+  if d = 0 then { car := 2, modM := 0, l0 := 0, l1 := 0, l2 := 0, l3 := 0, d0 := 1, d1 := 1, ar := 1 }
   else
-    let n' := if d < 0 then -n else n
-    let d' := if d < 0 then -d else d
-    let g : Nat := Nat.gcd n'.natAbs d'.natAbs
-    let gi : Int := ((if g = 0 then 1 else g) : Int)
-    { car := 2, modM := 0, l0 := n'.ediv gi, l1 := 0, l2 := 0, l3 := 0, d0 := d'.ediv gi, d1 := 1, ar := 1 }
+    let s := if d < 0 then -1 else 1
+    let sn := s * n
+    let sd := s * d
+    let g := Int.ofNat (gcdNat sn.natAbs sd.natAbs)
+    let g' := if g = 0 then 1 else g
+    { car := 2, modM := 0, l0 := sn / g', l1 := 0, l2 := 0, l3 := 0, d0 := sd / g', d1 := 1, ar := 1 }
+
+def updSlot (slots : Nat → LiveVal) (idx : Nat) (v : LiveVal) : Nat → LiveVal :=
+  fun k => if k = idx then v else slots k
 
 def getNode? (nodes : List LiveNode) (nid : Int) : Option LiveNode :=
   if nid < 0 then none else nodes[nid.toNat]?
 
-def updSlot (s : Nat → LiveVal) (k : Nat) (v : LiveVal) : Nat → LiveVal :=
-  fun j => if j = k then v else s j
-
-def evalAluLive (subop car modM : Nat) (a b : LiveVal) : Option LiveVal :=
+def evalAluLive (op car effMod : Nat) (a b : LiveVal) : Option LiveVal :=
   if car = 0 then
-    match subop with
+    match op with
     | 0 => let r := a.l0 + b.l0; if inI128Live r then some (mkI r) else none
     | 1 => let r := a.l0 - b.l0; if inI128Live r then some (mkI r) else none
     | 2 => let r := a.l0 * b.l0; if inI128Live r then some (mkI r) else none
-    | 3 => if b.l0 = 0 then some (mkI 0) else some (mkI (a.l0 / b.l0))
-    | 4 => if b.l0 = 0 then some (mkI 0) else some (mkI (a.l0 % b.l0))
+    | 3 => if b.l0 = 0 then none else some (mkI (a.l0 / b.l0))
     | 8 => some (mkI (if a.l0 < b.l0 then 1 else 0))
     | 9 => some (mkI (if a.l0 ≤ b.l0 then 1 else 0))
     | 10 => some (mkI (if a.l0 = b.l0 then 1 else 0))
     | 11 => some (mkI (if a.l0 ≠ b.l0 then 1 else 0))
     | _ => none
   else if car = 1 then
-    if modM = 0 then none
+    if effMod = 0 then none
     else
-      let mi : Int := (modM : Int)
-      let na := a.l0 % mi
-      let nb := b.l0 % mi
-      match subop with
-      | 0 => some (mkM (na + nb) modM)
-      | 1 => some (mkM (na - nb) modM)
-      | 2 => some (mkM (na * nb) modM)
+      let na := normMod a.l0 effMod
+      let nb := normMod b.l0 effMod
+      match op with
+      | 0 => some (mkM (na + nb) effMod)
+      | 1 => some (mkM (na - nb) effMod)
+      | 2 => some (mkM (na * nb) effMod)
       | 8 => some (mkI (if na < nb then 1 else 0))
       | 9 => some (mkI (if na ≤ nb then 1 else 0))
       | 10 => some (mkI (if na = nb then 1 else 0))
       | 11 => some (mkI (if na ≠ nb then 1 else 0))
       | _ => none
   else if car = 2 then
-    let an := a.l0; let ad := if a.car = 2 then a.d0 else 1
-    let bn := b.l0; let bd := if b.car = 2 then b.d0 else 1
-    if ad = 0 ∨ bd = 0 then none
-    else match subop with
+    let an := a.l0
+    let ad := if a.d0 = 0 then 1 else a.d0
+    let bn := b.l0
+    let bd := if b.d0 = 0 then 1 else b.d0
+    match op with
     | 0 => some (mkQ (an * bd + bn * ad) (ad * bd))
     | 1 => some (mkQ (an * bd - bn * ad) (ad * bd))
     | 2 => some (mkQ (an * bn) (ad * bd))
@@ -646,22 +718,23 @@ def evalNodeLive (organs : List (Nat × LiveProg)) (prog : LiveProg) (nid : Int)
     | none => none
     | some nd =>
       let effMod := if nd.modM = 0 then prog.defaultMod else nd.modM
-      if nd.op = 0 then
+      match opKind nd.op with
+      | .lit =>
         if nd.car = 1 then some (mkM nd.imm effMod)
         else if nd.car = 2 then some (mkQ nd.imm 1)
         else some (mkI nd.imm)
-      else if nd.op = 1 then some (slots nd.subop)
-      else if nd.op = 3 then
+      | .var => some (slots nd.subop)
+      | .alu2 =>
         match evalNodeLive organs prog nd.c0 slots fuel, evalNodeLive organs prog nd.c1 slots fuel with
         | some va, some vb => evalAluLive nd.subop nd.car effMod va vb
         | _, _ => none
-      else if nd.op = 4 then
+      | .tuple =>
         let g := fun cid => if cid < 0 then some (mkI 0) else evalNodeLive organs prog cid slots fuel
         match g nd.c0, g nd.c1, g nd.c2, g nd.c3 with
         | some v0, some v1, some v2, some v3 =>
           some { car := nd.car, modM := effMod, l0 := v0.l0, l1 := v1.l0, l2 := v2.l0, l3 := v3.l0, d0 := v0.d0, d1 := v1.d0, ar := nd.subop }
         | _, _, _, _ => none
-      else if nd.op = 5 then
+      | .proj =>
         match evalNodeLive organs prog nd.c0 slots fuel with
         | some tv =>
           if nd.subop ≥ tv.ar then none
@@ -672,15 +745,15 @@ def evalNodeLive (organs : List (Nat × LiveProg)) (prog : LiveProg) (nid : Int)
             else if tv.car = 1 then some (mkM lx tv.modM)
             else some (mkI lx)
         | none => none
-      else if nd.op = 6 then
+      | .letBind =>
         match evalNodeLive organs prog nd.c0 slots fuel with
         | some bv => evalNodeLive organs prog nd.c1 (updSlot slots nd.subop bv) fuel
         | none => none
-      else if nd.op = 7 then
+      | .select =>
         match evalNodeLive organs prog nd.c0 slots fuel with
         | some cv => if cv.l0 ≠ 0 then evalNodeLive organs prog nd.c1 slots fuel else evalNodeLive organs prog nd.c2 slots fuel
         | none => none
-      else if nd.op = 8 then
+      | .forRange =>
         match evalNodeLive organs prog nd.c0 slots fuel,
               evalNodeLive organs prog nd.c1 slots fuel,
               evalNodeLive organs prog nd.c2 slots fuel with
@@ -690,7 +763,7 @@ def evalNodeLive (organs : List (Nat × LiveProg)) (prog : LiveProg) (nid : Int)
             let span := (hiV.l0 - loV.l0).toNat + 1
             runForRangeLive (fun sl1 => evalNodeLive organs prog nd.c3 sl1 fuel) nd.subop slots loV.l0 span initAcc
         | _, _, _ => none
-      else if nd.op = 10 then
+      | .callOrgan =>
         let oid := nd.imm.toNat
         match organs.find? (fun p => p.1 = oid) with
         | none => none
@@ -699,30 +772,522 @@ def evalNodeLive (organs : List (Nat × LiveProg)) (prog : LiveProg) (nid : Int)
             let cid := if k = 0 then nd.c0 else if k = 1 then nd.c1 else if k = 2 then nd.c2 else if k = 3 then nd.c3 else -1
             if cid < 0 then mkI 0 else match evalNodeLive organs prog cid slots fuel with | some v => v | none => mkI 0
           evalNodeLive organs cp cp.root argSlot fuel
-      else none
+      | .arrLoad | .whileLoop => none
+
+def runForRangeTimed (step : (Nat → LiveVal) → Option (LiveVal × Nat)) (subop : Nat)
+    (slots : Nat → LiveVal) (cur : Int) (rem : Nat) (acc : LiveVal) : Option (LiveVal × Nat) :=
+  match rem with
+  | 0 => some (acc, 0)
+  | r + 1 =>
+    let sl1 := updSlot (updSlot slots subop (mkI cur)) (subop + 1) acc
+    match step sl1 with
+    | some (acc', tstep) =>
+      match runForRangeTimed step subop slots (cur + 1) r acc' with
+      | some (fin, trest) => some (fin, tstep + trest)
+      | none => none
+    | none => none
+
+def evalNodeTimed (organs : List (Nat × LiveProg)) (prog : LiveProg) (nid : Int) (slots : Nat → LiveVal) :
+    Nat → Option (LiveVal × Nat)
+  | 0 => none
+  | fuel + 1 =>
+    match getNode? prog.nodes nid with
+    | none => none
+    | some nd =>
+      let effMod := if nd.modM = 0 then prog.defaultMod else nd.modM
+      match opKind nd.op with
+      | .lit =>
+        if nd.car = 1 then some (mkM nd.imm effMod, 1)
+        else if nd.car = 2 then some (mkQ nd.imm 1, 1)
+        else some (mkI nd.imm, 1)
+      | .var => some (slots nd.subop, 1)
+      | .alu2 =>
+        match evalNodeTimed organs prog nd.c0 slots fuel, evalNodeTimed organs prog nd.c1 slots fuel with
+        | some (va, t0), some (vb, t1) =>
+          match evalAluLive nd.subop nd.car effMod va vb with
+          | some r => some (r, 1 + t0 + t1)
+          | none => none
+        | _, _ => none
+      | .tuple =>
+        let g := fun cid => if cid < 0 then some (mkI 0, 0) else evalNodeTimed organs prog cid slots fuel
+        match g nd.c0, g nd.c1, g nd.c2, g nd.c3 with
+        | some (v0, t0), some (v1, t1), some (v2, t2), some (v3, t3) =>
+          some ({ car := nd.car, modM := effMod, l0 := v0.l0, l1 := v1.l0, l2 := v2.l0, l3 := v3.l0, d0 := v0.d0, d1 := v1.d0, ar := nd.subop },
+                1 + t0 + t1 + t2 + t3)
+        | _, _, _, _ => none
+      | .proj =>
+        match evalNodeTimed organs prog nd.c0 slots fuel with
+        | some (tv, t0) =>
+          if nd.subop ≥ tv.ar then none
+          else
+            let lx := if nd.subop = 0 then tv.l0 else if nd.subop = 1 then tv.l1 else if nd.subop = 2 then tv.l2 else tv.l3
+            let dx := if nd.subop = 0 then tv.d0 else if nd.subop = 1 then tv.d1 else 1
+            if tv.car = 2 then some (mkQ lx dx, 1 + t0)
+            else if tv.car = 1 then some (mkM lx tv.modM, 1 + t0)
+            else some (mkI lx, 1 + t0)
+        | none => none
+      | .letBind =>
+        match evalNodeTimed organs prog nd.c0 slots fuel with
+        | some (bv, t0) =>
+          match evalNodeTimed organs prog nd.c1 (updSlot slots nd.subop bv) fuel with
+          | some (rv, t1) => some (rv, 1 + t0 + t1)
+          | none => none
+        | none => none
+      | .select =>
+        match evalNodeTimed organs prog nd.c0 slots fuel with
+        | some (cv, tc) =>
+          if cv.l0 ≠ 0 then
+            match evalNodeTimed organs prog nd.c1 slots fuel with
+            | some (rv, tb) => some (rv, 1 + tc + tb)
+            | none => none
+          else
+            match evalNodeTimed organs prog nd.c2 slots fuel with
+            | some (rv, tb) => some (rv, 1 + tc + tb)
+            | none => none
+        | none => none
+      | .forRange =>
+        match evalNodeTimed organs prog nd.c0 slots fuel,
+              evalNodeTimed organs prog nd.c1 slots fuel,
+              evalNodeTimed organs prog nd.c2 slots fuel with
+        | some (loV, tlo), some (hiV, thi), some (initAcc, tinit) =>
+          if hiV.l0 < loV.l0 then some (initAcc, 1 + tlo + thi + tinit)
+          else
+            let span := (hiV.l0 - loV.l0).toNat + 1
+            match runForRangeTimed (fun sl1 => evalNodeTimed organs prog nd.c3 sl1 fuel) nd.subop slots loV.l0 span initAcc with
+            | some (res, tloop) => some (res, 1 + tlo + thi + tinit + tloop)
+            | none => none
+        | _, _, _ => none
+      | .callOrgan =>
+        let oid := nd.imm.toNat
+        match organs.find? (fun p => p.1 = oid) with
+        | none => none
+        | some (_, cp) =>
+          let cg := fun cid => if cid < 0 then (mkI 0, 0) else match evalNodeTimed organs prog cid slots fuel with | some p => p | none => (mkI 0, 0)
+          let argSlot := fun k =>
+            let cid := if k = 0 then nd.c0 else if k = 1 then nd.c1 else if k = 2 then nd.c2 else if k = 3 then nd.c3 else -1
+            (cg cid).1
+          let argTicks := (cg nd.c0).2 + (cg nd.c1).2 + (cg nd.c2).2 + (cg nd.c3).2
+          match evalNodeTimed organs cp cp.root argSlot fuel with
+          | some (rv, tr) => some (rv, 1 + argTicks + tr)
+          | none => none
+      | .arrLoad | .whileLoop => none
+
+def noForRangeNode (organs : List (Nat × LiveProg)) (prog : LiveProg) (nid : Int) : Nat → Bool
+  | 0 => false
+  | fuel + 1 =>
+    match getNode? prog.nodes nid with
+    | none => true
+    | some nd =>
+      match opKind nd.op with
+      | .lit | .var => true
+      | .alu2 => noForRangeNode organs prog nd.c0 fuel && noForRangeNode organs prog nd.c1 fuel
+      | .tuple =>
+        let g := fun cid => if cid < 0 then true else noForRangeNode organs prog cid fuel
+        g nd.c0 && g nd.c1 && g nd.c2 && g nd.c3
+      | .proj => noForRangeNode organs prog nd.c0 fuel
+      | .letBind => noForRangeNode organs prog nd.c0 fuel && noForRangeNode organs prog nd.c1 fuel
+      | .select => noForRangeNode organs prog nd.c0 fuel && noForRangeNode organs prog nd.c1 fuel && noForRangeNode organs prog nd.c2 fuel
+      | .callOrgan =>
+        let g := fun cid => if cid < 0 then true else noForRangeNode organs prog cid fuel
+        let argsOk := g nd.c0 && g nd.c1 && g nd.c2 && g nd.c3
+        match organs.find? (fun p => p.1 = nd.imm.toNat) with
+        | none => argsOk
+        | some (_, cp) => argsOk && noForRangeNode organs cp cp.root fuel
+      | .forRange | .arrLoad | .whileLoop => false
+
+def staticMaxTicksNode (organs : List (Nat × LiveProg)) (prog : LiveProg) (nid : Int) : Nat → Nat
+  | 0 => 0
+  | fuel + 1 =>
+    match getNode? prog.nodes nid with
+    | none => 0
+    | some nd =>
+      match opKind nd.op with
+      | .lit | .var => 1
+      | .alu2 => 1 + staticMaxTicksNode organs prog nd.c0 fuel + staticMaxTicksNode organs prog nd.c1 fuel
+      | .tuple =>
+        let g := fun cid => if cid < 0 then 0 else staticMaxTicksNode organs prog cid fuel
+        1 + g nd.c0 + g nd.c1 + g nd.c2 + g nd.c3
+      | .proj => 1 + staticMaxTicksNode organs prog nd.c0 fuel
+      | .letBind => 1 + staticMaxTicksNode organs prog nd.c0 fuel + staticMaxTicksNode organs prog nd.c1 fuel
+      | .select =>
+        1 + staticMaxTicksNode organs prog nd.c0 fuel +
+          Nat.max (staticMaxTicksNode organs prog nd.c1 fuel) (staticMaxTicksNode organs prog nd.c2 fuel)
+      | .callOrgan =>
+        let g := fun cid => if cid < 0 then 0 else staticMaxTicksNode organs prog cid fuel
+        let a := g nd.c0 + g nd.c1 + g nd.c2 + g nd.c3
+        match organs.find? (fun p => p.1 = nd.imm.toNat) with
+        | none => 1 + a
+        | some (_, cp) => 1 + a + staticMaxTicksNode organs cp cp.root fuel
+      | .forRange | .arrLoad | .whileLoop => 0
+
+theorem evalNodeTimed_fst_of_noForRange
+    (organs : List (Nat × LiveProg)) (fuel : Nat) :
+    ∀ (prog : LiveProg) (nid : Int) (slots : Nat → LiveVal),
+      noForRangeNode organs prog nid fuel = true →
+      (evalNodeTimed organs prog nid slots fuel).map Prod.fst =
+        evalNodeLive organs prog nid slots fuel := by
+  induction fuel with
+  | zero =>
+    intro prog nid slots hnf
+    simp [noForRangeNode] at hnf
+  | succ f ih =>
+    intro prog nid slots hnf
+    simp only [evalNodeTimed, evalNodeLive]
+    cases hnd : getNode? prog.nodes nid with
+    | none => rfl
+    | some nd =>
+      simp only [noForRangeNode, hnd] at hnf
+      dsimp only
+      cases hop : opKind nd.op with
+      | lit =>
+        by_cases hc1 : nd.car = 1
+        · simp [hc1]
+        · by_cases hc2 : nd.car = 2 <;> simp [hc1, hc2]
+      | var => rfl
+      | alu2 =>
+        simp only [hop, Bool.and_eq_true] at hnf
+        have e0 := ih prog nd.c0 slots hnf.1
+        have e1 := ih prog nd.c1 slots hnf.2
+        cases ht0 : evalNodeTimed organs prog nd.c0 slots f <;>
+        cases ht1 : evalNodeTimed organs prog nd.c1 slots f <;>
+        simp only [ht0, ht1, Option.map] at e0 e1 <;>
+        simp only [← e0, ← e1] <;> try rfl
+        rename_i p0 p1
+        cases evalAluLive nd.subop nd.car (if nd.modM = 0 then prog.defaultMod else nd.modM) p0.1 p1.1 <;> rfl
+      | tuple =>
+        simp only [hop, Bool.and_eq_true] at hnf
+        have hsub : ∀ cid, (if cid < 0 then true else noForRangeNode organs prog cid f) = true →
+            (if cid < 0 then some (mkI 0, 0) else evalNodeTimed organs prog cid slots f).map Prod.fst =
+              (if cid < 0 then some (mkI 0) else evalNodeLive organs prog cid slots f) := by
+          intro cid hc
+          by_cases hneg : cid < 0
+          · simp [hneg]
+          · simp only [hneg, ↓reduceIte] at hc ⊢; exact ih prog cid slots hc
+        have e0 := hsub nd.c0 hnf.1.1.1
+        have e1 := hsub nd.c1 hnf.1.1.2
+        have e2 := hsub nd.c2 hnf.1.2
+        have e3 := hsub nd.c3 hnf.2
+        generalize (if nd.c0 < 0 then some (mkI 0, 0) else evalNodeTimed organs prog nd.c0 slots f) = g0 at e0 ⊢
+        generalize (if nd.c1 < 0 then some (mkI 0, 0) else evalNodeTimed organs prog nd.c1 slots f) = g1 at e1 ⊢
+        generalize (if nd.c2 < 0 then some (mkI 0, 0) else evalNodeTimed organs prog nd.c2 slots f) = g2 at e2 ⊢
+        generalize (if nd.c3 < 0 then some (mkI 0, 0) else evalNodeTimed organs prog nd.c3 slots f) = g3 at e3 ⊢
+        rw [← e0, ← e1, ← e2, ← e3]
+        cases g0 <;> cases g1 <;> cases g2 <;> cases g3 <;> rfl
+      | proj =>
+        simp only [hop] at hnf
+        have e0 := ih prog nd.c0 slots hnf
+        rw [← e0]
+        cases evalNodeTimed organs prog nd.c0 slots f with
+        | none => rfl
+        | some p =>
+          dsimp only [Option.map]
+          by_cases hge : nd.subop ≥ p.1.ar
+          · simp [hge]
+          · by_cases hc2 : p.1.car = 2
+            · simp [hge, hc2]
+            · by_cases hc1 : p.1.car = 1 <;> simp [hge, hc2, hc1]
+      | letBind =>
+        simp only [hop, Bool.and_eq_true] at hnf
+        have e0 := ih prog nd.c0 slots hnf.1
+        rw [← e0]
+        cases evalNodeTimed organs prog nd.c0 slots f with
+        | none => rfl
+        | some p0 =>
+          dsimp only [Option.map]
+          have e1 := ih prog nd.c1 (updSlot slots nd.subop p0.1) hnf.2
+          rw [← e1]
+          cases evalNodeTimed organs prog nd.c1 (updSlot slots nd.subop p0.1) f <;> rfl
+      | select =>
+        simp only [hop, Bool.and_eq_true] at hnf
+        have e0 := ih prog nd.c0 slots hnf.1.1
+        have e1 := ih prog nd.c1 slots hnf.1.2
+        have e2 := ih prog nd.c2 slots hnf.2
+        rw [← e0]
+        cases evalNodeTimed organs prog nd.c0 slots f with
+        | none => rfl
+        | some pc =>
+          by_cases hnz : pc.1.l0 ≠ 0
+          · cases ht1 : evalNodeTimed organs prog nd.c1 slots f with
+            | none => simp [hnz, ht1] at e1 ⊢; exact e1
+            | some p1 => simp [hnz, ht1] at e1 ⊢; exact e1
+          · cases ht2 : evalNodeTimed organs prog nd.c2 slots f with
+            | none => simp [hnz, ht2] at e2 ⊢; exact e2
+            | some p2 => simp [hnz, ht2] at e2 ⊢; exact e2
+      | callOrgan =>
+        simp only [hop] at hnf
+        cases hfind : organs.find? (fun p => p.1 = nd.imm.toNat) with
+        | none => rfl
+        | some cp =>
+          simp only [hfind, Bool.and_eq_true] at hnf
+          dsimp only
+          have harg : (fun k =>
+              (if (if k = 0 then nd.c0 else if k = 1 then nd.c1 else if k = 2 then nd.c2 else if k = 3 then nd.c3 else -1) < 0 then
+                  (mkI 0, 0)
+                else
+                  match evalNodeTimed organs prog
+                    (if k = 0 then nd.c0 else if k = 1 then nd.c1 else if k = 2 then nd.c2 else if k = 3 then nd.c3 else -1)
+                    slots f with | some p => p | none => (mkI 0, 0)).1) =
+            (fun k =>
+              if (if k = 0 then nd.c0 else if k = 1 then nd.c1 else if k = 2 then nd.c2 else if k = 3 then nd.c3 else -1) < 0 then
+                mkI 0
+              else
+                match evalNodeLive organs prog
+                  (if k = 0 then nd.c0 else if k = 1 then nd.c1 else if k = 2 then nd.c2 else if k = 3 then nd.c3 else -1)
+                  slots f with | some v => v | none => mkI 0) := by
+            funext k
+            by_cases hk0 : k = 0
+            · subst hk0; simp only [↓reduceIte]
+              by_cases hc : nd.c0 < 0
+              · simp [hc]
+              · have := ih prog nd.c0 slots (by simpa [hc] using hnf.1.1.1.1)
+                rw [← this]; simp only [hc, ↓reduceIte]
+                cases evalNodeTimed organs prog nd.c0 slots f <;> rfl
+            · by_cases hk1 : k = 1
+              · subst hk1; simp only [hk0, ↓reduceIte]
+                by_cases hc : nd.c1 < 0
+                · simp [hc]
+                · have := ih prog nd.c1 slots (by simpa [hc] using hnf.1.1.1.2)
+                  rw [← this]; simp only [hc, ↓reduceIte]
+                  cases evalNodeTimed organs prog nd.c1 slots f <;> rfl
+              · by_cases hk2 : k = 2
+                · subst hk2; simp only [hk0, hk1, ↓reduceIte]
+                  by_cases hc : nd.c2 < 0
+                  · simp [hc]
+                  · have := ih prog nd.c2 slots (by simpa [hc] using hnf.1.1.2)
+                    rw [← this]; simp only [hc, ↓reduceIte]
+                    cases evalNodeTimed organs prog nd.c2 slots f <;> rfl
+                · by_cases hk3 : k = 3
+                  · subst hk3; simp only [hk0, hk1, hk2, ↓reduceIte]
+                    by_cases hc : nd.c3 < 0
+                    · simp [hc]
+                    · have := ih prog nd.c3 slots (by simpa [hc] using hnf.1.2)
+                      rw [← this]; simp only [hc, ↓reduceIte]
+                      cases evalNodeTimed organs prog nd.c3 slots f <;> rfl
+                  · simp [hk0, hk1, hk2, hk3]
+          rw [harg]
+          let argf : Nat → LiveVal := (fun k =>
+            if (if k = 0 then nd.c0 else if k = 1 then nd.c1 else if k = 2 then nd.c2 else if k = 3 then nd.c3 else -1) < 0 then
+              mkI 0
+            else
+              match evalNodeLive organs prog
+                (if k = 0 then nd.c0 else if k = 1 then nd.c1 else if k = 2 then nd.c2 else if k = 3 then nd.c3 else -1)
+                slots f with | some v => v | none => mkI 0)
+          have hsub := ih cp.2 cp.2.root argf hnf.2
+          rw [← hsub]
+          cases evalNodeTimed organs cp.2 cp.2.root argf f <;> rfl
+      | forRange | arrLoad | whileLoop =>
+        simp [hop] at hnf
+
+theorem evalNodeTimed_snd_le_static
+    (organs : List (Nat × LiveProg)) (fuel : Nat) :
+    ∀ (prog : LiveProg) (nid : Int) (slots : Nat → LiveVal) (v : LiveVal) (t : Nat),
+      noForRangeNode organs prog nid fuel = true →
+      evalNodeTimed organs prog nid slots fuel = some (v, t) →
+      t ≤ staticMaxTicksNode organs prog nid fuel := by
+  induction fuel with
+  | zero =>
+    intro prog nid slots v t _ hev
+    simp [evalNodeTimed] at hev
+  | succ f ih =>
+    intro prog nid slots v t hnf hev
+    simp only [evalNodeTimed] at hev
+    simp only [staticMaxTicksNode]
+    cases hnd : getNode? prog.nodes nid with
+    | none => simp [hnd] at hev
+    | some nd =>
+      simp only [noForRangeNode, hnd] at hnf
+      simp only [hnd] at hev
+      dsimp only at hev hnf ⊢
+      cases hop : opKind nd.op with
+      | lit =>
+        simp only [hop] at hev ⊢
+        by_cases hc1 : nd.car = 1
+        · simp [hc1] at hev; exact Nat.le_of_eq hev.2.symm
+        · by_cases hc2 : nd.car = 2 <;> simp [hc1, hc2] at hev <;> exact Nat.le_of_eq hev.2.symm
+      | var =>
+        simp only [hop, Option.some.injEq, Prod.mk.injEq] at hev
+        exact Nat.le_of_eq hev.2.symm
+      | alu2 =>
+        simp only [hop, Bool.and_eq_true] at hnf
+        simp only [hop] at hev
+        dsimp only
+        cases ht0 : evalNodeTimed organs prog nd.c0 slots f with
+        | none => simp [ht0] at hev
+        | some p0 =>
+          cases ht1 : evalNodeTimed organs prog nd.c1 slots f with
+          | none => simp [ht0, ht1] at hev
+          | some p1 =>
+            simp only [ht0, ht1] at hev
+            cases ha : evalAluLive nd.subop nd.car (if nd.modM = 0 then prog.defaultMod else nd.modM) p0.1 p1.1 with
+            | none => simp [ha] at hev
+            | some r =>
+              simp only [ha, Option.some.injEq, Prod.mk.injEq] at hev
+              have b0 := ih prog nd.c0 slots p0.1 p0.2 hnf.1 ht0
+              have b1 := ih prog nd.c1 slots p1.1 p1.2 hnf.2 ht1
+              omega
+      | tuple =>
+        simp only [hop, Bool.and_eq_true] at hnf
+        simp only [hop] at hev
+        dsimp only
+        have hb : ∀ cid p, (if cid < 0 then true else noForRangeNode organs prog cid f) = true →
+            (if cid < 0 then some (mkI 0, 0) else evalNodeTimed organs prog cid slots f) = some p →
+            p.2 ≤ (if cid < 0 then 0 else staticMaxTicksNode organs prog cid f) := by
+          intro cid p hc hx
+          by_cases hneg : cid < 0
+          · simp only [hneg, ↓reduceIte, Option.some.injEq] at hx; subst hx; simp [hneg]
+          · simp only [hneg, ↓reduceIte] at hc hx ⊢; exact ih prog cid slots p.1 p.2 hc hx
+        cases hg0 : (if nd.c0 < 0 then some (mkI 0, 0) else evalNodeTimed organs prog nd.c0 slots f) with
+        | none => simp [hg0] at hev
+        | some p0 =>
+          cases hg1 : (if nd.c1 < 0 then some (mkI 0, 0) else evalNodeTimed organs prog nd.c1 slots f) with
+          | none => simp [hg0, hg1] at hev
+          | some p1 =>
+            cases hg2 : (if nd.c2 < 0 then some (mkI 0, 0) else evalNodeTimed organs prog nd.c2 slots f) with
+            | none => simp [hg0, hg1, hg2] at hev
+            | some p2 =>
+              cases hg3 : (if nd.c3 < 0 then some (mkI 0, 0) else evalNodeTimed organs prog nd.c3 slots f) with
+              | none => simp [hg0, hg1, hg2, hg3] at hev
+              | some p3 =>
+                simp only [hg0, hg1, hg2, hg3, Option.some.injEq, Prod.mk.injEq] at hev
+                have b0 := hb nd.c0 p0 hnf.1.1.1 hg0
+                have b1 := hb nd.c1 p1 hnf.1.1.2 hg1
+                have b2 := hb nd.c2 p2 hnf.1.2 hg2
+                have b3 := hb nd.c3 p3 hnf.2 hg3
+                omega
+      | proj =>
+        simp only [hop] at hnf hev ⊢
+        cases ht0 : evalNodeTimed organs prog nd.c0 slots f with
+        | none => simp [ht0] at hev
+        | some p0 =>
+          simp only [ht0] at hev
+          by_cases hge : nd.subop ≥ p0.1.ar
+          · simp [hge] at hev
+          · have b0 := ih prog nd.c0 slots p0.1 p0.2 hnf ht0
+            by_cases hc2 : p0.1.car = 2
+            · simp [hge, hc2] at hev; omega
+            · by_cases hc1 : p0.1.car = 1 <;> simp [hge, hc2, hc1] at hev <;> omega
+      | letBind =>
+        simp only [hop, Bool.and_eq_true] at hnf
+        simp only [hop] at hev
+        dsimp only
+        cases ht0 : evalNodeTimed organs prog nd.c0 slots f with
+        | none => simp [ht0] at hev
+        | some p0 =>
+          simp only [ht0] at hev
+          cases ht1 : evalNodeTimed organs prog nd.c1 (updSlot slots nd.subop p0.1) f with
+          | none => simp [ht1] at hev
+          | some p1 =>
+            simp only [ht1, Option.some.injEq, Prod.mk.injEq] at hev
+            have b0 := ih prog nd.c0 slots p0.1 p0.2 hnf.1 ht0
+            have b1 := ih prog nd.c1 (updSlot slots nd.subop p0.1) p1.1 p1.2 hnf.2 ht1
+            omega
+      | select =>
+        simp only [hop, Bool.and_eq_true] at hnf
+        simp only [hop] at hev
+        dsimp only
+        cases htc : evalNodeTimed organs prog nd.c0 slots f with
+        | none => rw [htc] at hev; cases hev
+        | some pc =>
+          rw [htc] at hev
+          dsimp only at hev
+          have bc := ih prog nd.c0 slots pc.1 pc.2 hnf.1.1 htc
+          split at hev
+          · cases htb : evalNodeTimed organs prog nd.c1 slots f with
+            | none => rw [htb] at hev; cases hev
+            | some pb =>
+              simp only [htb, Option.some.injEq, Prod.mk.injEq] at hev
+              have bb := ih prog nd.c1 slots pb.1 pb.2 hnf.1.2 htb
+              have hm := Nat.le_max_left (staticMaxTicksNode organs prog nd.c1 f) (staticMaxTicksNode organs prog nd.c2 f)
+              simp only [Nat.max_def] at hm ⊢
+              omega
+          · cases htb : evalNodeTimed organs prog nd.c2 slots f with
+            | none => rw [htb] at hev; cases hev
+            | some pb =>
+              simp only [htb, Option.some.injEq, Prod.mk.injEq] at hev
+              have bb := ih prog nd.c2 slots pb.1 pb.2 hnf.2 htb
+              have hm := Nat.le_max_right (staticMaxTicksNode organs prog nd.c1 f) (staticMaxTicksNode organs prog nd.c2 f)
+              simp only [Nat.max_def] at hm ⊢
+              omega
+      | callOrgan =>
+        simp only [hop] at hnf hev
+        dsimp only
+        cases hfind : organs.find? (fun p => p.1 = nd.imm.toNat) with
+        | none => rw [hfind] at hev; cases hev
+        | some cp =>
+          simp only [hfind, Bool.and_eq_true] at hnf hev ⊢
+          have hb : ∀ cid, (if cid < 0 then true else noForRangeNode organs prog cid f) = true →
+              (if cid < 0 then (mkI 0, 0) else match evalNodeTimed organs prog cid slots f with | some p => p | none => (mkI 0, 0)).2 ≤
+                (if cid < 0 then 0 else staticMaxTicksNode organs prog cid f) := by
+            intro cid hc
+            by_cases hneg : cid < 0
+            · simp [hneg]
+            · simp only [hneg, ↓reduceIte] at hc ⊢
+              cases hec : evalNodeTimed organs prog cid slots f with
+              | none => exact Nat.zero_le _
+              | some p => exact ih prog cid slots p.1 p.2 hc hec
+          have ba0 := hb nd.c0 hnf.1.1.1.1
+          have ba1 := hb nd.c1 hnf.1.1.1.2
+          have ba2 := hb nd.c2 hnf.1.1.2
+          have ba3 := hb nd.c3 hnf.1.2
+          split at hev
+          · rename_i rv tr hcr
+            simp only [Option.some.injEq, Prod.mk.injEq] at hev
+            have bcr := ih cp.2 cp.2.root _ rv tr hnf.2 hcr
+            omega
+          · contradiction
+      | forRange | arrLoad | whileLoop =>
+        simp [hop] at hnf
 
 def runLive (organs : List (Nat × LiveProg)) (prog : LiveProg) (args : List LiveVal) (fuel : Nat) : Option LiveVal :=
   let sl := fun k => match args[k]? with | some v => v | none => mkI 0
   evalNodeLive organs prog prog.root sl fuel
 
+def runLiveWithBudget (organs : List (Nat × LiveProg)) (prog : LiveProg) (args : List LiveVal) (fuel budget : Nat) : Option LiveVal :=
+  let sl := fun k => match args[k]? with | some v => v | none => mkI 0
+  match evalNodeTimed organs prog prog.root sl fuel with
+  | some (v, used) => if used ≤ budget then some v else none
+  | none => none
+
+theorem runLive_loopFree_implies_runLiveWithBudget
+    {organs : List (Nat × LiveProg)} {prog : LiveProg} {args : List LiveVal} {fuel budget : Nat} {v : LiveVal}
+    (h_val : runLive organs prog args fuel = some v)
+    (h_nf : noForRangeNode organs prog prog.root fuel = true)
+    (h_bd : staticMaxTicksNode organs prog prog.root fuel ≤ budget) :
+    runLiveWithBudget organs prog args fuel budget = some v := by
+  unfold runLiveWithBudget
+  unfold runLive at h_val
+  have hfst := evalNodeTimed_fst_of_noForRange organs fuel prog prog.root
+    (fun k => match args[k]? with | some a => a | none => mkI 0) h_nf
+  rw [h_val] at hfst
+  dsimp only
+  cases ht : evalNodeTimed organs prog prog.root
+      (fun k => match args[k]? with | some a => a | none => mkI 0) fuel with
+  | none => simp [ht] at hfst
+  | some p =>
+    simp only [ht, Option.map, Option.some.injEq] at hfst
+    have hle := evalNodeTimed_snd_le_static organs fuel prog prog.root
+      (fun k => match args[k]? with | some a => a | none => mkI 0) p.1 p.2 h_nf ht
+    have hok : p.2 ≤ budget := Nat.le_trans hle h_bd
+    simp [hok, hfst]
+
 theorem evalNode_const_i128 {organs : List (Nat × LiveProg)} {prog : LiveProg}
     (nid : Int) (v : Int) {slots : Nat → LiveVal} {fuel : Nat} {nd : LiveNode}
     (hg : getNode? prog.nodes nid = some nd) (ho : nd.op = 0) (hc : nd.car = 0) (hi : nd.imm = v) :
     evalNodeLive organs prog nid slots (fuel + 1) = some (mkI v) := by
-  rw [evalNodeLive, hg]; simp [ho, hc, hi]
+  rw [evalNodeLive, hg]; simp [opKind, ho, hc, hi]
 
 theorem evalNode_const_modM {organs : List (Nat × LiveProg)} {prog : LiveProg}
     (nid : Int) (v : Int) (eff : Nat) {slots : Nat → LiveVal} {fuel : Nat} {nd : LiveNode}
     (hg : getNode? prog.nodes nid = some nd) (ho : nd.op = 0) (hc : nd.car = 1)
     (heff : (if nd.modM = 0 then prog.defaultMod else nd.modM) = eff) (hi : nd.imm = v) :
     evalNodeLive organs prog nid slots (fuel + 1) = some (mkM v eff) := by
-  rw [evalNodeLive, hg]; simp [ho, hc, heff, hi]
+  rw [evalNodeLive, hg]; simp [opKind, ho, hc, heff, hi]
 
 theorem evalNode_param_at {organs : List (Nat × LiveProg)} {prog : LiveProg}
     (nid : Int) (k : Nat) {slots : Nat → LiveVal} {fuel : Nat} {nd : LiveNode}
     (hg : getNode? prog.nodes nid = some nd) (ho : nd.op = 1) (hs : nd.subop = k) :
     evalNodeLive organs prog nid slots (fuel + 1) = some (slots k) := by
-  rw [evalNodeLive, hg]; simp [ho, hs]
+  rw [evalNodeLive, hg]; simp [opKind, ho, hs]
 
 theorem evalNode_alu2_clean {organs : List (Nat × LiveProg)} {prog : LiveProg}
     (nid : Int) (subop car eff : Nat) (c0 c1 : Int)
@@ -734,7 +1299,7 @@ theorem evalNode_alu2_clean {organs : List (Nat × LiveProg)} {prog : LiveProg}
     (h0 : evalNodeLive organs prog c0 slots fuel = some va)
     (h1 : evalNodeLive organs prog c1 slots fuel = some vb) :
     evalNodeLive organs prog nid slots (fuel + 1) = evalAluLive subop car eff va vb := by
-  rw [evalNodeLive, hg]; simp [ho, hs, hcar, heff, hc0, hc1, h0, h1]
+  rw [evalNodeLive, hg]; simp [opKind, ho, hs, hcar, heff, hc0, hc1, h0, h1]
 
 theorem evalNode_tuple2_clean {organs : List (Nat × LiveProg)} {prog : LiveProg}
     (nid : Int) (car eff subop : Nat) (c0 c1 : Int)
@@ -750,7 +1315,7 @@ theorem evalNode_tuple2_clean {organs : List (Nat × LiveProg)} {prog : LiveProg
   rw [evalNodeLive, hg]
   have hn0 : ¬ (c0 < 0) := by omega
   have hn1 : ¬ (c1 < 0) := by omega
-  simp [ho, hcar, heff, hs, hc0_eq, hc1_eq, hn0, hn1, hc2, hc3, h0, h1, mkI]
+  simp [opKind, ho, hcar, heff, hs, hc0_eq, hc1_eq, hn0, hn1, hc2, hc3, h0, h1, mkI]
 
 theorem evalNode_proj_i128_clean {organs : List (Nat × LiveProg)} {prog : LiveProg}
     (nid : Int) (idx : Nat) (c0 : Int)
@@ -763,7 +1328,7 @@ theorem evalNode_proj_i128_clean {organs : List (Nat × LiveProg)} {prog : LiveP
       some (mkI (if idx = 0 then tv.l0 else if idx = 1 then tv.l1 else if idx = 2 then tv.l2 else tv.l3)) := by
   rw [evalNodeLive, hg]
   have hge : ¬ (idx ≥ tv.ar) := by omega
-  simp [ho, hs, hc0, h0, hcar, hge]
+  simp [opKind, ho, hs, hc0, h0, hcar, hge]
 
 theorem evalNode_select_true_clean {organs : List (Nat × LiveProg)} {prog : LiveProg}
     (nid c0 c1 : Int) {slots : Nat → LiveVal} {fuel : Nat} {nd : LiveNode} {cv : LiveVal}
@@ -771,7 +1336,7 @@ theorem evalNode_select_true_clean {organs : List (Nat × LiveProg)} {prog : Liv
     (hc0 : nd.c0 = c0) (hc1 : nd.c1 = c1)
     (h0 : evalNodeLive organs prog c0 slots fuel = some cv) (ht : cv.l0 ≠ 0) :
     evalNodeLive organs prog nid slots (fuel + 1) = evalNodeLive organs prog c1 slots fuel := by
-  rw [evalNodeLive, hg]; simp [ho, hc0, hc1, h0, ht]
+  rw [evalNodeLive, hg]; simp [opKind, ho, hc0, hc1, h0, ht]
 
 theorem evalNode_select_false_clean {organs : List (Nat × LiveProg)} {prog : LiveProg}
     (nid c0 c2 : Int) {slots : Nat → LiveVal} {fuel : Nat} {nd : LiveNode} {cv : LiveVal}
@@ -779,7 +1344,7 @@ theorem evalNode_select_false_clean {organs : List (Nat × LiveProg)} {prog : Li
     (hc0 : nd.c0 = c0) (hc2 : nd.c2 = c2)
     (h0 : evalNodeLive organs prog c0 slots fuel = some cv) (hf : cv.l0 = 0) :
     evalNodeLive organs prog nid slots (fuel + 1) = evalNodeLive organs prog c2 slots fuel := by
-  rw [evalNodeLive, hg]; simp [ho, hc0, hc2, h0, hf]
+  rw [evalNodeLive, hg]; simp [opKind, ho, hc0, hc2, h0, hf]
 
 theorem evalNode_forRange {organs : List (Nat × LiveProg)} {prog : LiveProg} {nid : Int}
     {slots : Nat → LiveVal} {fuel : Nat} {nd : LiveNode}
@@ -794,7 +1359,7 @@ theorem evalNode_forRange {organs : List (Nat × LiveProg)} {prog : LiveProg} {n
           let span := (hiV.l0 - loV.l0).toNat + 1
           runForRangeLive (fun sl1 => evalNodeLive organs prog nd.c3 sl1 fuel) nd.subop slots loV.l0 span initAcc
       | _, _, _ => none := by
-  rw [evalNodeLive, hg]; simp [ho]
+  rw [evalNodeLive, hg]; simp [opKind, ho]
 
 theorem evalNode_call2_clean {organs : List (Nat × LiveProg)} {prog : LiveProg}
     (nid oid : Int) (c0 c1 : Int) {slots : Nat → LiveVal} {fuel : Nat} {nd : LiveNode} {cp : LiveProg}
@@ -810,7 +1375,7 @@ theorem evalNode_call2_clean {organs : List (Nat × LiveProg)} {prog : LiveProg}
   rw [evalNodeLive, hg]
   have hn0 : ¬ (c0 < 0) := by omega
   have hn1 : ¬ (c1 < 0) := by omega
-  simp [ho, himm, hc0_eq, hc1_eq, hf]
+  simp [opKind, ho, himm, hc0_eq, hc1_eq, hf]
   congr 1
   funext k
   rcases k with _ | _ | _ | _ | k
@@ -819,6 +1384,48 @@ theorem evalNode_call2_clean {organs : List (Nat × LiveProg)} {prog : LiveProg}
   · simp [hc2]
   · simp [hc3]
   · simp
+
+theorem evalNodeTimed_const_i128 {organs : List (Nat × LiveProg)} {prog : LiveProg}
+    (nid : Int) (v : Int) {slots : Nat → LiveVal} {fuel : Nat} {nd : LiveNode}
+    (hg : getNode? prog.nodes nid = some nd) (ho : nd.op = 0) (hc : nd.car = 0) (hi : nd.imm = v) :
+    evalNodeTimed organs prog nid slots (fuel + 1) = some (mkI v, 1) := by
+  rw [evalNodeTimed, hg]; simp [opKind, ho, hc, hi]
+
+theorem evalNodeTimed_param_at {organs : List (Nat × LiveProg)} {prog : LiveProg}
+    (nid : Int) (k : Nat) {slots : Nat → LiveVal} {fuel : Nat} {nd : LiveNode}
+    (hg : getNode? prog.nodes nid = some nd) (ho : nd.op = 1) (hs : nd.subop = k) :
+    evalNodeTimed organs prog nid slots (fuel + 1) = some (slots k, 1) := by
+  rw [evalNodeTimed, hg]; simp [opKind, ho, hs]
+
+theorem evalNodeTimed_alu2_clean {organs : List (Nat × LiveProg)} {prog : LiveProg}
+    (nid : Int) (subop car eff : Nat) (c0 c1 : Int)
+    {slots : Nat → LiveVal} {fuel : Nat} {nd : LiveNode} {va vb vr : LiveVal} {t0 t1 : Nat}
+    (hg : getNode? prog.nodes nid = some nd) (ho : nd.op = 3)
+    (hs : nd.subop = subop) (hcar : nd.car = car)
+    (heff : (if nd.modM = 0 then prog.defaultMod else nd.modM) = eff)
+    (hc0 : nd.c0 = c0) (hc1 : nd.c1 = c1)
+    (h0 : evalNodeTimed organs prog c0 slots fuel = some (va, t0))
+    (h1 : evalNodeTimed organs prog c1 slots fuel = some (vb, t1))
+    (ha : evalAluLive subop car eff va vb = some vr) :
+    evalNodeTimed organs prog nid slots (fuel + 1) = some (vr, 1 + t0 + t1) := by
+  rw [evalNodeTimed, hg]; simp [opKind, ho, hs, hcar, heff, hc0, hc1, h0, h1, ha]
+
+theorem evalNodeTimed_forRange {organs : List (Nat × LiveProg)} {prog : LiveProg} {nid : Int}
+    {slots : Nat → LiveVal} {fuel : Nat} {nd : LiveNode}
+    (hg : getNode? prog.nodes nid = some nd) (ho : nd.op = 8) :
+    evalNodeTimed organs prog nid slots (fuel + 1) =
+      match evalNodeTimed organs prog nd.c0 slots fuel,
+            evalNodeTimed organs prog nd.c1 slots fuel,
+            evalNodeTimed organs prog nd.c2 slots fuel with
+      | some (loV, tlo), some (hiV, thi), some (initAcc, tinit) =>
+        if hiV.l0 < loV.l0 then some (initAcc, 1 + tlo + thi + tinit)
+        else
+          let span := (hiV.l0 - loV.l0).toNat + 1
+          match runForRangeTimed (fun sl1 => evalNodeTimed organs prog nd.c3 sl1 fuel) nd.subop slots loV.l0 span initAcc with
+          | some (res, tloop) => some (res, 1 + tlo + thi + tinit + tloop)
+          | none => none
+      | _, _, _ => none := by
+  rw [evalNodeTimed, hg]; simp [opKind, ho]
 
 theorem runLive_1 {organs : List (Nat × LiveProg)} {prog : LiveProg} {r : Int} {f k m : Nat}
     (hr : prog.root = r) (hf : m = f + k) (v0 : LiveVal) :
@@ -871,15 +1478,15 @@ theorem evalAlu_i128_eq {m : Nat} {x y : Int} :
 
 theorem evalAlu_mod_add {m : Nat} (hm : m ≠ 0) {x y : Int} :
     evalAluLive 0 1 m (mkM x m) (mkM y m) = some (mkM ((x % (m : Int)) + (y % (m : Int))) m) := by
-  simp [evalAluLive, mkM, hm]
+  simp [evalAluLive, mkM, normMod, hm, Int.add_emod]
 
 theorem evalAlu_mod_sub {m : Nat} (hm : m ≠ 0) {x y : Int} :
     evalAluLive 1 1 m (mkM x m) (mkM y m) = some (mkM ((x % (m : Int)) - (y % (m : Int))) m) := by
-  simp [evalAluLive, mkM, hm]
+  simp [evalAluLive, mkM, normMod, hm, Int.sub_emod]
 
 theorem evalAlu_mod_mul {m : Nat} (hm : m ≠ 0) {x y : Int} :
     evalAluLive 2 1 m (mkM x m) (mkM y m) = some (mkM ((x % (m : Int)) * (y % (m : Int))) m) := by
-  simp [evalAluLive, mkM, hm]
+  simp [evalAluLive, mkM, normMod, hm, Int.mul_emod]
 
 def checkExactRatAffineStep (organs : List (Nat × LiveProg)) (p : LiveProg) (fuel : Nat) : Bool :=
   match runLive organs p [mkQ 1 1, mkQ 0 1] fuel, runLive organs p [mkQ 0 1, mkQ 0 1] fuel with
@@ -895,74 +1502,117 @@ def checkExactRatAffineStep (organs : List (Nat × LiveProg)) (p : LiveProg) (fu
 
 end FNColdLiveVerify
 
-namespace FNAuthorityCert
+namespace FNAuthorityTrusted
 open FNColdLiveVerify
 
 def _authority_ast_sha256 : String := "595ddb7b06ee617b60b09856400b10b470877f6101496593d7a586434b9f0a48"
-example := @FNPhysConstitutional.modAdd_comm_assoc_bounded
+def _authority_task_spec_id : String := "EXP2_MOD13_GROUP_ADD"
+def _authority_spec_sha256 : String := "13b8d8155f8beae769e87d1c15adbf5fd832b58c2da4f58f75e116b551953177"
 
-def org_0 : LiveProg := {
-  paramArgc := 1,
-  returnArity := 1,
-  defaultMod := 0,
-  root := 6,
-  nodes := [{ op := 0, subop := 0, car := 0, modM := 0, imm := (0 : Int), c0 := -1, c1 := -1, c2 := -1, c3 := -1 }, { op := 0, subop := 0, car := 0, modM := 0, imm := (1 : Int), c0 := -1, c1 := -1, c2 := -1, c3 := -1 }, { op := 1, subop := 0, car := 0, modM := 0, imm := (0 : Int), c0 := -1, c1 := -1, c2 := -1, c3 := -1 }, { op := 1, subop := 2, car := 0, modM := 0, imm := (0 : Int), c0 := -1, c1 := -1, c2 := -1, c3 := -1 }, { op := 1, subop := 3, car := 0, modM := 0, imm := (0 : Int), c0 := -1, c1 := -1, c2 := -1, c3 := -1 }, { op := 3, subop := 0, car := 0, modM := 0, imm := (0 : Int), c0 := 4, c1 := 3, c2 := -1, c3 := -1 }, { op := 8, subop := 2, car := 0, modM := 0, imm := (0 : Int), c0 := 1, c1 := 2, c2 := 0, c3 := 5 }]
-}
+def org_0 : LiveProg :=
+  { defaultMod := 0, root := 6, nodes := [
+      { op := 0, subop := 0, car := 0, modM := 0, imm := (0 : Int), c0 := -1, c1 := -1, c2 := -1, c3 := -1 },
+      { op := 0, subop := 0, car := 0, modM := 0, imm := (1 : Int), c0 := -1, c1 := -1, c2 := -1, c3 := -1 },
+      { op := 1, subop := 0, car := 0, modM := 0, imm := (0 : Int), c0 := -1, c1 := -1, c2 := -1, c3 := -1 },
+      { op := 1, subop := 2, car := 0, modM := 0, imm := (0 : Int), c0 := -1, c1 := -1, c2 := -1, c3 := -1 },
+      { op := 1, subop := 3, car := 0, modM := 0, imm := (0 : Int), c0 := -1, c1 := -1, c2 := -1, c3 := -1 },
+      { op := 3, subop := 0, car := 0, modM := 0, imm := (0 : Int), c0 := 4, c1 := 3, c2 := -1, c3 := -1 },
+      { op := 8, subop := 2, car := 0, modM := 0, imm := (0 : Int), c0 := 1, c1 := 2, c2 := 0, c3 := 5 }
+    ] }
 
-def org_1 : LiveProg := {
-  paramArgc := 2,
-  returnArity := 1,
-  defaultMod := 7,
-  root := 2,
-  nodes := [{ op := 1, subop := 0, car := 1, modM := 7, imm := (0 : Int), c0 := -1, c1 := -1, c2 := -1, c3 := -1 }, { op := 1, subop := 1, car := 1, modM := 7, imm := (0 : Int), c0 := -1, c1 := -1, c2 := -1, c3 := -1 }, { op := 3, subop := 0, car := 1, modM := 7, imm := (0 : Int), c0 := 0, c1 := 1, c2 := -1, c3 := -1 }]
-}
+def org_1 : LiveProg :=
+  { defaultMod := 7, root := 2, nodes := [
+      { op := 1, subop := 0, car := 1, modM := 7, imm := (0 : Int), c0 := -1, c1 := -1, c2 := -1, c3 := -1 },
+      { op := 1, subop := 1, car := 1, modM := 7, imm := (0 : Int), c0 := -1, c1 := -1, c2 := -1, c3 := -1 },
+      { op := 3, subop := 0, car := 1, modM := 7, imm := (0 : Int), c0 := 0, c1 := 1, c2 := -1, c3 := -1 }
+    ] }
 
-def org_2 : LiveProg := {
-  paramArgc := 1,
-  returnArity := 1,
-  defaultMod := 0,
-  root := 5,
-  nodes := [{ op := 0, subop := 0, car := 0, modM := 0, imm := (1 : Int), c0 := -1, c1 := -1, c2 := -1, c3 := -1 }, { op := 0, subop := 0, car := 0, modM := 0, imm := (2 : Int), c0 := -1, c1 := -1, c2 := -1, c3 := -1 }, { op := 1, subop := 0, car := 0, modM := 0, imm := (0 : Int), c0 := -1, c1 := -1, c2 := -1, c3 := -1 }, { op := 3, subop := 0, car := 0, modM := 0, imm := (0 : Int), c0 := 2, c1 := 0, c2 := -1, c3 := -1 }, { op := 3, subop := 2, car := 0, modM := 0, imm := (0 : Int), c0 := 2, c1 := 3, c2 := -1, c3 := -1 }, { op := 3, subop := 3, car := 0, modM := 0, imm := (0 : Int), c0 := 4, c1 := 1, c2 := -1, c3 := -1 }]
-}
+def org_2 : LiveProg :=
+  { defaultMod := 0, root := 5, nodes := [
+      { op := 0, subop := 0, car := 0, modM := 0, imm := (1 : Int), c0 := -1, c1 := -1, c2 := -1, c3 := -1 },
+      { op := 0, subop := 0, car := 0, modM := 0, imm := (2 : Int), c0 := -1, c1 := -1, c2 := -1, c3 := -1 },
+      { op := 1, subop := 0, car := 0, modM := 0, imm := (0 : Int), c0 := -1, c1 := -1, c2 := -1, c3 := -1 },
+      { op := 3, subop := 0, car := 0, modM := 0, imm := (0 : Int), c0 := 2, c1 := 0, c2 := -1, c3 := -1 },
+      { op := 3, subop := 2, car := 0, modM := 0, imm := (0 : Int), c0 := 2, c1 := 3, c2 := -1, c3 := -1 },
+      { op := 3, subop := 3, car := 0, modM := 0, imm := (0 : Int), c0 := 4, c1 := 1, c2 := -1, c3 := -1 }
+    ] }
 
-def org_3 : LiveProg := {
-  paramArgc := 2,
-  returnArity := 2,
-  defaultMod := 0,
-  root := 10,
-  nodes := [{ op := 1, subop := 0, car := 0, modM := 0, imm := (0 : Int), c0 := -1, c1 := -1, c2 := -1, c3 := -1 }, { op := 1, subop := 1, car := 0, modM := 0, imm := (0 : Int), c0 := -1, c1 := -1, c2 := -1, c3 := -1 }, { op := 0, subop := 0, car := 0, modM := 0, imm := (3 : Int), c0 := -1, c1 := -1, c2 := -1, c3 := -1 }, { op := 0, subop := 0, car := 0, modM := 0, imm := (4 : Int), c0 := -1, c1 := -1, c2 := -1, c3 := -1 }, { op := 3, subop := 2, car := 0, modM := 0, imm := (0 : Int), c0 := 2, c1 := 0, c2 := -1, c3 := -1 }, { op := 3, subop := 2, car := 0, modM := 0, imm := (0 : Int), c0 := 3, c1 := 1, c2 := -1, c3 := -1 }, { op := 3, subop := 1, car := 0, modM := 0, imm := (0 : Int), c0 := 4, c1 := 5, c2 := -1, c3 := -1 }, { op := 3, subop := 2, car := 0, modM := 0, imm := (0 : Int), c0 := 3, c1 := 0, c2 := -1, c3 := -1 }, { op := 3, subop := 2, car := 0, modM := 0, imm := (0 : Int), c0 := 2, c1 := 1, c2 := -1, c3 := -1 }, { op := 3, subop := 0, car := 0, modM := 0, imm := (0 : Int), c0 := 7, c1 := 8, c2 := -1, c3 := -1 }, { op := 4, subop := 2, car := 0, modM := 0, imm := (0 : Int), c0 := 6, c1 := 9, c2 := -1, c3 := -1 }]
-}
+def org_3 : LiveProg :=
+  { defaultMod := 0, root := 10, nodes := [
+      { op := 1, subop := 0, car := 0, modM := 0, imm := (0 : Int), c0 := -1, c1 := -1, c2 := -1, c3 := -1 },
+      { op := 1, subop := 1, car := 0, modM := 0, imm := (0 : Int), c0 := -1, c1 := -1, c2 := -1, c3 := -1 },
+      { op := 0, subop := 0, car := 0, modM := 0, imm := (3 : Int), c0 := -1, c1 := -1, c2 := -1, c3 := -1 },
+      { op := 0, subop := 0, car := 0, modM := 0, imm := (4 : Int), c0 := -1, c1 := -1, c2 := -1, c3 := -1 },
+      { op := 3, subop := 2, car := 0, modM := 0, imm := (0 : Int), c0 := 2, c1 := 0, c2 := -1, c3 := -1 },
+      { op := 3, subop := 2, car := 0, modM := 0, imm := (0 : Int), c0 := 3, c1 := 1, c2 := -1, c3 := -1 },
+      { op := 3, subop := 1, car := 0, modM := 0, imm := (0 : Int), c0 := 4, c1 := 5, c2 := -1, c3 := -1 },
+      { op := 3, subop := 2, car := 0, modM := 0, imm := (0 : Int), c0 := 3, c1 := 0, c2 := -1, c3 := -1 },
+      { op := 3, subop := 2, car := 0, modM := 0, imm := (0 : Int), c0 := 2, c1 := 1, c2 := -1, c3 := -1 },
+      { op := 3, subop := 0, car := 0, modM := 0, imm := (0 : Int), c0 := 7, c1 := 8, c2 := -1, c3 := -1 },
+      { op := 4, subop := 2, car := 0, modM := 0, imm := (0 : Int), c0 := 6, c1 := 9, c2 := -1, c3 := -1 }
+    ] }
 
-def org_4 : LiveProg := {
-  paramArgc := 2,
-  returnArity := 1,
-  defaultMod := 11,
-  root := 2,
-  nodes := [{ op := 1, subop := 0, car := 1, modM := 11, imm := (0 : Int), c0 := -1, c1 := -1, c2 := -1, c3 := -1 }, { op := 1, subop := 1, car := 1, modM := 11, imm := (0 : Int), c0 := -1, c1 := -1, c2 := -1, c3 := -1 }, { op := 3, subop := 0, car := 1, modM := 11, imm := (0 : Int), c0 := 0, c1 := 1, c2 := -1, c3 := -1 }]
-}
+def org_4 : LiveProg :=
+  { defaultMod := 11, root := 2, nodes := [
+      { op := 1, subop := 0, car := 1, modM := 11, imm := (0 : Int), c0 := -1, c1 := -1, c2 := -1, c3 := -1 },
+      { op := 1, subop := 1, car := 1, modM := 11, imm := (0 : Int), c0 := -1, c1 := -1, c2 := -1, c3 := -1 },
+      { op := 3, subop := 0, car := 1, modM := 11, imm := (0 : Int), c0 := 0, c1 := 1, c2 := -1, c3 := -1 }
+    ] }
 
-def org_5 : LiveProg := {
-  paramArgc := 2,
-  returnArity := 1,
-  defaultMod := 13,
-  root := 2,
-  nodes := [{ op := 1, subop := 0, car := 1, modM := 13, imm := (0 : Int), c0 := -1, c1 := -1, c2 := -1, c3 := -1 }, { op := 1, subop := 1, car := 1, modM := 13, imm := (0 : Int), c0 := -1, c1 := -1, c2 := -1, c3 := -1 }, { op := 3, subop := 0, car := 1, modM := 13, imm := (0 : Int), c0 := 0, c1 := 1, c2 := -1, c3 := -1 }]
-}
+def org_5 : LiveProg :=
+  { defaultMod := 13, root := 2, nodes := [
+      { op := 1, subop := 0, car := 1, modM := 13, imm := (0 : Int), c0 := -1, c1 := -1, c2 := -1, c3 := -1 },
+      { op := 1, subop := 1, car := 1, modM := 13, imm := (0 : Int), c0 := -1, c1 := -1, c2 := -1, c3 := -1 },
+      { op := 3, subop := 0, car := 1, modM := 13, imm := (0 : Int), c0 := 0, c1 := 1, c2 := -1, c3 := -1 }
+    ] }
 
-def liveOrganTable : List (Nat × LiveProg) := [(0, org_0), (1, org_1), (2, org_2), (3, org_3), (4, org_4), (5, org_5)]
+def liveOrganTable : List (Nat × LiveProg) := [
+  (0, org_0),
+  (1, org_1),
+  (2, org_2),
+  (3, org_3),
+  (4, org_4),
+  (5, org_5)
+]
+end FNAuthorityTrusted
+
+-- === UNTRUSTED_PROOF_BODY_BEGIN ===
+namespace FNUntrustedCertProof
+open FNAuthorityTrusted
+open FNColdLiveVerify
 
 theorem _authority_sig_bind (a b : Int) :
-    runLive liveOrganTable org_5 [mkM a 13, mkM b 13] 2 =
+    runLiveWithBudget liveOrganTable org_5 [mkM a 13, mkM b 13] 2 16 =
+      some (mkM (FNRefereePhysSpecs.specMod13Add a b) 13) := by
+  have h_val : runLive liveOrganTable org_5 [mkM a 13, mkM b 13] 2 =
       some (mkM ((a % (13 : Int)) + (b % (13 : Int))) 13) := by
-  have _hmod := FNPhysConstitutional.modAdd_comm_assoc_bounded (13 : Int) a b 0 (by decide)
-  let sl : Nat → LiveVal := fun (j : Nat) => match [mkM a 13, mkM b 13][j]? with | some v => v | none => mkI 0
-  rw [runLive_2 (r := 2) (f := 0) (k := 2) rfl rfl]
-  have h_0_f1 : evalNodeLive liveOrganTable org_5 0 sl 1 = some (mkM (a) 13) := by
-    rw [evalNode_param_at 0 0 (nd := { op := 1, subop := 0, car := 1, modM := 13, imm := (0 : Int), c0 := -1, c1 := -1, c2 := -1, c3 := -1 }) (by decide) rfl rfl]; rfl
-  have h_1_f1 : evalNodeLive liveOrganTable org_5 1 sl 1 = some (mkM (b) 13) := by
-    rw [evalNode_param_at 1 1 (nd := { op := 1, subop := 1, car := 1, modM := 13, imm := (0 : Int), c0 := -1, c1 := -1, c2 := -1, c3 := -1 }) (by decide) rfl rfl]; rfl
-  rw [evalNode_alu2_clean 2 0 1 13 0 1 (nd := { op := 3, subop := 0, car := 1, modM := 13, imm := (0 : Int), c0 := 0, c1 := 1, c2 := -1, c3 := -1 }) (by decide) rfl rfl (by decide) rfl rfl rfl h_0_f1 h_1_f1]
-  exact evalAlu_mod_add (by decide)
+    let sl : Nat → LiveVal := fun (j : Nat) => match [mkM a 13, mkM b 13][j]? with | some v => v | none => mkI 0
+    rw [runLive_2 (r := 2) (f := 0) (k := 2) rfl rfl]
+    have h_0_f1 : evalNodeLive liveOrganTable org_5 0 sl 1 = some (mkM a 13) := by
+      rw [evalNode_param_at 0 0 (nd := { op := 1, subop := 0, car := 1, modM := 13, imm := (0 : Int), c0 := -1, c1 := -1, c2 := -1, c3 := -1 }) (by decide) rfl rfl]; rfl
+    have h_1_f1 : evalNodeLive liveOrganTable org_5 1 sl 1 = some (mkM b 13) := by
+      rw [evalNode_param_at 1 1 (nd := { op := 1, subop := 1, car := 1, modM := 13, imm := (0 : Int), c0 := -1, c1 := -1, c2 := -1, c3 := -1 }) (by decide) rfl rfl]; rfl
+    rw [evalNode_alu2_clean 2 0 1 13 0 1 (nd := { op := 3, subop := 0, car := 1, modM := 13, imm := (0 : Int), c0 := 0, c1 := 1, c2 := -1, c3 := -1 }) (by decide) rfl rfl rfl rfl rfl rfl h_0_f1 h_1_f1]
+    exact evalAlu_mod_add (by decide)
+  have h_eq : mkM ((a % (13 : Int)) + (b % (13 : Int))) 13 = mkM (FNRefereePhysSpecs.specMod13Add a b) 13 := by
+    have hm : (13 : Nat) ≠ 0 := by decide
+    simp only [mkM, normMod, hm, ↓reduceIte]
+    congr 1
+    change ((a % (13 : Int)) + (b % (13 : Int))) % (13 : Int) = (FNRefereePhysSpecs.specMod13Add a b) % (13 : Int)
+    dsimp only [FNRefereePhysSpecs.specMod13Add]
+    (repeat (first | rw [← Int.mul_emod] | rw [← Int.add_emod] | rw [← Int.sub_emod] | rw [Int.emod_emod])); try ac_rfl
+  rw [h_eq] at h_val
+  exact runLive_loopFree_implies_runLiveWithBudget h_val (by decide) (by decide)
+end FNUntrustedCertProof
+-- === UNTRUSTED_PROOF_BODY_END ===
 
-end FNAuthorityCert
-#print axioms FNAuthorityCert._authority_sig_bind
+namespace FNRefereePropositionCheck
+open FNAuthorityTrusted
+open FNColdLiveVerify
+
+theorem _referee_verified_proposition (a b : Int) :
+    FNColdLiveVerify.runLiveWithBudget FNAuthorityTrusted.liveOrganTable FNAuthorityTrusted.org_5 [FNColdLiveVerify.mkM a 13, FNColdLiveVerify.mkM b 13] 2 16 = some (FNColdLiveVerify.mkM (FNRefereePhysSpecs.specMod13Add a b) 13) :=
+  _root_.FNUntrustedCertProof._authority_sig_bind a b
+
+end FNRefereePropositionCheck
+#print axioms FNRefereePropositionCheck._referee_verified_proposition

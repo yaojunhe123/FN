@@ -268,11 +268,120 @@ struct StatusEntry {
 
 struct RoutingEntry {
     uint32_t task_id{0};
+    std::string task_name{};
     int32_t organ_id{-1};
     uint32_t updated_epoch{0};
 
     bool operator==(const RoutingEntry& o) const noexcept = default;
 };
+
+struct CanonicalCertBinding {
+    uint32_t task_id{0};
+    std::string task_spec_id{};
+    std::string spec_fn_name{};
+    std::string spec_sha256{};
+    int64_t domain_lo{0};
+    int64_t domain_hi{0};
+    uint64_t resource_tick_bound{0};
+    std::string semantics_sha16{};
+
+    bool operator==(const CanonicalCertBinding& o) const noexcept = default;
+};
+
+inline std::string format_canonical_cert_domain_guard(const CanonicalCertBinding& b) {
+    return "tidx=" + std::to_string(b.task_id) +
+           "|spec=" + b.task_spec_id + ":" + b.spec_fn_name +
+           "|spec_sha256=" + b.spec_sha256 +
+           "|lo=" + std::to_string(b.domain_lo) +
+           "|hi=" + std::to_string(b.domain_hi) +
+           "|ticks<=" + std::to_string(b.resource_tick_bound) +
+           "|sem=" + b.semantics_sha16;
+}
+
+inline bool parse_canonical_cert_domain_guard(const std::string& s, CanonicalCertBinding& out) {
+    auto parse_u64 = [](const std::string& tok, uint64_t& val) -> bool {
+        if (tok.empty()) return false;
+        for (char c : tok) {
+            if (c < '0' || c > '9') return false;
+        }
+        try {
+            size_t idx = 0;
+            val = std::stoull(tok, &idx, 10);
+            return idx == tok.size();
+        } catch (...) {
+            return false;
+        }
+    };
+    auto parse_i64 = [](const std::string& tok, int64_t& val) -> bool {
+        if (tok.empty()) return false;
+        size_t start = (tok[0] == '-') ? 1u : 0u;
+        if (start >= tok.size()) return false;
+        for (size_t i = start; i < tok.size(); ++i) {
+            if (tok[i] < '0' || tok[i] > '9') return false;
+        }
+        try {
+            size_t idx = 0;
+            val = std::stoll(tok, &idx, 10);
+            return idx == tok.size();
+        } catch (...) {
+            return false;
+        }
+    };
+    auto is_lower_hex_exact = [](const std::string& tok, size_t nbytes) -> bool {
+        if (tok.size() != nbytes) return false;
+        for (char c : tok) {
+            if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return false;
+        }
+        return true;
+    };
+
+    std::array<std::string, 7> parts{};
+    size_t start = 0u;
+    for (size_t i = 0u; i < 6u; ++i) {
+        size_t sep = s.find('|', start);
+        if (sep == std::string::npos) return false;
+        parts[i] = s.substr(start, sep - start);
+        start = sep + 1u;
+    }
+    if (s.find('|', start) != std::string::npos) return false;
+    parts[6] = s.substr(start);
+
+    if (parts[0].rfind("tidx=", 0) != 0) return false;
+    uint64_t tidx64 = 0u;
+    if (!parse_u64(parts[0].substr(5), tidx64) ||
+        tidx64 > static_cast<uint64_t>(std::numeric_limits<uint32_t>::max())) {
+        return false;
+    }
+    out.task_id = static_cast<uint32_t>(tidx64);
+
+    if (parts[1].rfind("spec=", 0) != 0) return false;
+    std::string spec_pair = parts[1].substr(5);
+    size_t colon = spec_pair.find(':');
+    if (colon == std::string::npos) return false;
+    out.task_spec_id = spec_pair.substr(0u, colon);
+    out.spec_fn_name = spec_pair.substr(colon + 1u);
+    if (out.task_spec_id.empty() || out.spec_fn_name.empty()) return false;
+    if (out.spec_fn_name.find(':') != std::string::npos) return false;
+
+    if (parts[2].rfind("spec_sha256=", 0) != 0) return false;
+    out.spec_sha256 = parts[2].substr(12);
+    if (!is_lower_hex_exact(out.spec_sha256, 64u)) return false;
+
+    if (parts[3].rfind("lo=", 0) != 0) return false;
+    if (!parse_i64(parts[3].substr(3), out.domain_lo)) return false;
+
+    if (parts[4].rfind("hi=", 0) != 0) return false;
+    if (!parse_i64(parts[4].substr(3), out.domain_hi)) return false;
+    if (out.domain_lo > out.domain_hi) return false;
+
+    if (parts[5].rfind("ticks<=", 0) != 0) return false;
+    if (!parse_u64(parts[5].substr(7), out.resource_tick_bound) || out.resource_tick_bound == 0u) return false;
+
+    if (parts[6].rfind("sem=", 0) != 0) return false;
+    out.semantics_sha16 = parts[6].substr(4);
+    if (!is_lower_hex_exact(out.semantics_sha16, 16u)) return false;
+    return true;
+}
 
 struct LineageEdge {
     uint32_t seq_no{0};
@@ -608,6 +717,8 @@ inline std::string compute_state_canonical_sha256(const SystemState& s) {
     h.update_u32(static_cast<uint32_t>(s.routing_table.size()));
     for (const auto& re : s.routing_table) {
         h.update_u32(re.task_id);
+        h.update_u32(static_cast<uint32_t>(re.task_name.size()));
+        h.update(re.task_name);
         h.update_i64(re.organ_id);
         h.update_u32(re.updated_epoch);
     }
@@ -1318,6 +1429,52 @@ inline VmExecResult eval_ast(
     RuntimeVal out{};
     ExecStatus st = vm_detail::eval_node(ctx, prog.root, out);
     return {st, out, ctx.ticks, std::move(ctx.buffers)};
+}
+
+inline VmExecResult evaluate_routed_task(
+    const SystemState& st,
+    uint32_t task_id,
+    const std::vector<RuntimeVal>& params,
+    const std::vector<__int128>& arr = {}) {
+    const RoutingEntry* route = nullptr;
+    for (const auto& rt : st.routing_table) {
+        if (rt.task_id == task_id) { route = &rt; break; }
+    }
+    if (!route || route->organ_id < 0) return {ExecStatus::TrapInvalid, {}, 0u, {}};
+    const OrganPayload* target_org = nullptr;
+    for (const auto& o : st.organs) {
+        if (static_cast<int32_t>(o.id) == route->organ_id) { target_org = &o; break; }
+    }
+    const StatusEntry* se = nullptr;
+    for (const auto& s : st.status_index) {
+        if (static_cast<int32_t>(s.organ_id) == route->organ_id) { se = &s; break; }
+    }
+    if (!target_org || !se || se->active_flag == 0u || target_org->knowledge != KnowledgeStatus::Verified) {
+        return {ExecStatus::TrapInvalid, {}, 0u, {}};
+    }
+    CanonicalCertBinding bind;
+    bool found_cert = false;
+    for (const auto& c : st.certs) {
+        if (c.organ_id == target_org->id &&
+            c.target_ast_sha256 == target_org->ast_sha256 &&
+            c.evidence_level == EvidenceLevel::UniversalDomainProved &&
+            c.semantic == CertGrade::LeanProved &&
+            parse_canonical_cert_domain_guard(c.domain_guard, bind) &&
+            bind.task_id == task_id) {
+            found_cert = true;
+            break;
+        }
+    }
+    if (!found_cert) return {ExecStatus::TrapInvalid, {}, 0u, {}};
+    for (const auto& p : params) {
+        if (p.lanes[0] < static_cast<__int128>(bind.domain_lo) ||
+            p.lanes[0] > static_cast<__int128>(bind.domain_hi)) {
+            return {ExecStatus::TrapOutOfBounds, {}, 0u, {}};
+        }
+    }
+    VmExecOptions opts;
+    opts.fuel = bind.resource_tick_bound;
+    return eval_ast(target_org->ast, params, arr, st.organs, opts);
 }
 
 // ============================================================================

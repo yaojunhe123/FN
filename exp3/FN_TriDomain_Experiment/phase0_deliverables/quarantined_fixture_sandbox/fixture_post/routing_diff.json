@@ -1,5 +1,5 @@
 {
   "routing": [
-    {"task_id": 0, "organ_id": 10003, "epoch": 12}
+    {"task_id": 0, "task_name": "TRIDOMAIN_CF_TARGET_AFFINE_TASK_0", "organ_id": 10003, "epoch": 12}
   ]
 }

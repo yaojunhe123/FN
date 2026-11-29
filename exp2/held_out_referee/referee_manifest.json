@@ -1,0 +1,16 @@
+{
+  "schema_version": "FN-PhysX-v2.1-Exp2-HeldOutReferee",
+  "isolation": "Physically isolated outside constitution; forbidden from learner reads.",
+  "files": [
+    {
+      "path": "held_out_referee/referee_task_specs.lean",
+      "sha256": "c3a34411e163fbde3a5b35978b0787d34317f5c6aa983278d64ace5b17d6614a",
+      "bytes": 1887
+    },
+    {
+      "path": "held_out_referee/task_domain_specs.json",
+      "sha256": "41ac02a0112ea654f5a597ec38a9de026eb1a1a4529f04307916df35c7cf2e20",
+      "bytes": 2803
+    }
+  ]
+}

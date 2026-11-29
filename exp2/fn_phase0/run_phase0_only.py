@@ -46,12 +46,15 @@ def main() -> int:
     for lf in ["phys_carrier_and_interval_semantics.lean", "kraft_phys_prefix_free_proof.lean"]:
         out, ms = run_cmd([LEAN_BIN, "-DwarningAsError=true", f"FN_Phys_Experiment/constitution/{lf}"], f"Bare Lean: {lf}")
         lean_logs[lf] = {"elapsed_ms": round(ms, 2), "axioms_output": out.strip()}
+    out_ref, ms_ref = run_cmd([LEAN_BIN, "-DwarningAsError=true", "held_out_referee/referee_task_specs.lean"], "Bare Lean: held_out_referee/referee_task_specs.lean")
+    lean_logs["held_out_referee/referee_task_specs.lean"] = {"elapsed_ms": round(ms_ref, 2), "axioms_output": out_ref.strip()}
     (DELIV_DIR / "lean_proof_verification_log.json").write_text(json.dumps(lean_logs, indent=2), encoding="utf-8")
 
     src_files = sorted(
         list((GIT_ROOT / "shared_kernel/include/fn_shared").glob("*.hpp")) +
         list((FN_DIR / "src").glob("*.cpp")) +
         list((FN_DIR / "tests_quarantined").glob("*.cpp")) +
+        list((REPO_ROOT / "held_out_referee").glob("*")) +
         [CONST_DIR / "phys_carrier_and_interval_semantics.lean", CONST_DIR / "kraft_phys_prefix_free_proof.lean", CONST_DIR / "grammar.json", CONST_DIR / "protocol_physx_v2_1_exp2.json"]
     )
     manifest = {
@@ -78,6 +81,7 @@ def main() -> int:
     run_cmd(["./fn_phase0/bin/build_phase0_s00", "FN_Phys_Experiment"], "Freeze S00 & S00_memory")
     run_cmd(["./fn_phase0/bin/run_phase0_fixture_test", "FN_Phys_Experiment"], "Run Carriers, Memory100k, Interval, Surgery & Replay")
     run_cmd([f"./{asan_bin}", "FN_Phys_Experiment"], "Verify Fixture ASan+UBSan")
+    (REPO_ROOT / asan_bin).unlink(missing_ok=True)
     run_cmd(["./fn_phase0/bin/run_phase0_fixture_test", "FN_Phys_Experiment"], "Regenerate Release Snapshot")
     run_cmd(["./fn_phase0/bin/verify_phase0_coldstart", "FN_Phys_Experiment"], "Cold-Start 10-Gate & 10-Attack Sabotage Suite")
     run_cmd(["python3", "fn_phase0/audit_phase0_provenance.py"], "9-Surface Provenance & IP Audit")

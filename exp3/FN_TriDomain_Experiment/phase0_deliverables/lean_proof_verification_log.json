@@ -1,10 +1,14 @@
 {
   "cross_domain_polymorphic_and_quotient.lean": {
-    "elapsed_ms": 1927.62,
+    "elapsed_ms": 1080.19,
     "axioms_output": "'FNTriDomainConstitutional.polymorphic_fastPowPos_sound' depends on axioms: [propext, Quot.sound]\n'FNTriDomainConstitutional.assoc_required_fastpow_diverges_bool' does not depend on any axioms\n'FNTriDomainConstitutional.assoc_required_fastpow_diverges_int_sub' does not depend on any axioms\n'FNTriDomainConstitutional.affineComposeSchema_assoc_int' depends on axioms: [propext]\n'FNTriDomainConstitutional.twoBodySwapOrderQuotient' depends on axioms: [propext, Classical.choice, Quot.sound]\n'FNTriDomainConstitutional.valid_task_quotient_iter' does not depend on any axioms\n'FNTriDomainConstitutional.trivial_const_quotient_rejected' does not depend on any axioms\n'FNTriDomainConstitutional.sumRange_add' depends on axioms: [propext, Quot.sound]\n'FNTriDomainConstitutional.invariant_mismatch_implies_unreachable' does not depend on any axioms\n'FNTriDomainConstitutional.parametricAffineStep_composes' depends on axioms: [propext]\n'FNTriDomainConstitutional.twoBodySwapOrderQuotient_commutes' depends on axioms: [propext, Classical.choice, Quot.sound]"
   },
   "kraft_tridomain_prefix_free_proof.lean": {
-    "elapsed_ms": 1608.74,
+    "elapsed_ms": 1615.62,
     "axioms_output": "'FNTriDomainKraftCodec.decodeSchemaBinding_append' depends on axioms: [propext, Classical.choice, Quot.sound]\n'FNTriDomainKraftCodec.schema_binding_prefix_free' depends on axioms: [propext, Classical.choice, Quot.sound]"
+  },
+  "held_out_referee/referee_task_specs.lean": {
+    "elapsed_ms": 890.03,
+    "axioms_output": ""
   }
 }

@@ -18,6 +18,7 @@ struct SnapshotExportConfig {
     std::filesystem::path prev_cow_genome_path{};
     std::vector<EvolutionEvent> events{};
     std::map<std::string, std::string> cert_lean_sources{};
+    const TrustedProofRegistry* proof_registry{nullptr};
     std::string compiled_so_flags{"-std=c++20 -O2 -shared -fPIC -g0 -fno-ident -Wall -Wextra -Werror"};
 };
 
@@ -437,6 +438,7 @@ inline void export_full_snapshot(
         write_text_file(dir / "proof_certificates" / "certs.json", ct.str());
 
         uint32_t cnt_univ = 0u, cnt_fin = 0u, cnt_oos = 0u, cnt_unk = 0u;
+        bool authority_backed = state.organs.empty() ? true : (cfg.proof_registry != nullptr);
         std::ostringstream cov;
         cov << "{\n  \"per_organ\": [\n";
         for (size_t i = 0; i < state.organs.size(); ++i) {
@@ -449,16 +451,22 @@ inline void export_full_snapshot(
                 }
             }
             EvidenceLevel lvl = EvidenceLevel::UnknownUnproved;
+            bool reg_verified = (cfg.proof_registry != nullptr && matched_c != nullptr &&
+                                 cfg.proof_registry->verify_registered(*matched_c));
+            CanonicalCertBinding bind{};
+            bool bind_ok = false;
             if (o.topo == TopoKind::PolySchema || detail_authority::is_out_of_scope_ast(o.ast)) {
                 lvl = EvidenceLevel::UnverifiedOutOfScope;
                 ++cnt_oos;
-            } else if (matched_c != nullptr) {
+            } else if (matched_c != nullptr && reg_verified) {
+                bind_ok = parse_canonical_cert_domain_guard(matched_c->domain_guard, bind);
                 lvl = matched_c->evidence_level;
                 if (lvl == EvidenceLevel::UniversalDomainProved) ++cnt_univ;
                 else if (lvl == EvidenceLevel::FiniteConformanceVerified) ++cnt_fin;
                 else ++cnt_unk;
             } else {
                 ++cnt_unk;
+                authority_backed = false;
             }
             cov << "    {\"organ_id\": " << o.id
                 << ", \"name\": \"" << escape_json(o.name) << "\""
@@ -467,10 +475,18 @@ inline void export_full_snapshot(
                 << ", \"poly_schema\": " << (o.topo == TopoKind::PolySchema ? "true" : "false")
                 << ", \"knowledge\": \"" << knowledge_name(o.knowledge) << "\""
                 << ", \"evidence_level\": \"" << evidence_level_name(lvl) << "\""
-                << ", \"cert_id\": \"" << (matched_c ? escape_json(matched_c->cert_id) : "") << "\"}"
+                << ", \"authority_verified\": " << (reg_verified ? "true" : "false")
+                << ", \"cpp_diff_verified\": " << ((matched_c && matched_c->cpp_diff_verified && reg_verified) ? "true" : "false")
+                << ", \"spec_sha256\": \"" << (bind_ok ? escape_json(bind.spec_sha256) : "") << "\""
+                << ", \"semantics_sha16\": \"" << (bind_ok ? escape_json(bind.semantics_sha16) : "") << "\""
+                << ", \"domain_lo\": " << (bind_ok ? bind.domain_lo : 0)
+                << ", \"domain_hi\": " << (bind_ok ? bind.domain_hi : -1)
+                << ", \"max_ticks_bound\": " << ((matched_c && reg_verified) ? matched_c->max_ticks_bound : 0u)
+                << ", \"cert_id\": \"" << ((matched_c && reg_verified) ? escape_json(matched_c->cert_id) : "") << "\"}"
                 << (i + 1 < state.organs.size() ? "," : "") << "\n";
         }
         cov << "  ],\n"
+            << "  \"authority_backed\": " << (authority_backed ? "true" : "false") << ",\n"
             << "  \"total_organs\": " << state.organs.size() << ",\n"
             << "  \"universal_lean_proved_count\": " << cnt_univ << ",\n"
             << "  \"finite_conformance_count\": " << cnt_fin << ",\n"
@@ -557,7 +573,7 @@ inline void export_full_snapshot(
         rt << "{\n  \"routing\": [\n";
         for (size_t i = 0; i < state.routing_table.size(); ++i) {
             const auto& r = state.routing_table[i];
-            rt << "    {\"task_id\": " << r.task_id << ", \"organ_id\": " << r.organ_id << ", \"epoch\": " << r.updated_epoch << "}"
+            rt << "    {\"task_id\": " << r.task_id << ", \"task_name\": \"" << escape_json(r.task_name) << "\", \"organ_id\": " << r.organ_id << ", \"epoch\": " << r.updated_epoch << "}"
                << (i + 1 < state.routing_table.size() ? "," : "") << "\n";
         }
         rt << "  ]\n}\n";

@@ -204,6 +204,7 @@ inline void encode_event(BitWriter& bw, const EvolutionEvent& ev) {
             break;
         case EventType::RouteUpdated:
             bw.push_nat0(ev.route.task_id);
+            bw.push_string(ev.route.task_name);
             bw.push_int64(ev.route.organ_id);
             bw.push_nat0(ev.route.updated_epoch);
             break;
@@ -377,6 +378,7 @@ inline EvolutionEvent decode_event(BitReader& br) {
         }
         case EventType::RouteUpdated:
             ev.route.task_id = static_cast<uint32_t>(br.read_nat0());
+            ev.route.task_name = br.read_string();
             ev.route.organ_id = static_cast<int32_t>(br.read_int64());
             ev.route.updated_epoch = static_cast<uint32_t>(br.read_nat0());
             break;
@@ -572,22 +574,28 @@ inline void apply_evolution_event(
                 throw std::runtime_error("COMMIT_GATE_REJECTED: RouteUpdated requires Verified UniversalDomainProved organ");
             }
             bool has_valid_cert = false;
+            std::string last_cov_err = "no registered UniversalDomainProved cert found for target organ";
             for (const auto& c : s.certs) {
                 if (c.organ_id == target_org->id &&
                     c.target_ast_sha256 == target_org->ast_sha256 &&
                     c.evidence_level == EvidenceLevel::UniversalDomainProved &&
                     c.semantic == CertGrade::LeanProved &&
                     proof_registry.verify_registered(c)) {
-                    has_valid_cert = true;
-                    break;
+                    std::string cov_err;
+                    if (proof_registry.check_route_coverage(c, ev.route.task_id, ev.route.task_name, cov_err)) {
+                        has_valid_cert = true;
+                        break;
+                    }
+                    last_cov_err = cov_err;
                 }
             }
             if (!has_valid_cert) {
-                throw std::runtime_error("COMMIT_GATE_REJECTED: RouteUpdated lacks UniversalDomainProved registered FourCertRecord");
+                throw std::runtime_error("COMMIT_GATE_REJECTED: RouteUpdated failed coverage: " + last_cov_err);
             }
             bool found = false;
             for (auto& r : s.routing_table) {
                 if (r.task_id == ev.route.task_id) {
+                    r.task_name = ev.route.task_name;
                     r.organ_id = ev.route.organ_id;
                     r.updated_epoch = s.epoch;
                     found = true;
@@ -718,7 +726,9 @@ inline DiskReplayResult replay_from_disk_only(
     const std::filesystem::path& event_jsonl_path,
     uint64_t constitution_bits,
     int stop_after_n = -1,
-    const std::filesystem::path& cert_dir_override = {}) {
+    const std::filesystem::path& cert_dir_override = {},
+    const std::filesystem::path& constitution_dir_override = {},
+    const RefereeTaskSpecRegistry* spec_reg_override = nullptr) {
     DiskReplayResult out;
     ColdImageInspectResult cold = FnCowPageStore::verify_and_extract_cold_image(s00_dir / "genome.fngenome");
     if (!cold.valid) {
@@ -741,7 +751,27 @@ inline DiskReplayResult replay_from_disk_only(
         return out;
     }
 
+    std::filesystem::path const_dir = constitution_dir_override;
+    if (const_dir.empty()) {
+        std::error_code ec;
+        std::filesystem::path canon_s00 = std::filesystem::weakly_canonical(s00_dir, ec);
+        if (ec) canon_s00 = s00_dir;
+        const_dir = canon_s00.parent_path().parent_path() / "constitution";
+    }
+    RefereeTaskSpecRegistry base_spec_reg;
+    if (spec_reg_override != nullptr) {
+        base_spec_reg = *spec_reg_override;
+    } else {
+        std::string spec_err;
+        if (!load_track_referee_registry_for_constitution(const_dir, base_spec_reg, spec_err)) {
+            out.error = "Cold replay: failed to load held_out_referee contracts: " + spec_err;
+            out.all_ok = false;
+            return out;
+        }
+    }
+
     TrustedProofRegistry cold_registry;
+    base_spec_reg.for_stage(st.stage_name).sync_to_proof_registry(cold_registry, false);
     std::string text = read_text_file(event_jsonl_path);
     std::istringstream iss(text);
     std::string line;
@@ -773,6 +803,10 @@ inline DiskReplayResult replay_from_disk_only(
             return out;
         }
 
+        std::string eff_stage = !ev.stage_name.empty() ? ev.stage_name : st.stage_name;
+        RefereeTaskSpecRegistry stage_reg = base_spec_reg.for_stage(eff_stage);
+        stage_reg.sync_to_proof_registry(cold_registry, false);
+
         if (ev.type == EventType::CertAttached) {
             const OrganPayload* target_org = nullptr;
             for (const auto& o : st.organs) if (o.id == ev.cert.organ_id) { target_org = &o; break; }
@@ -790,7 +824,7 @@ inline DiskReplayResult replay_from_disk_only(
             }
             std::string verr;
             if (!TrustedProofAuthority::reverify_persisted_cert_and_register(
-                    cert_file, *target_org, ev.cert, cold_registry, &verr)) {
+                    cert_file, *target_org, st.organs, ev.cert, const_dir, stage_reg, cold_registry, &verr)) {
                 out.error = "Cold replay: .lean proof re-verification failed for " + ev.cert.cert_id + ": " + verr;
                 out.all_ok = false;
                 return out;

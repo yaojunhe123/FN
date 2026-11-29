@@ -1,10 +1,11 @@
 {
   "per_organ": [
-    {"organ_id": 10000, "name": "organ_10000", "carrier": "ModM", "dsl_tier": "Core11", "poly_schema": false, "knowledge": "Verified", "evidence_level": "UniversalDomainProved", "cert_id": "cert_org10000_e590a240db4a"},
-    {"organ_id": 10001, "name": "organ_10001", "carrier": "ExactRat", "dsl_tier": "Core11", "poly_schema": false, "knowledge": "ActiveWithBoundary", "evidence_level": "FiniteConformanceVerified", "cert_id": "cert_org10001_20821d23de1d"},
-    {"organ_id": 10002, "name": "organ_10002_poly_schema", "carrier": "TypeVar", "dsl_tier": "Core11", "poly_schema": true, "knowledge": "ActiveWithBoundary", "evidence_level": "UnverifiedOutOfScope", "cert_id": ""},
-    {"organ_id": 10005, "name": "organ_10005_affine_compose", "carrier": "ModM", "dsl_tier": "Core11", "poly_schema": false, "knowledge": "Verified", "evidence_level": "UniversalDomainProved", "cert_id": "cert_org10005_ab4d4d02dcc5"}
+    {"organ_id": 10000, "name": "organ_10000", "carrier": "ModM", "dsl_tier": "Core11", "poly_schema": false, "knowledge": "Verified", "evidence_level": "UniversalDomainProved", "authority_verified": true, "cpp_diff_verified": true, "spec_sha256": "8f90a009ed7021088ac8d81629d7ffc2c1bea68fc97ee5fb77738b7348694adc", "semantics_sha16": "90b5c4c29e899dd9", "domain_lo": -1000000000, "domain_hi": 1000000000, "max_ticks_bound": 32, "cert_id": "cert_org10000_e590a240db4a"},
+    {"organ_id": 10001, "name": "organ_10001", "carrier": "ExactRat", "dsl_tier": "Core11", "poly_schema": false, "knowledge": "ActiveWithBoundary", "evidence_level": "FiniteConformanceVerified", "authority_verified": true, "cpp_diff_verified": true, "spec_sha256": "f08c377f33825f9aee0ccdd9b4d7e1b95427b418ae18081971d66213daf6e0b2", "semantics_sha16": "90b5c4c29e899dd9", "domain_lo": -1000000000, "domain_hi": 1000000000, "max_ticks_bound": 32, "cert_id": "cert_org10001_20821d23de1d"},
+    {"organ_id": 10002, "name": "organ_10002_poly_schema", "carrier": "TypeVar", "dsl_tier": "Core11", "poly_schema": true, "knowledge": "ActiveWithBoundary", "evidence_level": "UnverifiedOutOfScope", "authority_verified": false, "cpp_diff_verified": false, "spec_sha256": "", "semantics_sha16": "", "domain_lo": 0, "domain_hi": -1, "max_ticks_bound": 0, "cert_id": ""},
+    {"organ_id": 10005, "name": "organ_10005_affine_compose", "carrier": "ModM", "dsl_tier": "Core11", "poly_schema": false, "knowledge": "Verified", "evidence_level": "UniversalDomainProved", "authority_verified": true, "cpp_diff_verified": true, "spec_sha256": "dc5fe8993d16fbb057fca2ef7acec89c067887159f5119fc21b62f0d8b74e7b2", "semantics_sha16": "90b5c4c29e899dd9", "domain_lo": -1000000000, "domain_hi": 1000000000, "max_ticks_bound": 32, "cert_id": "cert_org10005_ab4d4d02dcc5"}
   ],
+  "authority_backed": true,
   "total_organs": 4,
   "universal_lean_proved_count": 2,
   "finite_conformance_count": 1,

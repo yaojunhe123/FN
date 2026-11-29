@@ -501,13 +501,14 @@ public:
             auto status_pids = write_dir_chain(fd, append_cursor, 1u, state.epoch, 3u, status_words, summaries);
 
             std::vector<uint32_t> route_words;
-            route_words.reserve(state.routing_table.size() * 3u);
+            route_words.reserve(state.routing_table.size() * 4u);
             for (const auto& rt : state.routing_table) {
                 route_words.push_back(rt.task_id);
+                route_words.push_back(fnv1a32_str(rt.task_name));
                 route_words.push_back(static_cast<uint32_t>(rt.organ_id));
                 route_words.push_back(rt.updated_epoch);
             }
-            auto route_pids = write_dir_chain(fd, append_cursor, 2u, state.epoch, 3u, route_words, summaries);
+            auto route_pids = write_dir_chain(fd, append_cursor, 2u, state.epoch, 4u, route_words, summaries);
 
             BitWriter sbw;
             encode_system_state(sbw, state);
@@ -695,16 +696,17 @@ public:
                         return res;
                     }
                 }
-                if (res.route_words.size() != disk_state.routing_table.size() * 3u) {
+                if (res.route_words.size() != disk_state.routing_table.size() * 4u) {
                     ::close(fd);
                     res.error_reason = "Cross-layer routing_table tuple count mismatch";
                     return res;
                 }
                 for (size_t i = 0u; i < disk_state.routing_table.size(); ++i) {
                     const auto& rt = disk_state.routing_table[i];
-                    if (res.route_words[i * 3u + 0u] != rt.task_id ||
-                        res.route_words[i * 3u + 1u] != static_cast<uint32_t>(rt.organ_id) ||
-                        res.route_words[i * 3u + 2u] != rt.updated_epoch) {
+                    if (res.route_words[i * 4u + 0u] != rt.task_id ||
+                        res.route_words[i * 4u + 1u] != fnv1a32_str(rt.task_name) ||
+                        res.route_words[i * 4u + 2u] != static_cast<uint32_t>(rt.organ_id) ||
+                        res.route_words[i * 4u + 3u] != rt.updated_epoch) {
                         ::close(fd);
                         res.error_reason = "Cross-layer routing_table tuple mismatch at index " + std::to_string(i);
                         return res;
@@ -841,7 +843,7 @@ inline std::vector<CowFaultTestResult> run_live_cow_fault_injection_suite(const 
             std::string sh = canonical_ast_sha256(a);
             st.organs.push_back({i, "cow_org_" + std::to_string(i), MutStage::Ossified, KnowledgeStatus::Verified, TopoKind::TensorCompose, 1u, {}, a, sh, 0u, 0u, 0u});
             st.status_index.push_back({i, MutStage::Ossified, KnowledgeStatus::Verified, 1u, epoch});
-            st.routing_table.push_back({i, static_cast<int32_t>(i), epoch});
+            st.routing_table.push_back({i, "cow_task_" + std::to_string(i), static_cast<int32_t>(i), epoch});
         }
         return st;
     };

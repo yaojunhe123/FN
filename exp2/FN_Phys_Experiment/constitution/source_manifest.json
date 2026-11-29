@@ -34,13 +34,28 @@
     },
     {
       "path": "exp2/fn_phase0/tests_quarantined/run_phase0_fixture_test.cpp",
-      "sha256": "8b5b16149f953376acb385e9f152e3a8b8428f695828945160c7a1642735dac5",
-      "bytes": 44393
+      "sha256": "8022ce1dec863faf5eb7ba0f02c9ebf7dea9331888cab8111cebe2583d07eea0",
+      "bytes": 47564
+    },
+    {
+      "path": "exp2/held_out_referee/referee_manifest.json",
+      "sha256": "1ccf627bd7d98c3cbaaf1ac94450ffd594b4b5bd669596ab5f712ce63fd9b61e",
+      "bytes": 516
+    },
+    {
+      "path": "exp2/held_out_referee/referee_task_specs.lean",
+      "sha256": "c3a34411e163fbde3a5b35978b0787d34317f5c6aa983278d64ace5b17d6614a",
+      "bytes": 1887
+    },
+    {
+      "path": "exp2/held_out_referee/task_domain_specs.json",
+      "sha256": "41ac02a0112ea654f5a597ec38a9de026eb1a1a4529f04307916df35c7cf2e20",
+      "bytes": 2803
     },
     {
       "path": "shared_kernel/include/fn_shared/c0_kernel_jail.hpp",
-      "sha256": "21ef46785b5df027613fafffc4e75c07286e867b795576d286233e1e2f1c329f",
-      "bytes": 9753
+      "sha256": "2dfb07a220efa52660417334f52eea11a17ee0cc8a2c598c5bdcf43220ab93b7",
+      "bytes": 15807
     },
     {
       "path": "shared_kernel/include/fn_shared/carriers_and_wide256.hpp",
@@ -49,53 +64,53 @@
     },
     {
       "path": "shared_kernel/include/fn_shared/coldstart_10gate_verifier.hpp",
-      "sha256": "b6aa733ca4019190886f053e6096be18ad5e916cc6200eb37bac52b75bbd9578",
-      "bytes": 38232
+      "sha256": "af08e55745c39bab508ae632ff5e6f0c3d49ed1429f6a978667ae3e86cd04b99",
+      "bytes": 36410
     },
     {
       "path": "shared_kernel/include/fn_shared/complete_kraft_codec.hpp",
-      "sha256": "c4fbafaf72faa67d8c25cf277509cd6c32b6aa97291f6d36c22a42620b3771b5",
-      "bytes": 32479
+      "sha256": "01a68e5a88f2ddf7c567f50d97667e0ffe1d559464ae599c6963ea37b4a67321",
+      "bytes": 31740
     },
     {
       "path": "shared_kernel/include/fn_shared/cow_page_store.hpp",
-      "sha256": "ee38ece23cd6c662c79daa619bdc6ad2761edc744748597d589cd5b4b63decb4",
-      "bytes": 48472
+      "sha256": "c0d71d018ac094ee9e0d13ca59bfb00cdc0c44f2656b4367b95d737b7253603f",
+      "bytes": 48656
     },
     {
       "path": "shared_kernel/include/fn_shared/lean_live_bridge.hpp",
-      "sha256": "19061a0a54a55456991afd0cd8895f920c09052fd9b1a794599240ccd7e290a4",
-      "bytes": 123999
+      "sha256": "83e2eb2c08e1294794c897b508996faf34bd8b1f0e3dd848610c6533cc204f2d",
+      "bytes": 219679
     },
     {
       "path": "shared_kernel/include/fn_shared/native_cpp_codegen.hpp",
-      "sha256": "313c92274774d8361c850dbd558e0e32b12cb7568ab2a2b311d80b0dd1ad6f39",
-      "bytes": 42729
+      "sha256": "0cd79a2d0799aa220a456cec82ab7fee6bf1a60993e77f230907f3efd76ce256",
+      "bytes": 50452
     },
     {
       "path": "shared_kernel/include/fn_shared/persistent_event_log.hpp",
-      "sha256": "7f96be65b793504abd83a494441fa2aaf1127e1034603b8c4de88c7c9a75c08b",
-      "bytes": 37765
+      "sha256": "7caf0ba2caec7a780c4065888263e1d2b14b5a8a8e517f8a7a3e436c941cd6c5",
+      "bytes": 38655
     },
     {
       "path": "shared_kernel/include/fn_shared/sabotage_suite.hpp",
-      "sha256": "04d930c4d54470ec0b38cdaaa696fe8632a3ac1e7af4cc73f335556b2a1b27ca",
-      "bytes": 16060
+      "sha256": "2c21cdb12b988df557b5eeadb8e22d0b075f8a9cd7119e96b1ebda00f5d354dc",
+      "bytes": 18168
     },
     {
       "path": "shared_kernel/include/fn_shared/sha256_util.hpp",
-      "sha256": "28f7d9ba325af583283b6e9bef0794f00613ec27b63f056c4801deb677256cbc",
-      "bytes": 11611
+      "sha256": "9ec1f3601fedccd757187c2f0733635932d45dbc692ae81a2294cd4290766dc0",
+      "bytes": 13475
     },
     {
       "path": "shared_kernel/include/fn_shared/unified_ast_vm.hpp",
-      "sha256": "ee3abe64c691446c8cc8611ea21c4c538a0dffc1a6d5576196b4139853f75712",
-      "bytes": 58880
+      "sha256": "8fc2c5d48a04862b59ef64dc236754cf19d24f525960efc78eef1d616a156de2",
+      "bytes": 63449
     },
     {
       "path": "shared_kernel/include/fn_shared/whitebox_exporter.hpp",
-      "sha256": "79c62a0147822ba0e329ebdc702bde717df00f9c6b1cdbe0b6e78370d2cf5058",
-      "bytes": 52073
+      "sha256": "598371798444ddb6d8176fc4fdeb8169b57c4e8023c1822629e027c935948631",
+      "bytes": 53475
     }
   ]
 }

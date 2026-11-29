@@ -1,0 +1,78 @@
+{
+  "schema_version": "FN-PhysX-v2.1-Exp2-HeldOutReferee",
+  "learner_access_policy": "FORBIDDEN_FROM_LEARNER_READ_OR_IMPORT",
+  "preregistered_task_contracts": [
+    {
+      "task_spec_id": "EXP2_TASK0_TRIANGULAR_PRE_200",
+      "task_id": 0,
+      "stage_scope": "fixture_pre",
+      "task_name": "PHYS_TRIANGULAR_SUM_TASK_0",
+      "spec_fn_name": "FNRefereePhysSpecs.specTriangularSum",
+      "spec_kind": "BoundedLoopTriangularSum_Int128",
+      "required_domain_lo": 0,
+      "required_domain_hi": 200,
+      "max_resource_ticks": 4000,
+      "preamble_relpath": "held_out_referee/referee_task_specs.lean"
+    },
+    {
+      "task_spec_id": "EXP2_TASK0_TRIANGULAR_FULL_1E9",
+      "task_id": 0,
+      "stage_scope": "default",
+      "task_name": "PHYS_TRIANGULAR_SUM_TASK_0",
+      "spec_fn_name": "FNRefereePhysSpecs.specTriangularSum",
+      "spec_kind": "ClosedTriangularSum_Int128",
+      "required_domain_lo": 0,
+      "required_domain_hi": 1000000000,
+      "max_resource_ticks": 64,
+      "preamble_relpath": "held_out_referee/referee_task_specs.lean"
+    },
+    {
+      "task_spec_id": "EXP2_MOD7_GROUP_ADD",
+      "task_id": 1,
+      "stage_scope": "default",
+      "task_name": "PHYS_MOD7_GROUP_ADD",
+      "spec_fn_name": "FNRefereePhysSpecs.specMod7Add",
+      "spec_kind": "ModM_GroupAdd",
+      "required_domain_lo": -1000000000,
+      "required_domain_hi": 1000000000,
+      "max_resource_ticks": 16,
+      "preamble_relpath": "held_out_referee/referee_task_specs.lean"
+    },
+    {
+      "task_spec_id": "EXP2_ROT345_STEP",
+      "task_id": 2,
+      "stage_scope": "default",
+      "task_name": "PHYS_ROT345_INVARIANT",
+      "spec_fn_name": "FNRefereePhysSpecs.specRot345",
+      "spec_kind": "Rot345_Tuple2_RadiusSqInvariant",
+      "required_domain_lo": -1000000000,
+      "required_domain_hi": 1000000000,
+      "max_resource_ticks": 32,
+      "preamble_relpath": "held_out_referee/referee_task_specs.lean"
+    },
+    {
+      "task_spec_id": "EXP2_MOD11_GROUP_ADD",
+      "task_id": 3,
+      "stage_scope": "default",
+      "task_name": "PHYS_MOD11_GROUP_ADD",
+      "spec_fn_name": "FNRefereePhysSpecs.specMod11Add",
+      "spec_kind": "ModM_GroupAdd",
+      "required_domain_lo": -1000000000,
+      "required_domain_hi": 1000000000,
+      "max_resource_ticks": 16,
+      "preamble_relpath": "held_out_referee/referee_task_specs.lean"
+    },
+    {
+      "task_spec_id": "EXP2_MOD13_GROUP_ADD",
+      "task_id": 4,
+      "stage_scope": "default",
+      "task_name": "PHYS_MOD13_GROUP_ADD",
+      "spec_fn_name": "FNRefereePhysSpecs.specMod13Add",
+      "spec_kind": "ModM_GroupAdd",
+      "required_domain_lo": -1000000000,
+      "required_domain_hi": 1000000000,
+      "max_resource_ticks": 16,
+      "preamble_relpath": "held_out_referee/referee_task_specs.lean"
+    }
+  ]
+}

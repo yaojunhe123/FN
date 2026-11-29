@@ -8,7 +8,7 @@
     {"id": 5, "attack": "1-nibble tamper in events/event_stream.jsonl payload_kraft_hex", "target_gate": 4, "expected": "REJECT_FAIL", "observed": "FAIL", "caught": true, "detail": "disk replay, search determinism, or 4-role topology causality failed"},
     {"id": 6, "attack": "Unhashed edit to algebra.json rejected by Gate 5", "target_gate": 5, "expected": "REJECT_FAIL", "observed": "FAIL", "caught": true, "detail": "required file absent from manifest: manifest.json"},
     {"id": 7, "attack": "Truncate genome.kraft.bin by 4 bytes", "target_gate": 6, "expected": "REJECT_FAIL", "observed": "FAIL", "caught": true, "detail": "active_bits=741 canary=37bit sens_6x=PASS"},
-    {"id": 8, "attack": "Forged HMAC CertAttached + broken certs.json AST binding rejected", "target_gate": 7, "expected": "REJECT_FAIL", "observed": "FAIL", "caught": true, "detail": "Verified organ AST hash missing in certs.json for organ 10000"},
+    {"id": 8, "attack": "Forged HMAC + P0-01 irrelevant (n=n:=rfl) theorem + broken certs.json rejected", "target_gate": 7, "expected": "REJECT_FAIL", "observed": "FAIL", "caught": true, "detail": "Verified organ AST hash missing in certs.json for organ 10000 p01_rfl_rej=true"},
     {"id": 9, "attack": "S00 organ injection + Core11 AllocBuf TrapTierViolation + WhileLoop TrapVariant", "target_gate": 9, "expected": "REJECT_FAIL", "observed": "FAIL", "caught": true, "detail": "TrapTierViolation / TrapVariant"},
     {"id": 10, "attack": "Mutate Organ#0 immutable L2 page inside post .fngenome (manifest rehashed)", "target_gate": 10, "expected": "REJECT_FAIL", "observed": "FAIL", "caught": true, "detail": "N/A (baseline epoch)"}
   ],

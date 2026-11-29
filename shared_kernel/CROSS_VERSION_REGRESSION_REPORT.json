@@ -1,5 +1,5 @@
 {
-  "total": 22,
+  "total": 25,
   "cases": [
     {"id": "R01", "title": "POSIX CoW >64 Organs Chained Dir & Prefix Immutability", "pass": true, "detail": "organs=80->130 organ_dir=130 prefix_pages_imm=85"},
     {"id": "R02", "title": "Open-Ended LearnerOrgan Network + Dynamic Edges", "pass": true, "detail": "learner_organs=3 edges=2 native_codegen_emit=PASS"},
@@ -22,7 +22,10 @@
     {"id": "R19", "title": "C0 pivot_root RO Jail & Fair Enumerator B=300 vs Rank 6671", "pass": true, "detail": "jail_ro=1 b300_hits=0 r6671_hits=8"},
     {"id": "R20", "title": "1-Hole Anti-Unify & Disaggregated Proof Coverage Manifest", "pass": true, "detail": "holes_1=PASS univ=1,fin=1,oos=1"},
     {"id": "R21", "title": "Deep CarrierBindingSpec operator== & Strict instantiate_schema", "pass": true, "detail": "deep_eq=PASS extra/miss/carrier_rej=PASS"},
-    {"id": "R22", "title": "Cold .lean Certificate Disk Tamper Rejection", "pass": true, "detail": "ok=1 ast_rej=1 sorry_rej=1"}
+    {"id": "R22", "title": "Cold .lean Certificate Disk Tamper Rejection", "pass": true, "detail": "ok=1 ast_rej=1 sorry_rej=1"},
+    {"id": "R23", "title": "P0-01 Irrelevant `n = n := rfl` Rejected in Reverify, Disk Replay & Gate 7", "pass": true, "detail": "rev_rej=1 disk_rej=1 g7_rej=1"},
+    {"id": "R24", "title": "P0-02 Narrow/Spec/Unreg Route Block, Referee Tamper & Runtime OOB", "pass": true, "detail": "oob=1 narrow=1 spec=1 unreg=1 ref_tamper=1"},
+    {"id": "R25", "title": "Metered Lean Budget, RFC 4231 HMAC, Unbacked Export & C0 ELF Worker", "pass": true, "detail": "b603_rej=1 b700_ok=1 rfc4231=1 unbacked=1 c0_elf=1"}
   ],
   "overall_pass": true
 }

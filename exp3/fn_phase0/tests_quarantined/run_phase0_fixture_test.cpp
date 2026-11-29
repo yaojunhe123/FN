@@ -185,29 +185,34 @@ LearnerMechanismState build_exp3_4role_learner_state(uint32_t epoch) {
 FourCertRecord issue_exp3_cert(
     const OrganPayload& o,
     const std::vector<OrganPayload>& organ_table,
+    const std::string& task_spec_id,
     CertSpecKind spec,
-    const std::string& domain_guard,
+    int64_t proved_lo,
+    int64_t proved_hi,
     const std::string& thm,
     EvidenceLevel level,
     uint32_t epoch,
     uint64_t tick_bound,
     const std::vector<std::string>& tags,
     const std::filesystem::path& const_dir,
+    const RefereeTaskSpecRegistry& spec_reg,
     TrustedProofRegistry& reg) {
     ProofSubmissionRequest req;
     req.organ_id = o.id;
     req.organ_table = organ_table;
     req.program = o.ast;
     req.target_ast_sha256 = o.ast_sha256;
+    req.task_spec_id = task_spec_id;
     req.spec_kind = spec;
     req.lean_theorem = thm;
-    req.domain_guard = domain_guard;
+    req.proved_domain_lo = proved_lo;
+    req.proved_domain_hi = proved_hi;
     req.requested_level = level;
     req.issued_epoch = epoch;
     req.max_ticks_bound = tick_bound;
     req.multiset_tags = tags;
     req.constitution_dir = const_dir;
-    return TrustedProofAuthority::verify_and_issue(req, reg);
+    return TrustedProofAuthority::verify_and_issue(req, spec_reg, reg);
 }
 
 struct TestPair {
@@ -251,7 +256,16 @@ int main(int argc, char** argv) {
     vault.record(id_dist, "organ_10002_dist", "Distractor_Sub", "Snapshot_B", canonical_ast_sha256(ast_dist));
     (void)id_dist;
 
+    RefereeTaskSpecRegistry spec_reg;
+    {
+        std::string spec_err;
+        if (!load_track_referee_registry_for_constitution(const_dir, spec_reg, spec_err)) {
+            std::cerr << "[FAIL] Failed to load exp3 held_out_referee specs: " << spec_err << "\n";
+            return 2;
+        }
+    }
     TrustedProofRegistry proof_reg;
+    spec_reg.sync_to_proof_registry(proof_reg);
     std::vector<EvolutionEvent> events;
     auto push_apply = [&](EvolutionEvent ev) {
         ev.seq_no = static_cast<uint32_t>(events.size());
@@ -270,6 +284,7 @@ int main(int argc, char** argv) {
         if (!prev_fng.empty()) cfg.prev_cow_genome_path = prev_fng;
         cfg.events = events;
         cfg.cert_lean_sources = proof_reg.lean_sources();
+        cfg.proof_registry = &proof_reg;
         export_full_snapshot(sandbox / folder, const_dir, snap_st, cfg);
         return snap_st;
     };
@@ -284,9 +299,9 @@ int main(int argc, char** argv) {
     }
     {
         EvolutionEvent ev; ev.event_id = "ev01_cert_10000"; ev.type = EventType::CertAttached; ev.target_id = id_a; ev.stage_name = "snapshot_A_phys";
-        ev.cert = issue_exp3_cert(org_a, state.organs, CertSpecKind::ModM_AffineParametricStep, "ModM 1000000007 parametric step",
+        ev.cert = issue_exp3_cert(org_a, state.organs, "EXP3_TASK1_PHYS_AFFINE_1E9P7", CertSpecKind::ModM_AffineParametricStep, -1000000000LL, 1000000000LL,
                                    "FNTriDomainConstitutional.parametricAffineStep_composes", EvidenceLevel::UniversalDomainProved,
-                                   state.epoch, 32u, {"ModM_1000000007", "R1_ParametricStep"}, const_dir, proof_reg);
+                                   state.epoch, 32u, {"ModM_1000000007", "R1_ParametricStep"}, const_dir, spec_reg, proof_reg);
         push_apply(ev);
     }
     SystemState snap_a = export_stage("snapshot_A_phys", state, s00_dir / "genome.fngenome");
@@ -301,9 +316,9 @@ int main(int argc, char** argv) {
     }
     {
         EvolutionEvent ev; ev.event_id = "ev03_cert_10001"; ev.type = EventType::CertAttached; ev.target_id = id_b; ev.stage_name = "snapshot_B_math";
-        ev.cert = issue_exp3_cert(org_b, state.organs, CertSpecKind::ExactRat_AffineParametricStep, "ExactRat parametric finite conformance",
+        ev.cert = issue_exp3_cert(org_b, state.organs, "EXP3_TASK2_MATH_RAT_FINITE", CertSpecKind::ExactRat_AffineParametricStep, -1000000000LL, 1000000000LL,
                                    "FNTriDomainConstitutional.parametricAffineStep_composes", EvidenceLevel::FiniteConformanceVerified,
-                                   state.epoch, 32u, {"ExactRat", "R1_FiniteConformance"}, const_dir, proof_reg);
+                                   state.epoch, 32u, {"ExactRat", "R1_FiniteConformance"}, const_dir, spec_reg, proof_reg);
         push_apply(ev);
     }
     SystemState snap_b = export_stage("snapshot_B_math", state, sandbox / "snapshot_A_phys" / "genome.fngenome");
@@ -461,9 +476,9 @@ int main(int argc, char** argv) {
     }
     {
         EvolutionEvent ev; ev.event_id = "ev06_cert_compose_10005"; ev.type = EventType::CertAttached; ev.target_id = id_compose; ev.stage_name = "snapshot_C_cf";
-        ev.cert = issue_exp3_cert(org_comp, state.organs, CertSpecKind::AffinePairCompose_Tuple2_R1, "ModM 998244353 semigroup compose",
+        ev.cert = issue_exp3_cert(org_comp, state.organs, "EXP3_TASK3_AFFINE_COMPOSE_998M", CertSpecKind::AffinePairCompose_Tuple2_R1, -1000000000LL, 1000000000LL,
                                    "FNTriDomainConstitutional.affineComposeSchema_assoc_int", EvidenceLevel::UniversalDomainProved,
-                                   state.epoch, 32u, {"R1_AffineCompose"}, const_dir, proof_reg);
+                                   state.epoch, 32u, {"R1_AffineCompose"}, const_dir, spec_reg, proof_reg);
         push_apply(ev);
     }
     {
@@ -484,6 +499,7 @@ int main(int argc, char** argv) {
     pre_cfg.prev_cow_genome_path = sandbox / "snapshot_B_math" / "genome.fngenome";
     pre_cfg.events = events;
     pre_cfg.cert_lean_sources = proof_reg.lean_sources();
+    pre_cfg.proof_registry = &proof_reg;
     export_full_snapshot(sandbox / "fixture_pre", const_dir, fix_pre, pre_cfg);
 
     // Snapshot D (P0-06: Instantiate schema using ipc.winning_binding discovered inside C0 jail, zero hardcoded target literals!)
@@ -505,14 +521,14 @@ int main(int argc, char** argv) {
     }
     {
         EvolutionEvent ev; ev.event_id = "ev10_cert_10003"; ev.type = EventType::CertAttached; ev.target_id = id_target; ev.stage_name = "snapshot_D_unified";
-        ev.cert = issue_exp3_cert(org_tgt, state.organs, CertSpecKind::ModM_AffineParametricStep, "ModM 998244353 jailed AutoMerge_L3 instance",
+        ev.cert = issue_exp3_cert(org_tgt, state.organs, "EXP3_TASK0_CF_TARGET_AFFINE_998M", CertSpecKind::ModM_AffineParametricStep, -1000000000LL, 1000000000LL,
                                    "FNTriDomainConstitutional.parametricAffineStep_composes", EvidenceLevel::UniversalDomainProved,
-                                   state.epoch, 32u, {"R1_ParametricSchema", "ModM_998244353"}, const_dir, proof_reg);
+                                   state.epoch, 32u, {"R1_ParametricSchema", "ModM_998244353"}, const_dir, spec_reg, proof_reg);
         push_apply(ev);
     }
     {
         EvolutionEvent ev; ev.event_id = "ev11_route_10003"; ev.type = EventType::RouteUpdated; ev.target_id = id_target; ev.stage_name = "snapshot_D_unified";
-        ev.route = {0u, static_cast<int32_t>(id_target), 12u};
+        ev.route = {0u, "TRIDOMAIN_CF_TARGET_AFFINE_TASK_0", static_cast<int32_t>(id_target), 12u};
         push_apply(ev);
     }
     {
@@ -528,8 +544,8 @@ int main(int argc, char** argv) {
     AstProgram ast_obs = make_two_body_obs_pipeline_ast(id_pisort, id_qstep);
 
     auto birth_and_cert = [&](uint32_t oid, const std::string& nm, const AstProgram& ast,
-                              const std::vector<uint32_t>& parents, CertSpecKind spec,
-                              const std::string& ev_b, const std::string& ev_c,
+                              const std::vector<uint32_t>& parents, const std::string& task_spec_id, CertSpecKind spec,
+                              uint64_t tick_bound, const std::string& ev_b, const std::string& ev_c,
                               uint32_t prov_id, const std::string& kind) {
         std::string sha = canonical_ast_sha256(ast);
         OrganPayload op{oid, nm, MutStage::Ossified, KnowledgeStatus::CandidateUnverified, TopoKind::QuotientNode, 12u, parents, ast, sha, 0u, 0u, 0u};
@@ -541,18 +557,18 @@ int main(int argc, char** argv) {
         }
         {
             EvolutionEvent ev; ev.event_id = ev_c; ev.type = EventType::CertAttached; ev.target_id = oid; ev.stage_name = "snapshot_D_unified";
-            ev.cert = issue_exp3_cert(op, state.organs, spec, "Nat/Int two-body order quotient",
+            ev.cert = issue_exp3_cert(op, state.organs, task_spec_id, spec, 0, 1000000000LL,
                                        "FNTriDomainConstitutional.twoBodySwapOrderQuotient_commutes",
-                                       EvidenceLevel::UniversalDomainProved, state.epoch, 64u,
-                                       {"R2_NontrivialQuotientWithObsRecovery"}, const_dir, proof_reg);
+                                       EvidenceLevel::UniversalDomainProved, state.epoch, tick_bound,
+                                       {"R2_NontrivialQuotientWithObsRecovery"}, const_dir, spec_reg, proof_reg);
             push_apply(ev);
         }
     };
 
-    birth_and_cert(id_full, "organ_10006_twobody_full", ast_full, {}, CertSpecKind::TwoBodyFullStep_Tuple2_R2, "ev13_birth_full", "ev14_cert_full", 5u, "organ");
-    birth_and_cert(id_pisort, "organ_10007_twobody_pisort", ast_pi, {}, CertSpecKind::TwoBodyPiSort_Tuple2_R2, "ev15_birth_pisort", "ev16_cert_pisort", 6u, "organ");
-    birth_and_cert(id_qstep, "organ_10008_twobody_qstep", ast_qs, {}, CertSpecKind::TwoBodyQuotStep_Tuple2_R2, "ev17_birth_qstep", "ev18_cert_qstep", 7u, "organ");
-    birth_and_cert(id_obs, "organ_10004_twobody_obs", ast_obs, {id_pisort, id_qstep, id_full}, CertSpecKind::TwoBodyObsPipeline_R2, "ev19_birth_obs", "ev20_cert_obs", 8u, "quotient_organ");
+    birth_and_cert(id_full, "organ_10006_twobody_full", ast_full, {}, "EXP3_TASK4_TWOBODY_FULL", CertSpecKind::TwoBodyFullStep_Tuple2_R2, 64u, "ev13_birth_full", "ev14_cert_full", 5u, "organ");
+    birth_and_cert(id_pisort, "organ_10007_twobody_pisort", ast_pi, {}, "EXP3_TASK5_TWOBODY_PISORT", CertSpecKind::TwoBodyPiSort_Tuple2_R2, 64u, "ev15_birth_pisort", "ev16_cert_pisort", 6u, "organ");
+    birth_and_cert(id_qstep, "organ_10008_twobody_qstep", ast_qs, {}, "EXP3_TASK6_TWOBODY_QSTEP", CertSpecKind::TwoBodyQuotStep_Tuple2_R2, 64u, "ev17_birth_qstep", "ev18_cert_qstep", 7u, "organ");
+    birth_and_cert(id_obs, "organ_10004_twobody_obs", ast_obs, {id_pisort, id_qstep, id_full}, "EXP3_TASK7_TWOBODY_OBS_PIPELINE", CertSpecKind::TwoBodyObsPipeline_R2, 128u, "ev19_birth_obs", "ev20_cert_obs", 8u, "quotient_organ");
 
     {
         EvolutionEvent ev; ev.event_id = "ev21_reg_quotient"; ev.type = EventType::QuotientRegistered; ev.target_id = 0u; ev.stage_name = "snapshot_D_unified";
@@ -573,6 +589,7 @@ int main(int argc, char** argv) {
     post_cfg.prev_cow_genome_path = sandbox / "fixture_pre" / "genome.fngenome";
     post_cfg.events = events;
     post_cfg.cert_lean_sources = proof_reg.lean_sources();
+    post_cfg.proof_registry = &proof_reg;
     export_full_snapshot(sandbox / "fixture_post", const_dir, fix_post, post_cfg);
 
     auto d_ab = export_snapshot_diff(sandbox / "snapshot_A_phys", snap_a, sandbox / "snapshot_B_math", snap_b, sandbox / "diff_A_to_B", cbits);

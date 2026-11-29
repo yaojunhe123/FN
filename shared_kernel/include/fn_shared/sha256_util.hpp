@@ -181,6 +181,60 @@ inline std::string sha256_text_hex(const std::string& text) {
     return s.digest_hex();
 }
 
+inline std::array<uint8_t, 32> hmac_sha256_bytes(
+    const void* key, size_t key_len, const uint8_t* msg, size_t msg_len) noexcept {
+    std::array<uint8_t, 64> k_block{};
+    const auto* kp = static_cast<const uint8_t*>(key);
+    if (kp && key_len > 64u) {
+        Sha256 hk;
+        hk.update(kp, key_len);
+        auto kh = hk.digest_bytes();
+        std::memcpy(k_block.data(), kh.data(), kh.size());
+    } else if (kp && key_len > 0u) {
+        std::memcpy(k_block.data(), kp, key_len);
+    }
+    std::array<uint8_t, 64> ipad{};
+    std::array<uint8_t, 64> opad{};
+    for (size_t i = 0u; i < 64u; ++i) {
+        ipad[i] = static_cast<uint8_t>(k_block[i] ^ 0x36u);
+        opad[i] = static_cast<uint8_t>(k_block[i] ^ 0x5Cu);
+    }
+    Sha256 inner;
+    inner.update(ipad.data(), ipad.size());
+    if (msg && msg_len > 0u) inner.update(msg, msg_len);
+    auto inner_dig = inner.digest_bytes();
+
+    Sha256 outer;
+    outer.update(opad.data(), opad.size());
+    outer.update(inner_dig.data(), inner_dig.size());
+    return outer.digest_bytes();
+}
+
+inline std::string hmac_sha256_hex(const void* key, size_t key_len, const std::string& msg) {
+    static constexpr char kHex[] = "0123456789abcdef";
+    auto dig = hmac_sha256_bytes(
+        key, key_len, reinterpret_cast<const uint8_t*>(msg.data()), msg.size());
+    std::string out(64u, '0');
+    for (size_t i = 0u; i < 32u; ++i) {
+        out[i * 2u] = kHex[(dig[i] >> 4) & 0xFu];
+        out[i * 2u + 1u] = kHex[dig[i] & 0xFu];
+    }
+    return out;
+}
+
+inline std::string hmac_sha256_hex(const std::string& key, const std::string& msg) {
+    return hmac_sha256_hex(key.data(), key.size(), msg);
+}
+
+inline uint32_t fnv1a32_str(const std::string& s) noexcept {
+    uint32_t h = 2166136261u;
+    for (unsigned char c : s) {
+        h ^= static_cast<uint32_t>(c);
+        h *= 16777619u;
+    }
+    return h;
+}
+
 inline std::string sha256_file(const std::filesystem::path& p) {
     std::ifstream ifs(p, std::ios::binary);
     if (!ifs) throw std::runtime_error("Cannot open file for sha256: " + p.string());

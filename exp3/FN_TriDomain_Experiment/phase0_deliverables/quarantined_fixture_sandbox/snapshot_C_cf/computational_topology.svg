@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="760" height="240">
 <rect width="100%" height="100%" fill="#fafafa"/>
-<text x="16" y="26" font-family="monospace" font-size="14">snapshot_C_cf | epoch=9 organs=4 L_active=23848b L_arch=0b</text>
+<text x="16" y="26" font-family="monospace" font-size="14">snapshot_C_cf | epoch=9 organs=4 L_active=28252b L_arch=0b</text>
 <rect x="25" y="118" width="110" height="44" rx="6" fill="#2e7d32" fill-opacity="0.15" stroke="#2e7d32"/>
 <text x="35" y="140" font-family="monospace" font-size="11">organ_10000</text>
 <rect x="175" y="118" width="110" height="44" rx="6" fill="#2e7d32" fill-opacity="0.15" stroke="#2e7d32"/>

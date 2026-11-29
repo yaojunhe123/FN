@@ -1,8 +1,8 @@
 {
-  "l_constitution_bits": 319496,
-  "l_active_bits": 33766,
+  "l_constitution_bits": 323792,
+  "l_active_bits": 43011,
   "l_archive_bits": 1618,
-  "l_total_bits": 35384,
+  "l_total_bits": 44629,
   "l_learner_bits": 5690,
   "kraft_roundtrip_ok": true,
   "prefix_free_canary_ok": true

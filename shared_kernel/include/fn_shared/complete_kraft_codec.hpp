@@ -333,6 +333,7 @@ inline void encode_system_state(BitWriter& bw, const SystemState& s) {
     bw.push_nat0(s.routing_table.size());
     for (const auto& re : s.routing_table) {
         bw.push_nat0(re.task_id);
+        bw.push_string(re.task_name);
         bw.push_int64(re.organ_id);
         bw.push_nat0(re.updated_epoch);
     }
@@ -522,6 +523,7 @@ inline SystemState decode_system_state(BitReader& br) {
     for (uint64_t i = 0u; i < nrt; ++i) {
         RoutingEntry re;
         re.task_id = static_cast<uint32_t>(br.read_nat0());
+        re.task_name = br.read_string();
         re.organ_id = static_cast<int32_t>(br.read_int64());
         re.updated_epoch = static_cast<uint32_t>(br.read_nat0());
         s.routing_table[static_cast<size_t>(i)] = re;

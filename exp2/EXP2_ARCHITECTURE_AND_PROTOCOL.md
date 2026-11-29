@@ -1,7 +1,7 @@
 # Experiment 2 (`Phys–Math–Phys` · `FN-PhysX v2.1`) — Phase 0 Architecture & Verification Boundaries
 
 ## 1. Unified Trusted Kernel (`../shared_kernel/`)
-- Shares the single-source-of-truth C++20 VM, `.so` codegen, POSIX `open/pread/pwrite/fsync` append-only CoW `.fngenome` store, 15-section Kraft codec, `replay_state_cli`, `TrustedProofAuthority` CSPRNG HMAC Commit Gate, Live Bare Lean `4.36.0` Gate 7 `.lean` verifier + 4-way negative refutation, **7-test CoW fault injection (`F1..F7` with cross-layer L2/Status/Route desync checks)**, and 10-attack negative sabotage suite.
+- Shares the single-source-of-truth C++20 VM, `.so` codegen, POSIX `open/pread/pwrite/fsync` append-only CoW `.fngenome` store, 15-section Kraft codec, `replay_state_cli`, `TrustedProofAuthority` RFC 2104 CSPRNG HMAC Commit Gate, Live Bare Lean `4.36.0` Gate 7 `.lean` trusted-proposition verifier + 5-way negative refutation (including `P0-01` `n = n := rfl`), `held_out_referee/` task/domain/tick-budget contracts with runtime `TrapOutOfBounds` (`P0-02`), **7-test CoW fault injection (`F1..F7` with cross-layer L2/Status/Route desync checks)**, and 10-attack negative sabotage suite.
 - Gate 7 binds `rot345_preserves_radius_sq` strictly to 2D rotation `(3x - 4y, 4x + 3y)`, `closedTriangularSum_safe_and_exact` to closed/bounded sums, and `modAdd_comm_assoc_bounded` to `ModM` addition, persisting individual `.lean` proof certificates and disaggregated `proof_coverage_manifest.json`.
 - `fixture_post` wires all 4 `LearnerOrganRole`s (`DiagnosticFeatureExtractor`, `?H0` `SubtermGeneratorMacro`, `PruningFilter`, `CandidateScoringPolicy`) via `LearnerTopologyEdge`s with severed-topology causality checks in Gate 4.
 

@@ -1,8 +1,9 @@
 {
   "per_organ": [
-    {"organ_id": 10000, "name": "organ_10000", "carrier": "ModM", "dsl_tier": "Core11", "poly_schema": false, "knowledge": "Verified", "evidence_level": "UniversalDomainProved", "cert_id": "cert_org10000_e590a240db4a"},
-    {"organ_id": 10001, "name": "organ_10001", "carrier": "ExactRat", "dsl_tier": "Core11", "poly_schema": false, "knowledge": "ActiveWithBoundary", "evidence_level": "FiniteConformanceVerified", "cert_id": "cert_org10001_20821d23de1d"}
+    {"organ_id": 10000, "name": "organ_10000", "carrier": "ModM", "dsl_tier": "Core11", "poly_schema": false, "knowledge": "Verified", "evidence_level": "UniversalDomainProved", "authority_verified": true, "cpp_diff_verified": true, "spec_sha256": "8f90a009ed7021088ac8d81629d7ffc2c1bea68fc97ee5fb77738b7348694adc", "semantics_sha16": "90b5c4c29e899dd9", "domain_lo": -1000000000, "domain_hi": 1000000000, "max_ticks_bound": 32, "cert_id": "cert_org10000_e590a240db4a"},
+    {"organ_id": 10001, "name": "organ_10001", "carrier": "ExactRat", "dsl_tier": "Core11", "poly_schema": false, "knowledge": "ActiveWithBoundary", "evidence_level": "FiniteConformanceVerified", "authority_verified": true, "cpp_diff_verified": true, "spec_sha256": "f08c377f33825f9aee0ccdd9b4d7e1b95427b418ae18081971d66213daf6e0b2", "semantics_sha16": "90b5c4c29e899dd9", "domain_lo": -1000000000, "domain_hi": 1000000000, "max_ticks_bound": 32, "cert_id": "cert_org10001_20821d23de1d"}
   ],
+  "authority_backed": true,
   "total_organs": 2,
   "universal_lean_proved_count": 1,
   "finite_conformance_count": 1,

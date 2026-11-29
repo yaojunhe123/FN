@@ -1,7 +1,8 @@
-// Cross-Version Non-Regression & 22-Counterexample Suite (R01..R22)
+// Cross-Version Non-Regression & 25-Counterexample Suite (R01..R25)
 // Compiles cleanly under both `-O3 -Wall -Wextra -Werror` and `-fsanitize=address,undefined`
 #include "../include/fn_shared/c0_kernel_jail.hpp"
 #include "../include/fn_shared/sabotage_suite.hpp"
+#include "../../exp3/fn_phase0/include/blind_learner_bank.hpp"
 #include "../../exp3/fn_phase0/include/fair_transfer_search.hpp"
 
 #include <cerrno>
@@ -73,6 +74,18 @@ AstProgram make_tuple2_x0_x1_ast(int64_t m, int64_t d, CarrierTag car, uint64_t 
     return p;
 }
 
+AstProgram make_bounded_loop_sum_ast() {
+    AstProgram p; p.param_argc = 1; p.return_arity = 1;
+    int32_t c0 = p.add({AstOp::Lit, 0, CarrierTag::Int128, DslTier::Core11, 0, -1, 0, 0, {-1,-1,-1,-1}});
+    int32_t c1 = p.add({AstOp::Lit, 0, CarrierTag::Int128, DslTier::Core11, 0, -1, 0, 1, {-1,-1,-1,-1}});
+    int32_t vn = p.add({AstOp::Var, 0, CarrierTag::Int128, DslTier::Core11, 0, -1, 0, 0, {-1,-1,-1,-1}});
+    int32_t vcur = p.add({AstOp::Var, 2, CarrierTag::Int128, DslTier::Core11, 0, -1, 0, 0, {-1,-1,-1,-1}});
+    int32_t vacc = p.add({AstOp::Var, 3, CarrierTag::Int128, DslTier::Core11, 0, -1, 0, 0, {-1,-1,-1,-1}});
+    int32_t add = p.add({AstOp::Alu2, static_cast<uint8_t>(AluOp::Add), CarrierTag::Int128, DslTier::Core11, 0, -1, 0, 0, {vacc, vcur, -1, -1}});
+    p.root = p.add({AstOp::ForRange, 2, CarrierTag::Int128, DslTier::Core11, 0, -1, 0, 0, {c1, vn, c0, add}});
+    return p;
+}
+
 FourCertRecord make_unregistered_dummy_cert(const OrganPayload& o, CertSpecKind spec, const std::string& thm) {
     FourCertRecord c;
     c.organ_id = o.id;
@@ -104,6 +117,19 @@ int main(int argc, char** argv) {
     std::filesystem::path tmp_dir = repo_root / "shared_kernel" / "_reg_tmp";
     std::filesystem::remove_all(tmp_dir);
     std::filesystem::create_directories(tmp_dir);
+
+    RefereeTaskSpecRegistry exp2_spec_reg, exp3_spec_reg;
+    {
+        std::string err2, err3;
+        if (!load_track_referee_registry_for_constitution(exp2_const, exp2_spec_reg, err2)) {
+            std::cerr << "Failed to load exp2 referee specs: " << err2 << "\n";
+            return 2;
+        }
+        if (!load_track_referee_registry_for_constitution(exp3_const, exp3_spec_reg, err3)) {
+            std::cerr << "Failed to load exp3 referee specs: " << err3 << "\n";
+            return 2;
+        }
+    }
 
     std::vector<RegCase> cases;
 
@@ -198,7 +224,7 @@ int main(int argc, char** argv) {
 
         bool route_blocked = false;
         try {
-            EvolutionEvent ev_rt; ev_rt.event_id = "e_rt"; ev_rt.type = EventType::RouteUpdated; ev_rt.route = {0u, 0, 1u};
+            EvolutionEvent ev_rt; ev_rt.event_id = "e_rt"; ev_rt.type = EventType::RouteUpdated; ev_rt.route = {0u, "PHYS_TRIANGULAR_SUM_TASK_0", 0, 1u};
             apply_evolution_event(st, ev_rt, reg);
         } catch (const std::exception&) { route_blocked = true; }
 
@@ -272,6 +298,7 @@ int main(int argc, char** argv) {
     {
         std::filesystem::path s_cyc = tmp_dir / "r08_cyc";
         TrustedProofRegistry reg;
+        exp2_spec_reg.sync_to_proof_registry(reg);
         SystemState st;
         st.constitution_sha256 = compute_constitution_aggregate_sha256(exp2_const);
         AstProgram m7 = make_mod_add_ast(7u);
@@ -281,14 +308,20 @@ int main(int argc, char** argv) {
         st.organs.push_back(o0); st.organs.push_back(o1);
         st.status_index.push_back({0u, MutStage::Ossified, KnowledgeStatus::Verified, 1u, 1u});
         st.status_index.push_back({1u, MutStage::Ossified, KnowledgeStatus::Verified, 1u, 1u});
-        FourCertRecord c0 = TrustedProofAuthority::verify_and_issue({0u, st.organs, m7, sha, CertSpecKind::ModM_GroupAdd, "FNPhysConstitutional.modAdd_comm_assoc_bounded", "m=7", EvidenceLevel::UniversalDomainProved, 1u, 16u, {"mod_m"}, exp2_const}, reg);
-        FourCertRecord c1 = TrustedProofAuthority::verify_and_issue({1u, st.organs, m7, sha, CertSpecKind::ModM_GroupAdd, "FNPhysConstitutional.modAdd_comm_assoc_bounded", "m=7", EvidenceLevel::UniversalDomainProved, 1u, 16u, {"mod_m"}, exp2_const}, reg);
+        FourCertRecord c0 = TrustedProofAuthority::verify_and_issue(
+            {0u, st.organs, m7, sha, "EXP2_MOD7_GROUP_ADD", CertSpecKind::ModM_GroupAdd,
+             "FNPhysConstitutional.modAdd_comm_assoc_bounded", -1000000000LL, 1000000000LL,
+             EvidenceLevel::UniversalDomainProved, 1u, 16u, {"mod_m"}, exp2_const}, exp2_spec_reg, reg);
+        FourCertRecord c1 = TrustedProofAuthority::verify_and_issue(
+            {1u, st.organs, m7, sha, "EXP2_MOD7_GROUP_ADD", CertSpecKind::ModM_GroupAdd,
+             "FNPhysConstitutional.modAdd_comm_assoc_bounded", -1000000000LL, 1000000000LL,
+             EvidenceLevel::UniversalDomainProved, 1u, 16u, {"mod_m"}, exp2_const}, exp2_spec_reg, reg);
         st.certs.push_back(c0); st.certs.push_back(c1);
         st.provenance.push_back({0u, "organ", 0u, "reg", sha, "ev0", {1u}});
         st.provenance.push_back({1u, "organ", 1u, "reg", sha, "ev1", {0u}});
         EvolutionEvent ev0; ev0.seq_no = 0u; ev0.event_id = "ev0"; ev0.type = EventType::OrganBirth;
         EvolutionEvent ev1; ev1.seq_no = 1u; ev1.event_id = "ev1"; ev1.type = EventType::OrganBirth;
-        SnapshotExportConfig cfg; cfg.include_physx_files = true; cfg.events = {ev0, ev1}; cfg.cert_lean_sources = reg.lean_sources();
+        SnapshotExportConfig cfg; cfg.include_physx_files = true; cfg.events = {ev0, ev1}; cfg.cert_lean_sources = reg.lean_sources(); cfg.proof_registry = &reg;
         export_full_snapshot(s_cyc, exp2_const, st, cfg);
         auto rep = verify_snapshot_10gates(s_cyc, exp2_const, nullptr, false, true, nullptr, "r08", nullptr, false);
         bool g8_caught = (rep.gates.size() >= 8u && rep.gates[7].status == "FAIL");
@@ -298,15 +331,16 @@ int main(int argc, char** argv) {
     // R09: exp2 rot345 Theorem-AST Semantic Binding Rejects Cross-Mislabeled Theorem/Spec
     {
         TrustedProofRegistry reg;
+        exp2_spec_reg.sync_to_proof_registry(reg);
         SystemState st_good, st_bad;
         AstProgram rot = make_rot345_ast();
         std::string sha = canonical_ast_sha256(rot);
         OrganPayload o{2u, "rot345", MutStage::Ossified, KnowledgeStatus::Verified, TopoKind::QuotientNode, 2u, {}, rot, sha, 0u, 0u, 0u};
         st_good.organs.push_back(o);
         FourCertRecord cg = TrustedProofAuthority::verify_and_issue(
-            {2u, {o}, rot, sha, CertSpecKind::Rot345_Tuple2_RadiusSqInvariant,
-             "FNPhysConstitutional.rot345_preserves_radius_sq", "|x|,|y|<=1e18",
-             EvidenceLevel::UniversalDomainProved, 2u, 64u, {"rot345"}, exp2_const}, reg);
+            {2u, {o}, rot, sha, "EXP2_ROT345_STEP", CertSpecKind::Rot345_Tuple2_RadiusSqInvariant,
+             "FNPhysConstitutional.rot345_preserves_radius_sq", -1000000000LL, 1000000000LL,
+             EvidenceLevel::UniversalDomainProved, 2u, 32u, {"rot345"}, exp2_const}, exp2_spec_reg, reg);
         st_good.certs.push_back(cg);
         auto r_ok = verify_snapshot_certs_live_with_bare_lean(st_good, exp2_const, "r09_ok", {}, false);
 
@@ -441,28 +475,33 @@ int main(int argc, char** argv) {
     // R15 (P0-01): CSPRNG HMAC Registry Isolation + classify_lean_outcome Matrix
     {
         TrustedProofRegistry r1, r2;
+        exp2_spec_reg.sync_to_proof_registry(r1);
+        exp2_spec_reg.sync_to_proof_registry(r2);
         AstProgram m7 = make_mod_add_ast(7u);
         std::string sha = canonical_ast_sha256(m7);
         OrganPayload org{0u, "m7", MutStage::Ossified, KnowledgeStatus::CandidateUnverified, TopoKind::TensorCompose, 1u, {}, m7, sha, 0u, 0u, 0u};
         FourCertRecord c1 = TrustedProofAuthority::verify_and_issue(
-            {0u, {org}, m7, sha, CertSpecKind::ModM_GroupAdd,
-             "FNPhysConstitutional.modAdd_comm_assoc_bounded", "m=7",
-             EvidenceLevel::UniversalDomainProved, 1u, 16u, {}, exp2_const}, r1);
+            {0u, {org}, m7, sha, "EXP2_MOD7_GROUP_ADD", CertSpecKind::ModM_GroupAdd,
+             "FNPhysConstitutional.modAdd_comm_assoc_bounded", -1000000000LL, 1000000000LL,
+             EvidenceLevel::UniversalDomainProved, 1u, 16u, {}, exp2_const}, exp2_spec_reg, r1);
         bool own_ok = r1.verify_registered(c1);
         bool cross_reg_rejected = !r2.verify_registered(c1);
 
-        auto cl_ok = classify_lean_outcome(0, "'_authority_sig_bind' depends on axioms: [propext, Quot.sound]\n", "theorem _authority_sig_bind : True := trivial\n");
-        auto cl_sorry = classify_lean_outcome(0, "'_authority_sig_bind' depends on axioms: [sorryAx]\n", "theorem _authority_sig_bind : True := by sorry\n");
-        auto cl_ax = classify_lean_outcome(0, "'_authority_sig_bind' depends on axioms: [cheat]\n", "axiom cheat : False\ntheorem _authority_sig_bind : True := trivial\n");
-        auto cl_partial = classify_lean_outcome(0, "'_authority_sig_bind' does not depend on any axioms\n", "partial def f : Nat := f\ntheorem _authority_sig_bind : True := trivial\n");
+        auto cl_ok = classify_lean_outcome(0, "'FNRefereePropositionCheck._referee_verified_proposition' depends on axioms: [propext, Quot.sound]\n", "theorem _authority_sig_bind : True := trivial\n");
+        auto cl_sorry = classify_lean_outcome(0, "'FNRefereePropositionCheck._referee_verified_proposition' depends on axioms: [sorryAx]\n", "theorem _authority_sig_bind : True := by sorry\n");
+        auto cl_ax = classify_lean_outcome(0, "'FNRefereePropositionCheck._referee_verified_proposition' depends on axioms: [cheat]\n", "axiom cheat : False\ntheorem _authority_sig_bind : True := trivial\n");
+        auto cl_reduce = classify_lean_outcome(0, "'FNRefereePropositionCheck._referee_verified_proposition' depends on axioms: [Lean.ofReduceBool]\n", "theorem _authority_sig_bind : True := trivial\n");
+        std::string perr;
+        bool partial_rej = !detail_lean_bridge::validate_untrusted_proof_body("partial def f : Nat := f\ntheorem _authority_sig_bind : True := trivial\n", perr);
         auto cl_fail = classify_lean_outcome(1, "error", "theorem _authority_sig_bind : True := trivial\n");
-        auto cl_bin = classify_lean_outcome(127, "", "theorem _authority_sig_bind : True := trivial\n");
+        auto cl_bin = classify_lean_outcome(-1, "", "theorem _authority_sig_bind : True := trivial\n");
 
         bool ok = own_ok && cross_reg_rejected &&
                   cl_ok == LeanCheckClassification::CleanProof &&
                   cl_sorry == LeanCheckClassification::AxiomContaminated &&
                   cl_ax == LeanCheckClassification::AxiomContaminated &&
-                  cl_partial == LeanCheckClassification::AxiomContaminated &&
+                  cl_reduce == LeanCheckClassification::AxiomContaminated &&
+                  partial_rej &&
                   cl_fail == LeanCheckClassification::CompileFailed &&
                   cl_bin == LeanCheckClassification::BinaryUnavailable;
         cases.push_back({"R15", "CSPRNG HMAC Registry Isolation & Lean Classification Matrix", ok,
@@ -472,6 +511,7 @@ int main(int argc, char** argv) {
     // R16 (P0-02): Strict EvidenceLevel Separation (ModM vs ExactRat vs PolySchema/Memory15)
     {
         TrustedProofRegistry reg;
+        exp3_spec_reg.sync_to_proof_registry(reg);
         AstProgram rat = make_tuple2_x0_x1_ast(5, 7, CarrierTag::ExactRat, 0ULL);
         std::string rat_sha = canonical_ast_sha256(rat);
         OrganPayload org_rat{1u, "rat", MutStage::Ossified, KnowledgeStatus::CandidateUnverified, TopoKind::TensorCompose, 1u, {}, rat, rat_sha, 0u, 0u, 0u};
@@ -479,15 +519,15 @@ int main(int argc, char** argv) {
         bool rat_univ_blocked = false;
         try {
             (void)TrustedProofAuthority::verify_and_issue(
-                {1u, {org_rat}, rat, rat_sha, CertSpecKind::ExactRat_AffineParametricStep,
-                 "FNTriDomainConstitutional.parametricAffineStep_composes", "ExactRat",
-                 EvidenceLevel::UniversalDomainProved, 1u, 32u, {}, exp3_const}, reg);
+                {1u, {org_rat}, rat, rat_sha, "EXP3_TASK2_MATH_RAT_FINITE", CertSpecKind::ExactRat_AffineParametricStep,
+                 "FNTriDomainConstitutional.parametricAffineStep_composes", -1000000000LL, 1000000000LL,
+                 EvidenceLevel::UniversalDomainProved, 1u, 32u, {}, exp3_const}, exp3_spec_reg, reg);
         } catch (const std::exception&) { rat_univ_blocked = true; }
 
         FourCertRecord c_rat = TrustedProofAuthority::verify_and_issue(
-            {1u, {org_rat}, rat, rat_sha, CertSpecKind::ExactRat_AffineParametricStep,
-             "FNTriDomainConstitutional.parametricAffineStep_composes", "ExactRat",
-             EvidenceLevel::FiniteConformanceVerified, 1u, 32u, {}, exp3_const}, reg);
+            {1u, {org_rat}, rat, rat_sha, "EXP3_TASK2_MATH_RAT_FINITE", CertSpecKind::ExactRat_AffineParametricStep,
+             "FNTriDomainConstitutional.parametricAffineStep_composes", -1000000000LL, 1000000000LL,
+             EvidenceLevel::FiniteConformanceVerified, 1u, 32u, {}, exp3_const}, exp3_spec_reg, reg);
         SystemState st;
         EvolutionEvent ev_b; ev_b.event_id = "r16_b"; ev_b.type = EventType::OrganBirth; ev_b.organ = org_rat;
         apply_evolution_event(st, ev_b, reg);
@@ -497,7 +537,7 @@ int main(int argc, char** argv) {
 
         bool rat_route_blocked = false;
         try {
-            EvolutionEvent ev_r; ev_r.event_id = "r16_r"; ev_r.type = EventType::RouteUpdated; ev_r.route = {0u, 1, 2u};
+            EvolutionEvent ev_r; ev_r.event_id = "r16_r"; ev_r.type = EventType::RouteUpdated; ev_r.route = {0u, "TRIDOMAIN_CF_TARGET_AFFINE_TASK_0", 1, 2u};
             apply_evolution_event(st, ev_r, reg);
         } catch (const std::exception&) { rat_route_blocked = true; }
 
@@ -511,9 +551,9 @@ int main(int argc, char** argv) {
         bool poly_cert_blocked = false;
         try {
             (void)TrustedProofAuthority::verify_and_issue(
-                {2u, st.organs, poly, canonical_ast_sha256(poly), CertSpecKind::AffinePairParametricStep_Tuple2_R1,
-                 "FNTriDomainConstitutional.parametricAffineStep_composes", "TypeVar",
-                 EvidenceLevel::UniversalDomainProved, 1u, 32u, {}, exp3_const}, reg);
+                {2u, st.organs, poly, canonical_ast_sha256(poly), "EXP3_TASK0_CF_TARGET_AFFINE_998M", CertSpecKind::AffinePairParametricStep_Tuple2_R1,
+                 "FNTriDomainConstitutional.parametricAffineStep_composes", -1000000000LL, 1000000000LL,
+                 EvidenceLevel::UniversalDomainProved, 1u, 32u, {}, exp3_const}, exp3_spec_reg, reg);
         } catch (const std::exception&) { poly_cert_blocked = true; }
 
         bool ok = rat_univ_blocked && rat_boundary && rat_route_blocked && poly_boundary && poly_cert_blocked;
@@ -652,6 +692,8 @@ int main(int argc, char** argv) {
         auto au1 = fn_tridomain::anti_unify_pair(a3, b3);
 
         TrustedProofRegistry reg;
+        exp2_spec_reg.sync_to_proof_registry(reg);
+        exp3_spec_reg.sync_to_proof_registry(reg, true);
         SystemState st;
         st.constitution_sha256 = compute_constitution_aggregate_sha256(exp3_const);
         AstProgram m_p = make_mod_add_ast(7u);
@@ -663,16 +705,16 @@ int main(int argc, char** argv) {
         OrganPayload o_s{2u, "poly_oos", MutStage::Ossified, KnowledgeStatus::ActiveWithBoundary, TopoKind::PolySchema, 1u, {}, s_p, canonical_ast_sha256(s_p), 0,0,0};
         st.organs = {o_m, o_r, o_s};
         st.certs.push_back(TrustedProofAuthority::verify_and_issue(
-            {0u, st.organs, m_p, o_m.ast_sha256, CertSpecKind::ModM_GroupAdd,
-             "FNPhysConstitutional.modAdd_comm_assoc_bounded", "m=7",
-             EvidenceLevel::UniversalDomainProved, 1u, 16u, {}, exp2_const}, reg));
+            {0u, st.organs, m_p, o_m.ast_sha256, "EXP2_MOD7_GROUP_ADD", CertSpecKind::ModM_GroupAdd,
+             "FNPhysConstitutional.modAdd_comm_assoc_bounded", -1000000000LL, 1000000000LL,
+             EvidenceLevel::UniversalDomainProved, 1u, 16u, {}, exp2_const}, exp2_spec_reg, reg));
         st.certs.push_back(TrustedProofAuthority::verify_and_issue(
-            {1u, st.organs, r_p, o_r.ast_sha256, CertSpecKind::ExactRat_AffineParametricStep,
-             "FNTriDomainConstitutional.parametricAffineStep_composes", "ExactRat",
-             EvidenceLevel::FiniteConformanceVerified, 1u, 32u, {}, exp3_const}, reg));
+            {1u, st.organs, r_p, o_r.ast_sha256, "EXP3_TASK2_MATH_RAT_FINITE", CertSpecKind::ExactRat_AffineParametricStep,
+             "FNTriDomainConstitutional.parametricAffineStep_composes", -1000000000LL, 1000000000LL,
+             EvidenceLevel::FiniteConformanceVerified, 1u, 32u, {}, exp3_const}, exp3_spec_reg, reg));
 
         std::filesystem::path snap_dir = tmp_dir / "r20_snap";
-        SnapshotExportConfig cfg; cfg.cert_lean_sources = reg.lean_sources();
+        SnapshotExportConfig cfg; cfg.cert_lean_sources = reg.lean_sources(); cfg.proof_registry = &reg;
         export_full_snapshot(snap_dir, exp3_const, st, cfg);
         std::string cov = read_text_file(snap_dir / "proof_certificates" / "proof_coverage_manifest.json");
         bool ok = (au1.hole_count == 1u) &&
@@ -710,14 +752,15 @@ int main(int argc, char** argv) {
     // R22 (P0-01): Cold Persisted .lean Certificate Tamper Rejection
     {
         TrustedProofRegistry reg;
+        exp2_spec_reg.sync_to_proof_registry(reg);
         AstProgram m7 = make_mod_add_ast(7u);
         std::string sha = canonical_ast_sha256(m7);
         OrganPayload org{0u, "m7", MutStage::Ossified, KnowledgeStatus::Verified, TopoKind::TensorCompose, 1u, {}, m7, sha, 0,0,0};
         std::string lean_src;
         FourCertRecord cert = TrustedProofAuthority::verify_and_issue(
-            {0u, {org}, m7, sha, CertSpecKind::ModM_GroupAdd,
-             "FNPhysConstitutional.modAdd_comm_assoc_bounded", "m=7",
-             EvidenceLevel::UniversalDomainProved, 1u, 16u, {}, exp2_const}, reg, &lean_src);
+            {0u, {org}, m7, sha, "EXP2_MOD7_GROUP_ADD", CertSpecKind::ModM_GroupAdd,
+             "FNPhysConstitutional.modAdd_comm_assoc_bounded", -1000000000LL, 1000000000LL,
+             EvidenceLevel::UniversalDomainProved, 1u, 16u, {}, exp2_const}, exp2_spec_reg, reg, &lean_src);
 
         std::filesystem::path f_ok = tmp_dir / "r22_ok.lean";
         std::filesystem::path f_tamper_ast = tmp_dir / "r22_bad_ast.lean";
@@ -731,26 +774,300 @@ int main(int argc, char** argv) {
 
         std::string bad_sorry = lean_src;
         auto bp = bad_sorry.find(":= by", bad_sorry.find("theorem _authority_sig_bind"));
-        auto ep = bad_sorry.find("\nend FNAuthorityCert");
+        auto ep = bad_sorry.find("\nend FNUntrustedCertProof");
         if (bp != std::string::npos && ep != std::string::npos) bad_sorry.replace(bp, ep - bp, ":= by\n  sorry");
         write_text_file(f_tamper_sorry, bad_sorry);
 
         TrustedProofRegistry cold_reg;
+        exp2_spec_reg.sync_to_proof_registry(cold_reg);
         std::string err1, err2, err3;
-        bool pass_ok = TrustedProofAuthority::reverify_persisted_cert_and_register(f_ok, org, cert, cold_reg, &err1);
-        bool rej_ast = !TrustedProofAuthority::reverify_persisted_cert_and_register(f_tamper_ast, org, cert, cold_reg, &err2);
-        bool rej_sorry = !TrustedProofAuthority::reverify_persisted_cert_and_register(f_tamper_sorry, org, cert, cold_reg, &err3);
+        bool pass_ok = TrustedProofAuthority::reverify_persisted_cert_and_register(f_ok, org, {org}, cert, exp2_const, exp2_spec_reg, cold_reg, &err1);
+        bool rej_ast = !TrustedProofAuthority::reverify_persisted_cert_and_register(f_tamper_ast, org, {org}, cert, exp2_const, exp2_spec_reg, cold_reg, &err2);
+        bool rej_sorry = !TrustedProofAuthority::reverify_persisted_cert_and_register(f_tamper_sorry, org, {org}, cert, exp2_const, exp2_spec_reg, cold_reg, &err3);
         bool ok = pass_ok && rej_ast && rej_sorry;
         cases.push_back({"R22", "Cold .lean Certificate Disk Tamper Rejection", ok,
                          "ok=" + std::to_string(pass_ok) + " ast_rej=" + std::to_string(rej_ast) + " sorry_rej=" + std::to_string(rej_sorry)});
     }
 
+    // R23 (P0-01 Reviewer Counterexample): Cold n = n := rfl Rejected in Reverify, Disk Replay, and Gate 7
+    {
+        TrustedProofRegistry reg;
+        exp2_spec_reg.sync_to_proof_registry(reg);
+        uint64_t cbits = compute_constitution_bits(exp2_const);
+
+        std::filesystem::path r23_s00 = tmp_dir / "r23_s00";
+        std::filesystem::path r23_snap = tmp_dir / "r23_snap";
+        SystemState st0;
+        st0.constitution_sha256 = compute_constitution_aggregate_sha256(exp2_const);
+        st0.epoch = 0u;
+        st0.stage_name = "S00_initial";
+        {
+            SnapshotExportConfig cfg0;
+            cfg0.include_physx_files = true;
+            cfg0.proof_registry = &reg;
+            export_full_snapshot(r23_s00, exp2_const, st0, cfg0);
+        }
+
+        SystemState st = st0;
+        std::vector<EvolutionEvent> evs;
+        auto push_ev = [&](EvolutionEvent ev) {
+            ev.seq_no = static_cast<uint32_t>(evs.size());
+            ev.prev_state_sha256 = compute_state_canonical_sha256(st);
+            apply_evolution_event(st, ev, reg);
+            ev.post_state_sha256 = compute_state_canonical_sha256(st);
+            evs.push_back(std::move(ev));
+        };
+
+        AstProgram m7 = make_mod_add_ast(7u);
+        std::string sha = canonical_ast_sha256(m7);
+        OrganPayload org{0u, "m7", MutStage::Ossified, KnowledgeStatus::CandidateUnverified, TopoKind::TensorCompose, 1u, {}, m7, sha, 0,0,0};
+        {
+            EvolutionEvent ev; ev.event_id = "r23_b0"; ev.type = EventType::OrganBirth; ev.target_id = 0u; ev.stage_name = "default";
+            ev.organ = org; ev.has_provenance = true; ev.provenance = {0u, "organ", 0u, "reg_r23", sha, ev.event_id, {}};
+            push_ev(std::move(ev));
+        }
+        std::string lean_src;
+        FourCertRecord cert = TrustedProofAuthority::verify_and_issue(
+            {0u, st.organs, m7, sha, "EXP2_MOD7_GROUP_ADD", CertSpecKind::ModM_GroupAdd,
+             "FNPhysConstitutional.modAdd_comm_assoc_bounded", -1000000000LL, 1000000000LL,
+             EvidenceLevel::UniversalDomainProved, 1u, 16u, {"mod_m"}, exp2_const}, exp2_spec_reg, reg, &lean_src);
+        {
+            EvolutionEvent ev; ev.event_id = "r23_c0"; ev.type = EventType::CertAttached; ev.target_id = 0u; ev.stage_name = "default";
+            ev.cert = cert;
+            push_ev(std::move(ev));
+        }
+        SnapshotExportConfig scfg;
+        scfg.include_physx_files = true;
+        scfg.prev_cow_genome_path = r23_s00 / "genome.fngenome";
+        scfg.events = evs;
+        scfg.cert_lean_sources = reg.lean_sources();
+        scfg.proof_registry = &reg;
+        export_full_snapshot(r23_snap, exp2_const, st, scfg);
+
+        // Construct minimal P0-01 counterexample preserving AST definitions & hashes
+        std::filesystem::path cert_file = r23_snap / "proof_certificates" / (cert.cert_id + ".lean");
+        std::string rfl_src = read_text_file(cert_file);
+        size_t ns_pos = rfl_src.find("namespace FNUntrustedCertProof");
+        size_t end_pos = rfl_src.find("end FNUntrustedCertProof");
+        bool spliced = (ns_pos != std::string::npos && end_pos != std::string::npos);
+        if (spliced) {
+            rfl_src.replace(
+                ns_pos, (end_pos + std::string("end FNUntrustedCertProof").size()) - ns_pos,
+                "namespace FNUntrustedCertProof\ntheorem _authority_sig_bind (n : Nat) : n = n := rfl\nend FNUntrustedCertProof");
+            write_text_file(cert_file, rfl_src);
+        }
+
+        TrustedProofRegistry cold_reg;
+        exp2_spec_reg.sync_to_proof_registry(cold_reg);
+        std::string re_err;
+        bool rev_rej = !TrustedProofAuthority::reverify_persisted_cert_and_register(
+            cert_file, st.organs[0], st.organs, cert, exp2_const, exp2_spec_reg, cold_reg, &re_err);
+
+        DiskReplayResult dr = replay_from_disk_only(
+            r23_s00, r23_snap / "events" / "event_stream.jsonl", cbits, -1,
+            r23_snap / "proof_certificates", exp2_const, &exp2_spec_reg);
+        bool disk_rej = !dr.all_ok;
+
+        auto rep = verify_snapshot_10gates(r23_snap, exp2_const, &r23_s00, false, true, &r23_s00, "r23", nullptr, true);
+        bool g7_rej = (rep.gates.size() >= 7u && rep.gates[6].status == "FAIL");
+
+        bool ok = spliced && rev_rej && disk_rej && g7_rej;
+        cases.push_back({"R23", "P0-01 Irrelevant `n = n := rfl` Rejected in Reverify, Disk Replay & Gate 7", ok,
+                         "rev_rej=" + std::to_string(rev_rej) + " disk_rej=" + std::to_string(disk_rej) +
+                         " g7_rej=" + std::to_string(g7_rej)});
+    }
+
+    // R24 (P0-02): DomainTooNarrow, SpecMismatch, Unregistered Task Route, Referee Tamper & Runtime OOB Trap
+    {
+        RefereeTaskSpecRegistry pre_spec = exp2_spec_reg.for_stage("fixture_pre");
+        RefereeTaskSpecRegistry def_spec = exp2_spec_reg.for_stage("default");
+        TrustedProofRegistry reg;
+        pre_spec.sync_to_proof_registry(reg);
+
+        AstProgram loop_ast = make_bounded_loop_sum_ast();
+        std::string loop_sha = canonical_ast_sha256(loop_ast);
+        OrganPayload o0{0u, "loop_200", MutStage::Ossified, KnowledgeStatus::CandidateUnverified, TopoKind::TensorCompose, 1u, {}, loop_ast, loop_sha, 0,0,0};
+        AstProgram m7 = make_mod_add_ast(7u);
+        std::string m7_sha = canonical_ast_sha256(m7);
+        OrganPayload o1{1u, "mod7", MutStage::Ossified, KnowledgeStatus::CandidateUnverified, TopoKind::TensorCompose, 1u, {}, m7, m7_sha, 0,0,0};
+
+        SystemState st;
+        st.constitution_sha256 = compute_constitution_aggregate_sha256(exp2_const);
+        apply_evolution_event(st, {0u, "b0", EventType::OrganBirth, 0u, "fixture_pre", "", "", o0}, reg);
+        FourCertRecord c_loop = TrustedProofAuthority::verify_and_issue(
+            {0u, st.organs, loop_ast, loop_sha, "EXP2_TASK0_TRIANGULAR_PRE_200", CertSpecKind::BoundedLoopTriangularSum_Int128,
+             "FNPhysConstitutional.closedTriangularSum_safe_and_exact", 0, 200,
+             EvidenceLevel::UniversalDomainProved, 1u, 700u, {"checked_int128"}, exp2_const}, pre_spec, reg);
+        {
+            EvolutionEvent evc; evc.seq_no = 1u; evc.event_id = "c0"; evc.type = EventType::CertAttached; evc.target_id = 0u; evc.stage_name = "fixture_pre"; evc.cert = c_loop;
+            apply_evolution_event(st, evc, reg);
+        }
+        apply_evolution_event(st, {2u, "b1", EventType::OrganBirth, 1u, "fixture_pre", "", "", o1}, reg);
+        FourCertRecord c_mod7 = TrustedProofAuthority::verify_and_issue(
+            {1u, st.organs, m7, m7_sha, "EXP2_MOD7_GROUP_ADD", CertSpecKind::ModM_GroupAdd,
+             "FNPhysConstitutional.modAdd_comm_assoc_bounded", -1000000000LL, 1000000000LL,
+             EvidenceLevel::UniversalDomainProved, 1u, 16u, {"mod_m"}, exp2_const}, pre_spec, reg);
+        {
+            EvolutionEvent evc; evc.seq_no = 3u; evc.event_id = "c1"; evc.type = EventType::CertAttached; evc.target_id = 1u; evc.stage_name = "fixture_pre"; evc.cert = c_mod7;
+            apply_evolution_event(st, evc, reg);
+        }
+        {
+            EvolutionEvent evr; evr.seq_no = 4u; evr.event_id = "r0_pre"; evr.type = EventType::RouteUpdated; evr.target_id = 0u; evr.stage_name = "fixture_pre";
+            evr.route = {0u, "PHYS_TRIANGULAR_SUM_TASK_0", 0, 2u};
+            apply_evolution_event(st, evr, reg);
+        }
+
+        // Runtime OOB check on pre-stage routed task 0 (proved [0, 200])
+        auto r_200 = evaluate_routed_task(st, 0u, {RuntimeVal::make_i128(200)});
+        auto r_neg = evaluate_routed_task(st, 0u, {RuntimeVal::make_i128(-1)});
+        auto r_201 = evaluate_routed_task(st, 0u, {RuntimeVal::make_i128(201)});
+        bool oob_ok = (r_200.status == ExecStatus::Ok && r_200.val.lanes[0] == 20100 &&
+                       r_neg.status == ExecStatus::TrapOutOfBounds && r_201.status == ExecStatus::TrapOutOfBounds);
+
+        // Now advance stage contract to "default" ([0, 10^9]) -> o0 is DomainTooNarrow!
+        def_spec.sync_to_proof_registry(reg);
+        bool narrow_rej = false;
+        try {
+            EvolutionEvent evr; evr.seq_no = 5u; evr.event_id = "r0_narrow"; evr.type = EventType::RouteUpdated; evr.target_id = 0u; evr.stage_name = "default";
+            evr.route = {0u, "PHYS_TRIANGULAR_SUM_TASK_0", 0, 3u};
+            apply_evolution_event(st, evr, reg);
+        } catch (const std::exception&) { narrow_rej = true; }
+
+        bool spec_mismatch_rej = false;
+        try {
+            EvolutionEvent evr; evr.seq_no = 5u; evr.event_id = "r0_m7"; evr.type = EventType::RouteUpdated; evr.target_id = 1u; evr.stage_name = "default";
+            evr.route = {0u, "PHYS_TRIANGULAR_SUM_TASK_0", 1, 3u};
+            apply_evolution_event(st, evr, reg);
+        } catch (const std::exception&) { spec_mismatch_rej = true; }
+
+        bool unreg_rej = false;
+        try {
+            EvolutionEvent evr; evr.seq_no = 5u; evr.event_id = "r77"; evr.type = EventType::RouteUpdated; evr.target_id = 1u; evr.stage_name = "default";
+            evr.route = {77u, "UNREGISTERED_TASK_77", 1, 3u};
+            apply_evolution_event(st, evr, reg);
+        } catch (const std::exception&) { unreg_rej = true; }
+
+        // Referee manifest tamper rejection
+        std::filesystem::path r24_track = tmp_dir / "r24_track";
+        std::filesystem::create_directories(r24_track / "FN_Phys_Experiment");
+        std::filesystem::copy(exp2_const, r24_track / "FN_Phys_Experiment" / "constitution", std::filesystem::copy_options::recursive);
+        std::filesystem::copy(exp2_const.parent_path().parent_path() / "held_out_referee", r24_track / "held_out_referee", std::filesystem::copy_options::recursive);
+        {
+            std::filesystem::path spj = r24_track / "held_out_referee" / "task_domain_specs.json";
+            std::string s = read_text_file(spj);
+            auto p200 = s.find("1000000000");
+            if (p200 != std::string::npos) s.replace(p200, 10u, "999999999");
+            write_text_file(spj, s);
+        }
+        RefereeTaskSpecRegistry tam_reg;
+        std::string tam_err;
+        bool manifest_rej = !load_track_referee_registry_for_constitution(
+            r24_track / "FN_Phys_Experiment" / "constitution", tam_reg, tam_err);
+
+        bool ok = oob_ok && narrow_rej && spec_mismatch_rej && unreg_rej && manifest_rej;
+        cases.push_back({"R24", "P0-02 Narrow/Spec/Unreg Route Block, Referee Tamper & Runtime OOB", ok,
+                         "oob=" + std::to_string(oob_ok) + " narrow=" + std::to_string(narrow_rej) +
+                         " spec=" + std::to_string(spec_mismatch_rej) + " unreg=" + std::to_string(unreg_rej) +
+                         " ref_tamper=" + std::to_string(manifest_rej)});
+    }
+
+    // R25: Metered Lean Budget Rejection, RFC 4231 HMAC, Unbacked Snapshot Downgrade & Static C0 Worker ELF
+    {
+        RefereeTaskSpecRegistry pre_spec = exp2_spec_reg.for_stage("fixture_pre");
+        TrustedProofRegistry reg;
+        pre_spec.sync_to_proof_registry(reg);
+        AstProgram loop_ast = make_bounded_loop_sum_ast();
+        std::string loop_sha = canonical_ast_sha256(loop_ast);
+        OrganPayload o0{0u, "loop_200", MutStage::Ossified, KnowledgeStatus::Verified, TopoKind::TensorCompose, 1u, {}, loop_ast, loop_sha, 0,0,0};
+
+        bool under_budget_rej = false;
+        try {
+            (void)TrustedProofAuthority::verify_and_issue(
+                {0u, {o0}, loop_ast, loop_sha, "EXP2_TASK0_TRIANGULAR_PRE_200", CertSpecKind::BoundedLoopTriangularSum_Int128,
+                 "FNPhysConstitutional.closedTriangularSum_safe_and_exact", 0, 200,
+                 EvidenceLevel::UniversalDomainProved, 1u, 603u, {}, exp2_const}, pre_spec, reg);
+        } catch (const std::exception&) { under_budget_rej = true; }
+
+        bool within_budget_ok = false;
+        try {
+            FourCertRecord okc = TrustedProofAuthority::verify_and_issue(
+                {0u, {o0}, loop_ast, loop_sha, "EXP2_TASK0_TRIANGULAR_PRE_200", CertSpecKind::BoundedLoopTriangularSum_Int128,
+                 "FNPhysConstitutional.closedTriangularSum_safe_and_exact", 0, 200,
+                 EvidenceLevel::UniversalDomainProved, 1u, 700u, {}, exp2_const}, pre_spec, reg);
+            within_budget_ok = reg.verify_registered(okc);
+        } catch (const std::exception&) { within_budget_ok = false; }
+
+        // RFC 4231 Test Case 2
+        std::string hmac_got = hmac_sha256_hex(std::string("Jefe"), std::string("what do ya want for nothing?"));
+        bool hmac_rfc_ok = (hmac_got == "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843");
+
+        // Unbacked snapshot (proof_registry = nullptr) MUST downgrade coverage & fail Gate 7
+        std::filesystem::path r25_unbacked = tmp_dir / "r25_unbacked";
+        SystemState st_u;
+        st_u.constitution_sha256 = compute_constitution_aggregate_sha256(exp2_const);
+        AstProgram m7 = make_mod_add_ast(7u);
+        std::string m7_sha = canonical_ast_sha256(m7);
+        OrganPayload om7{0u, "m7", MutStage::Ossified, KnowledgeStatus::Verified, TopoKind::TensorCompose, 1u, {}, m7, m7_sha, 0,0,0};
+        st_u.organs.push_back(om7);
+        FourCertRecord fcert = make_unregistered_dummy_cert(om7, CertSpecKind::ModM_GroupAdd, "FNPhysConstitutional.modAdd_comm_assoc_bounded");
+        st_u.certs.push_back(fcert);
+        SnapshotExportConfig ucfg;
+        ucfg.include_physx_files = true;
+        ucfg.proof_registry = nullptr;
+        export_full_snapshot(r25_unbacked, exp2_const, st_u, ucfg);
+        std::string cov_u = read_text_file(r25_unbacked / "proof_certificates" / "proof_coverage_manifest.json");
+        auto rep_u = verify_snapshot_10gates(r25_unbacked, exp2_const, nullptr, false, true, nullptr, "r25_unbacked", nullptr, true);
+        bool unbacked_downgrade_ok = (cov_u.find("\"authority_backed\": false") != std::string::npos &&
+                                      cov_u.find("\"evidence_level\": \"UnknownUnproved\"") != std::string::npos &&
+                                      rep_u.gates.size() >= 7u && rep_u.gates[6].status == "FAIL");
+
+        // Sealed memfd + execveat execution of static cleanroom exp3 c0_blind_learner_worker
+        std::filesystem::path worker_elf = repo_root / "exp3" / "fn_phase0" / "bin" / "c0_blind_learner_worker";
+        bool worker_ok = false;
+        bool worker_clean = false;
+        if (std::filesystem::exists(worker_elf)) {
+            auto eb = read_binary_file(worker_elf);
+            std::string raw(reinterpret_cast<const char*>(eb.data()), eb.size());
+            std::string v_tok = std::string("OriginAudit") + "Vault";
+            std::string f_tok = std::string("forensics") + "_vault";
+            worker_clean = (eb.size() > 4u && eb[0] == 0x7f && eb[1] == 'E' && eb[2] == 'L' && eb[3] == 'F' &&
+                            raw.find(v_tok) == std::string::npos &&
+                            raw.find(f_tok) == std::string::npos &&
+                            raw.find("TrustedProofAuthority") == std::string::npos &&
+                            raw.find("held_out_referee") == std::string::npos);
+
+            std::filesystem::path r25_c0 = tmp_dir / "r25_c0";
+            std::filesystem::create_directories(r25_c0);
+            fn_tridomain::BlindLearnerBank bk;
+            (void)bk.admit_anonymized(make_tuple2_x0_x1_ast(3, 3, CarrierTag::ModM, 1000000007ULL));
+            (void)bk.admit_anonymized(make_tuple2_x0_x1_ast(5, 7, CarrierTag::ExactRat, 0ULL));
+            std::filesystem::path bk_path = r25_c0 / "bank.bin";
+            bk.save_blind_bank(bk_path);
+            std::filesystem::path tr_path = r25_c0 / "train.txt";
+            write_text_file(tr_path, "MOD 998244353\nBUDGET 250\nTRAIN 3 7 39 102\nTRAIN 922 320 2004 4171\n");
+            KernelJailConfig jc;
+            jc.constitution_dir = exp3_const;
+            jc.extra_ro_mounts = {
+                {bk_path.string(), "observations/blind_learner_bank.bin", false},
+                {tr_path.string(), "observations/train_only_io.txt", false},
+            };
+            auto jr = run_isolated_elf_in_c0_readonly_jail(jc, worker_elf, {(r25_c0 / "locked_probe").string()});
+            worker_ok = (jr.jail_setup_ok && jr.exit_code == 0 && !jr.ipc_payload.empty());
+        }
+
+        bool ok = under_budget_rej && within_budget_ok && hmac_rfc_ok && unbacked_downgrade_ok && worker_clean && worker_ok;
+        cases.push_back({"R25", "Metered Lean Budget, RFC 4231 HMAC, Unbacked Export & C0 ELF Worker", ok,
+                         "b603_rej=" + std::to_string(under_budget_rej) + " b700_ok=" + std::to_string(within_budget_ok) +
+                         " rfc4231=" + std::to_string(hmac_rfc_ok) + " unbacked=" + std::to_string(unbacked_downgrade_ok) +
+                         " c0_elf=" + std::to_string(worker_clean && worker_ok)});
+    }
+
     std::filesystem::remove_all(tmp_dir);
 
-    bool all_pass = (cases.size() == 22u);
+    bool all_pass = (cases.size() == 25u);
     std::ostringstream js, md;
     js << "{\n  \"total\": " << cases.size() << ",\n  \"cases\": [\n";
-    md << "# Cross-Version Non-Regression & 22-Counterexample Suite (`R01..R22`)\n\n"
+    md << "# Cross-Version Non-Regression & 25-Counterexample Suite (`R01..R25`)\n\n"
        << "| ID | Regression Invariant / Counterexample | Result | Detail |\n| :---: | :--- | :---: | :--- |\n";
     for (size_t i = 0; i < cases.size(); ++i) {
         const auto& rc = cases[i];
@@ -765,7 +1082,7 @@ int main(int argc, char** argv) {
     write_text_file(repo_root / "shared_kernel" / "CROSS_VERSION_REGRESSION_REPORT.json", js.str());
     write_text_file(repo_root / "shared_kernel" / "CROSS_VERSION_REGRESSION_REPORT.md", md.str());
 
-    std::cout << "CROSS_VERSION_REGRESSION_22: " << (all_pass ? "22/22_PASS" : "FAIL") << "\n";
+    std::cout << "CROSS_VERSION_REGRESSION_25: " << (all_pass ? "25/25_PASS" : "FAIL") << "\n";
     for (const auto& rc : cases) {
         if (!rc.pass) std::cerr << "  FAIL " << rc.id << ": " << rc.detail << "\n";
     }

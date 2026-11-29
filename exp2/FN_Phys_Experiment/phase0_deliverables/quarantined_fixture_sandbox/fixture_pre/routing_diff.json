@@ -1,5 +1,5 @@
 {
   "routing": [
-    {"task_id": 0, "organ_id": 0, "epoch": 5}
+    {"task_id": 0, "task_name": "PHYS_TRIANGULAR_SUM_TASK_0", "organ_id": 0, "epoch": 5}
   ]
 }

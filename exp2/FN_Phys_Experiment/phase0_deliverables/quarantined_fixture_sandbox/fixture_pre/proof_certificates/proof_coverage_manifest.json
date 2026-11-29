@@ -1,8 +1,9 @@
 {
   "per_organ": [
-    {"organ_id": 0, "name": "fixture_slow_sum_0", "carrier": "Int128", "dsl_tier": "Core11", "poly_schema": false, "knowledge": "Verified", "evidence_level": "UniversalDomainProved", "cert_id": "cert_org0_26659d4768a7"},
-    {"organ_id": 1, "name": "fixture_mod7_add_1", "carrier": "ModM", "dsl_tier": "Core11", "poly_schema": false, "knowledge": "Verified", "evidence_level": "UniversalDomainProved", "cert_id": "cert_org1_bb32b0dedbca"}
+    {"organ_id": 0, "name": "fixture_slow_sum_0", "carrier": "Int128", "dsl_tier": "Core11", "poly_schema": false, "knowledge": "Verified", "evidence_level": "UniversalDomainProved", "authority_verified": true, "cpp_diff_verified": true, "spec_sha256": "5b4f84b99b9fb87621708441305dd9612b2a768feb9bfc05bdd593e83afbb7cd", "semantics_sha16": "6e1d3cfd9b78f095", "domain_lo": 0, "domain_hi": 200, "max_ticks_bound": 700, "cert_id": "cert_org0_26659d4768a7"},
+    {"organ_id": 1, "name": "fixture_mod7_add_1", "carrier": "ModM", "dsl_tier": "Core11", "poly_schema": false, "knowledge": "Verified", "evidence_level": "UniversalDomainProved", "authority_verified": true, "cpp_diff_verified": true, "spec_sha256": "9493b9b029539c713cef340bcf758ef8b18e0500151113ec488ee6c989cd5ade", "semantics_sha16": "6e1d3cfd9b78f095", "domain_lo": -1000000000, "domain_hi": 1000000000, "max_ticks_bound": 16, "cert_id": "cert_org1_bb32b0dedbca"}
   ],
+  "authority_backed": true,
   "total_organs": 2,
   "universal_lean_proved_count": 2,
   "finite_conformance_count": 0,

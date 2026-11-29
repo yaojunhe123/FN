@@ -199,8 +199,40 @@ inline bool run_10_negative_sabotage_suite(
         } catch (const std::exception&) {
             forged_hmac_rejected = true;
         }
-        bool rej = (r.gates[6].status == "FAIL") && forged_hmac_rejected;
-        results.push_back({8, "Forged HMAC CertAttached + broken certs.json AST binding rejected", 7, "REJECT_FAIL", r.gates[6].status, rej, r.gates[6].detail});
+        bool p01_rfl_rejected = false;
+        try {
+            ColdImageInspectResult ci = FnCowPageStore::verify_and_extract_cold_image(post_dir / "genome.fngenome");
+            auto bits = unpack_kraft_bits(ci.extracted_kraft_bytes);
+            BitReader br(bits);
+            SystemState st_p01 = decode_system_state(br);
+            RefereeTaskSpecRegistry spec_reg;
+            std::string serr;
+            if (!st_p01.certs.empty() && load_track_referee_registry_for_constitution(constitution_dir, spec_reg, serr)) {
+                const FourCertRecord& pc = st_p01.certs[0];
+                const OrganPayload* po = nullptr;
+                for (const auto& o : st_p01.organs) if (o.id == pc.organ_id) { po = &o; break; }
+                std::filesystem::path orig_lean = post_dir / "proof_certificates" / (pc.cert_id + ".lean");
+                if (po && std::filesystem::exists(orig_lean)) {
+                    std::string rfl_src = read_text_file(orig_lean);
+                    size_t thm_pos = rfl_src.find("theorem _authority_sig_bind");
+                    size_t end_pos = rfl_src.find("\nend FNUntrustedCertProof");
+                    if (thm_pos != std::string::npos && end_pos != std::string::npos) {
+                        rfl_src.replace(thm_pos, end_pos - thm_pos, "theorem _authority_sig_bind (n : Nat) : n = n := rfl\n");
+                        std::filesystem::path rfl_lean = work_tmp_root / "atk8_p01_rfl.lean";
+                        write_text_file(rfl_lean, rfl_src);
+                        TrustedProofRegistry p01_reg;
+                        RefereeTaskSpecRegistry st_reg = spec_reg.for_stage(st_p01.stage_name);
+                        std::string perr;
+                        p01_rfl_rejected = !TrustedProofAuthority::reverify_persisted_cert_and_register(
+                            rfl_lean, *po, st_p01.organs, pc, constitution_dir, st_reg, p01_reg, &perr);
+                    }
+                }
+            }
+        } catch (...) {}
+
+        bool rej = (r.gates[6].status == "FAIL") && forged_hmac_rejected && p01_rfl_rejected;
+        results.push_back({8, "Forged HMAC + P0-01 irrelevant (n=n:=rfl) theorem + broken certs.json rejected", 7, "REJECT_FAIL", r.gates[6].status, rej,
+                           r.gates[6].detail + " p01_rfl_rej=" + (p01_rfl_rejected ? "true" : "false")});
     }
 
     // Attack 9: S00 organ injection + Core11 MemoryOp TrapTierViolation + WhileLoop constant variant TrapVariant (Gate 9 & VM)

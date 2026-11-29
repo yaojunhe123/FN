@@ -140,6 +140,38 @@ inline std::string emit_native_cpp_module(const SystemState& state) {
         validate_ast_for_codegen(o.ast, o.ast.root, &state.organs);
         targets.push_back({o.id, &o.ast});
     }
+    struct RoutedTarget {
+        uint32_t task_id{0u};
+        uint32_t organ_id{0u};
+        int64_t domain_lo{0};
+        int64_t domain_hi{0};
+        uint64_t max_ticks{0u};
+    };
+    std::vector<RoutedTarget> routed_targets;
+    for (const auto& rt : state.routing_table) {
+        if (rt.organ_id < 0) continue;
+        const OrganPayload* org = nullptr;
+        for (const auto& o : state.organs) {
+            if (static_cast<int32_t>(o.id) == rt.organ_id) { org = &o; break; }
+        }
+        const StatusEntry* se = nullptr;
+        for (const auto& s : state.status_index) {
+            if (static_cast<int32_t>(s.organ_id) == rt.organ_id) { se = &s; break; }
+        }
+        if (!org || !se || se->active_flag == 0u || org->knowledge != KnowledgeStatus::Verified) continue;
+        CanonicalCertBinding bind;
+        for (const auto& c : state.certs) {
+            if (c.organ_id == org->id && c.target_ast_sha256 == org->ast_sha256 &&
+                c.evidence_level == EvidenceLevel::UniversalDomainProved &&
+                c.semantic == CertGrade::LeanProved &&
+                parse_canonical_cert_domain_guard(c.domain_guard, bind) &&
+                bind.task_id == rt.task_id) {
+                routed_targets.push_back({rt.task_id, org->id, bind.domain_lo, bind.domain_hi, bind.resource_tick_bound});
+                break;
+            }
+        }
+    }
+
     for (const auto& lo : state.learner_state.learner_organs) {
         if (lo.role == LearnerOrganRole::SubtermGeneratorMacro) continue;
         bool has_hole = (lo.ast.default_carrier == CarrierTag::TypeVar);
@@ -166,6 +198,9 @@ inline std::string emit_native_cpp_module(const SystemState& state) {
        << "                        int64_t* num_out, int64_t* den_out, int32_t* st_out);\n"
        << "int32_t fn_native_eval_full(uint32_t organ_id, const FnNativeFullVal* args, uint32_t argc,\n"
        << "                            const int64_t* arr, uint32_t arr_len, FnNativeFullVal* out);\n"
+       << "int32_t fn_eval_routed_task_full(uint32_t task_id, const FnNativeFullVal* args, uint32_t argc,\n"
+       << "                                 const int64_t* arr, uint32_t arr_len, FnNativeFullVal* out);\n"
+       << "uint64_t fn_native_last_ticks();\n"
        << "}\n\nnamespace {\n\n"
        << "constexpr __int128 kI128Min = static_cast<__int128>(static_cast<unsigned __int128>(1) << 127);\n"
        << "constexpr __int128 kI128Max = static_cast<__int128>((static_cast<unsigned __int128>(1) << 127) - 1u);\n\n"
@@ -182,6 +217,7 @@ inline std::string emit_native_cpp_module(const SystemState& state) {
        << "    __int128 lanes[4]{}; __int128 rat_num[4]{}; __int128 rat_den[4]{1,1,1,1};\n"
        << "    __int128 iv_lo[4]{}; __int128 iv_hi[4]{};\n"
        << "};\n\n"
+       << "static thread_local uint64_t g_last_native_ticks = 0u;\n\n"
        << "struct NativeCtx {\n"
        << "    int32_t status{0}; uint64_t ticks{0}; uint64_t fuel{50000000ULL}; uint32_t depth{0};\n"
        << "    std::array<NativeVal, 16> slots{};\n"
@@ -608,10 +644,127 @@ inline std::string emit_native_cpp_module(const SystemState& state) {
        << "            out->iv_hi[k] = pack_i128(r.iv_hi[k]);\n"
        << "        }\n"
        << "    }\n"
+       << "    g_last_native_ticks = ctx.ticks;\n"
+       << "    return ctx.status;\n"
+       << "}\n\n"
+       << "uint64_t fn_native_last_ticks() { return g_last_native_ticks; }\n\n"
+       << "int32_t fn_eval_routed_task_full(uint32_t task_id, const FnNativeFullVal* args, uint32_t argc,\n"
+       << "                                 const int64_t* arr, uint32_t arr_len, FnNativeFullVal* out) {\n"
+       << "    NativeCtx ctx{};\n"
+       << "    uint32_t oid = 0u;\n"
+       << "    int64_t lo = 0;\n"
+       << "    int64_t hi = -1;\n"
+       << "    uint64_t max_tk = 0u;\n"
+       << "    switch (task_id) {\n";
+    for (const auto& rt : routed_targets) {
+        os << "        case " << rt.task_id << "u: oid = " << rt.organ_id << "u; lo = " << fmt_i64_literal(rt.domain_lo)
+           << "; hi = " << fmt_i64_literal(rt.domain_hi) << "; max_tk = " << rt.max_ticks << "ULL; break;\n";
+    }
+    os << "        default: return 4;\n"
+       << "    }\n"
+       << "    ctx.fuel = max_tk;\n"
+       << "    NativeVal nargs[8]{};\n"
+       << "    uint32_t uc = std::min<uint32_t>(argc, 8u);\n"
+       << "    for (uint32_t i = 0u; i < uc; ++i) {\n"
+       << "        __int128 lane0 = unpack_i128(args[i].lanes[0]);\n"
+       << "        if (lane0 < static_cast<__int128>(lo) || lane0 > static_cast<__int128>(hi)) {\n"
+       << "            return 5;\n"
+       << "        }\n"
+       << "        nargs[i].carrier = args[i].carrier; nargs[i].arity = args[i].arity;\n"
+       << "        nargs[i].is_rat = (args[i].is_rat != 0u); nargs[i].is_iv = (args[i].is_iv != 0u);\n"
+       << "        nargs[i].modulus = args[i].modulus;\n"
+       << "        for (int k = 0; k < 4; ++k) {\n"
+       << "            nargs[i].lanes[k] = unpack_i128(args[i].lanes[k]);\n"
+       << "            nargs[i].rat_num[k] = unpack_i128(args[i].rat_num[k]);\n"
+       << "            nargs[i].rat_den[k] = unpack_i128(args[i].rat_den[k]);\n"
+       << "            nargs[i].iv_lo[k] = unpack_i128(args[i].iv_lo[k]);\n"
+       << "            nargs[i].iv_hi[k] = unpack_i128(args[i].iv_hi[k]);\n"
+       << "        }\n"
+       << "    }\n"
+       << "    std::vector<__int128> narr(arr_len);\n"
+       << "    for (uint32_t i = 0u; i < arr_len; ++i) narr[i] = static_cast<__int128>(arr[i]);\n"
+       << "    NativeVal r = eval_organ_dispatch(ctx, oid, nargs, uc, narr.empty() ? nullptr : narr.data(), narr.size());\n"
+       << "    if (out) {\n"
+       << "        out->carrier = r.carrier; out->arity = r.arity; out->is_rat = r.is_rat ? 1u : 0u;\n"
+       << "        out->is_iv = r.is_iv ? 1u : 0u; out->modulus = r.modulus;\n"
+       << "        for (int k = 0; k < 4; ++k) {\n"
+       << "            out->lanes[k] = pack_i128(r.lanes[k]);\n"
+       << "            out->rat_num[k] = pack_i128(r.rat_num[k]);\n"
+       << "            out->rat_den[k] = pack_i128(r.rat_den[k]);\n"
+       << "            out->iv_lo[k] = pack_i128(r.iv_lo[k]);\n"
+       << "            out->iv_hi[k] = pack_i128(r.iv_hi[k]);\n"
+       << "        }\n"
+       << "    }\n"
+       << "    g_last_native_ticks = ctx.ticks;\n"
        << "    return ctx.status;\n"
        << "}\n\n"
        << "} // extern \"C\"\n";
     return os.str();
+}
+
+inline FnNativeFullVal runtime_val_to_full_abi(const RuntimeVal& rv) {
+    auto big_to_i128 = [](int8_t sgn, const BigUInt& bu) -> __int128 {
+        if (sgn == 0 || bu.is_zero()) return 0;
+        unsigned __int128 mag = 0u;
+        for (size_t i = 0; i < bu.limbs.size() && i < 4u; ++i) {
+            mag |= (static_cast<unsigned __int128>(bu.limbs[i]) << (i * 32u));
+        }
+        return (sgn < 0) ? (-static_cast<__int128>(mag - 1u) - 1) : static_cast<__int128>(mag);
+    };
+    FnNativeFullVal out{};
+    out.carrier = static_cast<uint8_t>(rv.carrier);
+    out.arity = rv.arity;
+    out.is_rat = (rv.carrier == CarrierTag::ExactRat) ? 1u : 0u;
+    out.is_iv = (rv.carrier == CarrierTag::IntervalQ64_64) ? 1u : 0u;
+    out.modulus = rv.modulus;
+    for (int k = 0; k < 4; ++k) {
+        out.lanes[k] = pack_i128_abi(rv.lanes[k]);
+        const ExactRat& rk = (k == 0) ? rv.rat : rv.rat_lanes[k];
+        out.rat_num[k] = pack_i128_abi(big_to_i128(rk.sign, rk.num));
+        out.rat_den[k] = pack_i128_abi(big_to_i128(1, rk.den));
+        const IntervalQ64_64& ik = (k == 0) ? rv.iv : rv.iv_lanes[k];
+        out.iv_lo[k] = pack_i128_abi(ik.lo);
+        out.iv_hi[k] = pack_i128_abi(ik.hi);
+    }
+    return out;
+}
+
+inline bool compare_vm_vs_native_full(
+    const VmExecResult& vm,
+    int32_t st_so,
+    const FnNativeFullVal& out_so,
+    std::string& err) {
+    if (st_so != static_cast<int32_t>(vm.status)) {
+        err = "status mismatch so=" + std::to_string(st_so) + " vm=" + std::to_string(static_cast<int>(vm.status));
+        return false;
+    }
+    if (vm.status != ExecStatus::Ok) return true;
+    if (out_so.arity != vm.val.arity) {
+        err = "arity mismatch so=" + std::to_string(out_so.arity) + " vm=" + std::to_string(vm.val.arity);
+        return false;
+    }
+    FnNativeFullVal vm_full = runtime_val_to_full_abi(vm.val);
+    for (uint8_t k = 0; k < vm.val.arity && k < 4u; ++k) {
+        if (vm.val.carrier == CarrierTag::IntervalQ64_64) {
+            if (unpack_i128_abi(out_so.iv_lo[k]) != unpack_i128_abi(vm_full.iv_lo[k]) ||
+                unpack_i128_abi(out_so.iv_hi[k]) != unpack_i128_abi(vm_full.iv_hi[k])) {
+                err = "interval [iv_lo, iv_hi] mismatch at lane " + std::to_string(k);
+                return false;
+            }
+        } else if (vm.val.carrier == CarrierTag::ExactRat) {
+            if (unpack_i128_abi(out_so.rat_num[k]) != unpack_i128_abi(vm_full.rat_num[k]) ||
+                unpack_i128_abi(out_so.rat_den[k]) != unpack_i128_abi(vm_full.rat_den[k])) {
+                err = "ExactRat mismatch at lane " + std::to_string(k);
+                return false;
+            }
+        } else {
+            if (unpack_i128_abi(out_so.lanes[k]) != unpack_i128_abi(vm_full.lanes[k])) {
+                err = "lane[" + std::to_string(k) + "] integer mismatch";
+                return false;
+            }
+        }
+    }
+    return true;
 }
 
 } // namespace fn_shared

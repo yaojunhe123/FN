@@ -54,8 +54,38 @@ int main(int argc, char** argv) {
         s00_dir, pre_dir, post_dir, const_dir, true,
         deliv / "_sabotage_tmp", deliv, cli_ptr);
 
+    std::filesystem::path worker_elf = exp_root.parent_path() / "fn_phase0" / "bin" / "c0_blind_learner_worker";
+    if (!std::filesystem::exists(worker_elf)) {
+        worker_elf = std::filesystem::path("fn_phase0/bin/c0_blind_learner_worker");
+    }
+    bool worker_clean_ok = false;
+    if (std::filesystem::exists(worker_elf)) {
+        auto elf_bytes = read_binary_file(worker_elf);
+        if (elf_bytes.size() > 4u &&
+            elf_bytes[0] == 0x7f && elf_bytes[1] == 'E' && elf_bytes[2] == 'L' && elf_bytes[3] == 'F') {
+            std::string raw(reinterpret_cast<const char*>(elf_bytes.data()), elf_bytes.size());
+            const char* forbidden[] = {
+                "OriginAuditVault",
+                "forensics_vault",
+                "audit_export_only",
+                "TrustedProofRegistry",
+                "TrustedProofAuthority",
+                "RefereeTaskSpec",
+                "secret_nonce",
+                "held_out_referee",
+            };
+            worker_clean_ok = true;
+            for (const char* tok : forbidden) {
+                if (raw.find(tok) != std::string::npos) {
+                    worker_clean_ok = false;
+                    break;
+                }
+            }
+        }
+    }
+
     std::vector<SnapshotVerificationReport> all{r_s00, r_a, r_b, r_c, r_d, r_pre, r_post};
-    bool overall = sabotage_ok && all_faults_ok;
+    bool overall = sabotage_ok && all_faults_ok && worker_clean_ok;
     for (const auto& s : all) if (!s.all_implemented_passed) overall = false;
 
     std::ostringstream js, md;
@@ -93,6 +123,7 @@ int main(int argc, char** argv) {
               << " D=" << (r_d.all_implemented_passed ? "10/10" : "FAIL")
               << " pre=" << (r_pre.all_implemented_passed ? "10/10" : "FAIL")
               << " post=" << (r_post.all_implemented_passed ? "10/10" : "FAIL")
-              << " sabotage=" << (sabotage_ok ? "10/10_CAUGHT" : "FAIL") << "\n";
+              << " sabotage=" << (sabotage_ok ? "10/10_CAUGHT" : "FAIL")
+              << " worker_elf_clean=" << (worker_clean_ok ? "PASS" : "FAIL") << "\n";
     return overall ? 0 : 1;
 }

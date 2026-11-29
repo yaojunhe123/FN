@@ -95,28 +95,33 @@ AstProgram make_memory_prefix_ast() {
 FourCertRecord issue_cert_with_authority(
     const OrganPayload& o,
     const std::vector<OrganPayload>& organ_table,
+    const std::string& task_spec_id,
     CertSpecKind spec,
-    const std::string& domain_guard,
+    int64_t proved_lo,
+    int64_t proved_hi,
     const std::string& thm,
     uint32_t epoch,
     uint64_t tick_bound,
     const std::vector<std::string>& tags,
     const std::filesystem::path& const_dir,
+    const RefereeTaskSpecRegistry& spec_reg,
     TrustedProofRegistry& reg) {
     ProofSubmissionRequest req;
     req.organ_id = o.id;
     req.organ_table = organ_table;
     req.program = o.ast;
     req.target_ast_sha256 = o.ast_sha256;
+    req.task_spec_id = task_spec_id;
     req.spec_kind = spec;
     req.lean_theorem = thm;
-    req.domain_guard = domain_guard;
+    req.proved_domain_lo = proved_lo;
+    req.proved_domain_hi = proved_hi;
     req.requested_level = EvidenceLevel::UniversalDomainProved;
     req.issued_epoch = epoch;
     req.max_ticks_bound = tick_bound;
     req.multiset_tags = tags;
     req.constitution_dir = const_dir;
-    return TrustedProofAuthority::verify_and_issue(req, reg);
+    return TrustedProofAuthority::verify_and_issue(req, spec_reg, reg);
 }
 
 LearnerMechanismState build_exp2_4role_learner_state(uint32_t epoch) {
@@ -425,7 +430,18 @@ int main(int argc, char** argv) {
         state = decode_system_state(br);
     }
 
+    RefereeTaskSpecRegistry full_spec_reg;
+    {
+        std::string spec_err;
+        if (!load_track_referee_registry_for_constitution(const_dir, full_spec_reg, spec_err)) {
+            std::cerr << "Failed to load exp2 held_out_referee specs: " << spec_err << "\n";
+            return 2;
+        }
+    }
+    RefereeTaskSpecRegistry pre_spec_reg = full_spec_reg.for_stage("fixture_pre");
+    RefereeTaskSpecRegistry post_spec_reg = full_spec_reg.for_stage("default");
     TrustedProofRegistry proof_reg;
+    pre_spec_reg.sync_to_proof_registry(proof_reg);
     std::vector<EvolutionEvent> events;
     auto push_apply = [&](EvolutionEvent ev) {
         ev.seq_no = static_cast<uint32_t>(events.size());
@@ -456,7 +472,7 @@ int main(int argc, char** argv) {
     }
     {
         EvolutionEvent ev; ev.event_id = "ev01_cert_0"; ev.type = EventType::CertAttached; ev.target_id = 0u; ev.stage_name = "fixture_pre";
-        ev.cert = issue_cert_with_authority(o0, state.organs, CertSpecKind::BoundedLoopTriangularSum_Int128, "0 <= n <= 200", "FNPhysConstitutional.closedTriangularSum_safe_and_exact", state.epoch, 4000u, {"checked_int128"}, const_dir, proof_reg);
+        ev.cert = issue_cert_with_authority(o0, state.organs, "EXP2_TASK0_TRIANGULAR_PRE_200", CertSpecKind::BoundedLoopTriangularSum_Int128, 0, 200, "FNPhysConstitutional.closedTriangularSum_safe_and_exact", state.epoch, 700u, {"checked_int128"}, const_dir, pre_spec_reg, proof_reg);
         push_apply(ev);
     }
     {
@@ -466,12 +482,12 @@ int main(int argc, char** argv) {
     }
     {
         EvolutionEvent ev; ev.event_id = "ev03_cert_1"; ev.type = EventType::CertAttached; ev.target_id = 1u; ev.stage_name = "fixture_pre";
-        ev.cert = issue_cert_with_authority(o1, state.organs, CertSpecKind::ModM_GroupAdd, "m = 7 > 0", "FNPhysConstitutional.modAdd_comm_assoc_bounded", state.epoch, 16u, {"mod_m"}, const_dir, proof_reg);
+        ev.cert = issue_cert_with_authority(o1, state.organs, "EXP2_MOD7_GROUP_ADD", CertSpecKind::ModM_GroupAdd, -1000000000LL, 1000000000LL, "FNPhysConstitutional.modAdd_comm_assoc_bounded", state.epoch, 16u, {"mod_m"}, const_dir, pre_spec_reg, proof_reg);
         push_apply(ev);
     }
     {
         EvolutionEvent ev; ev.event_id = "ev04_route_0"; ev.type = EventType::RouteUpdated; ev.target_id = 0u; ev.stage_name = "fixture_pre";
-        ev.route = {0u, 0, 5u};
+        ev.route = {0u, "PHYS_TRIANGULAR_SUM_TASK_0", 0, 5u};
         push_apply(ev);
     }
 
@@ -483,7 +499,48 @@ int main(int argc, char** argv) {
     pre_cfg.prev_cow_genome_path = s00_dir / "genome.fngenome";
     pre_cfg.events = events;
     pre_cfg.cert_lean_sources = proof_reg.lean_sources();
+    pre_cfg.proof_registry = &proof_reg;
     export_full_snapshot(pre_dir, const_dir, pre_state, pre_cfg);
+
+    // P0-02 Runtime OOB Enforcement Check on pre_state (VM + compiled executable.so)
+    {
+        auto r_in = evaluate_routed_task(pre_state, 0u, {RuntimeVal::make_i128(200)});
+        auto r_lo = evaluate_routed_task(pre_state, 0u, {RuntimeVal::make_i128(-1)});
+        auto r_hi = evaluate_routed_task(pre_state, 0u, {RuntimeVal::make_i128(201)});
+        if (r_in.status != ExecStatus::Ok || r_in.val.lanes[0] != 20100 ||
+            r_lo.status != ExecStatus::TrapOutOfBounds ||
+            r_hi.status != ExecStatus::TrapOutOfBounds) {
+            std::cerr << "exp2 pre_state runtime OOB check failed on VM!\n";
+            return 3;
+        }
+        void* h = dlopen((pre_dir / "executable.so").c_str(), RTLD_NOW | RTLD_LOCAL);
+        if (!h) {
+            std::cerr << "Failed to dlopen pre executable.so: " << dlerror() << "\n";
+            return 3;
+        }
+        using FnRoutedFull = int(*)(uint32_t, const FnNativeFullVal*, uint32_t, const int64_t*, uint32_t, FnNativeFullVal*);
+        auto fn_full = reinterpret_cast<FnRoutedFull>(dlsym(h, "fn_eval_routed_task_full"));
+        if (!fn_full) {
+            dlclose(h);
+            std::cerr << "Missing fn_eval_routed_task_full in pre executable.so\n";
+            return 3;
+        }
+        FnNativeFullVal arg = runtime_val_to_full_abi(RuntimeVal::make_i128(200));
+        FnNativeFullVal out{};
+        int rc_in = fn_full(0u, &arg, 1u, nullptr, 0u, &out);
+        __int128 got_in = unpack_i128_abi(out.lanes[0]);
+        arg.lanes[0] = pack_i128_abi(-1);
+        int rc_lo = fn_full(0u, &arg, 1u, nullptr, 0u, &out);
+        arg.lanes[0] = pack_i128_abi(201);
+        int rc_hi = fn_full(0u, &arg, 1u, nullptr, 0u, &out);
+        dlclose(h);
+        if (rc_in != 0 || got_in != 20100 || rc_lo != 5 || rc_hi != 5) {
+            std::cerr << "exp2 pre_state native .so OOB check failed: rc_in=" << rc_in
+                      << " rc_lo=" << rc_lo << " rc_hi=" << rc_hi << "\n";
+            return 3;
+        }
+    }
+    post_spec_reg.sync_to_proof_registry(proof_reg);
 
     {
         EvolutionEvent ev; ev.event_id = "ev05_birth_fast"; ev.type = EventType::OrganBirth; ev.target_id = 2u; ev.stage_name = "fixture_post";
@@ -493,7 +550,7 @@ int main(int argc, char** argv) {
     {
         // P0-04 FIXED: organ_2 closed-form sum n*(n+1)/2 binds to closedTriangularSum_safe_and_exact (NOT rot345!)
         EvolutionEvent ev; ev.event_id = "ev06_cert_2"; ev.type = EventType::CertAttached; ev.target_id = 2u; ev.stage_name = "fixture_post";
-        ev.cert = issue_cert_with_authority(o2, state.organs, CertSpecKind::ClosedTriangularSum_Int128, "0 <= n <= 1000000000", "FNPhysConstitutional.closedTriangularSum_safe_and_exact", state.epoch, 16u, {"closed_form"}, const_dir, proof_reg);
+        ev.cert = issue_cert_with_authority(o2, state.organs, "EXP2_TASK0_TRIANGULAR_FULL_1E9", CertSpecKind::ClosedTriangularSum_Int128, 0, 1000000000LL, "FNPhysConstitutional.closedTriangularSum_safe_and_exact", state.epoch, 64u, {"closed_form"}, const_dir, post_spec_reg, proof_reg);
         push_apply(ev);
     }
     {
@@ -504,7 +561,7 @@ int main(int argc, char** argv) {
     }
     {
         EvolutionEvent ev; ev.event_id = "ev08_cert_3_rot345"; ev.type = EventType::CertAttached; ev.target_id = 3u; ev.stage_name = "fixture_post";
-        ev.cert = issue_cert_with_authority(o3, state.organs, CertSpecKind::Rot345_Tuple2_RadiusSqInvariant, "|x|,|y| <= 10^18", "FNPhysConstitutional.rot345_preserves_radius_sq", state.epoch, 32u, {"phys_rot345_radius_invariant"}, const_dir, proof_reg);
+        ev.cert = issue_cert_with_authority(o3, state.organs, "EXP2_ROT345_STEP", CertSpecKind::Rot345_Tuple2_RadiusSqInvariant, -1000000000LL, 1000000000LL, "FNPhysConstitutional.rot345_preserves_radius_sq", state.epoch, 32u, {"phys_rot345_radius_invariant"}, const_dir, post_spec_reg, proof_reg);
         push_apply(ev);
     }
     {
@@ -514,7 +571,7 @@ int main(int argc, char** argv) {
     }
     {
         EvolutionEvent ev; ev.event_id = "ev10_cert_4"; ev.type = EventType::CertAttached; ev.target_id = 4u; ev.stage_name = "fixture_post";
-        ev.cert = issue_cert_with_authority(o4, state.organs, CertSpecKind::ModM_GroupAdd, "m = 11 > 0", "FNPhysConstitutional.modAdd_comm_assoc_bounded", state.epoch, 16u, {"mod_m"}, const_dir, proof_reg);
+        ev.cert = issue_cert_with_authority(o4, state.organs, "EXP2_MOD11_GROUP_ADD", CertSpecKind::ModM_GroupAdd, -1000000000LL, 1000000000LL, "FNPhysConstitutional.modAdd_comm_assoc_bounded", state.epoch, 16u, {"mod_m"}, const_dir, post_spec_reg, proof_reg);
         push_apply(ev);
     }
     {
@@ -524,7 +581,7 @@ int main(int argc, char** argv) {
     }
     {
         EvolutionEvent ev; ev.event_id = "ev12_cert_5"; ev.type = EventType::CertAttached; ev.target_id = 5u; ev.stage_name = "fixture_post";
-        ev.cert = issue_cert_with_authority(o5, state.organs, CertSpecKind::ModM_GroupAdd, "m = 13 > 0", "FNPhysConstitutional.modAdd_comm_assoc_bounded", state.epoch, 16u, {"mod_m"}, const_dir, proof_reg);
+        ev.cert = issue_cert_with_authority(o5, state.organs, "EXP2_MOD13_GROUP_ADD", CertSpecKind::ModM_GroupAdd, -1000000000LL, 1000000000LL, "FNPhysConstitutional.modAdd_comm_assoc_bounded", state.epoch, 16u, {"mod_m"}, const_dir, post_spec_reg, proof_reg);
         push_apply(ev);
     }
     {
@@ -544,7 +601,7 @@ int main(int argc, char** argv) {
     }
     {
         EvolutionEvent ev; ev.event_id = "ev15_reroute_to_2"; ev.type = EventType::RouteUpdated; ev.target_id = 2u; ev.stage_name = "fixture_post";
-        ev.route = {0u, 2, 14u};
+        ev.route = {0u, "PHYS_TRIANGULAR_SUM_TASK_0", 2, 14u};
         push_apply(ev);
     }
 
@@ -556,6 +613,7 @@ int main(int argc, char** argv) {
     post_cfg.prev_cow_genome_path = pre_dir / "genome.fngenome";
     post_cfg.events = events;
     post_cfg.cert_lean_sources = proof_reg.lean_sources();
+    post_cfg.proof_registry = &proof_reg;
     export_full_snapshot(post_dir, const_dir, post_state, post_cfg);
 
     uint64_t cbits = compute_constitution_bits(const_dir);

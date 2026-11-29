@@ -1,4 +1,4 @@
-# Cross-Version Non-Regression & 22-Counterexample Suite (`R01..R22`)
+# Cross-Version Non-Regression & 25-Counterexample Suite (`R01..R25`)
 
 | ID | Regression Invariant / Counterexample | Result | Detail |
 | :---: | :--- | :---: | :--- |
@@ -24,3 +24,6 @@
 | `R20` | 1-Hole Anti-Unify & Disaggregated Proof Coverage Manifest | **PASS** | `holes_1=PASS univ=1,fin=1,oos=1` |
 | `R21` | Deep CarrierBindingSpec operator== & Strict instantiate_schema | **PASS** | `deep_eq=PASS extra/miss/carrier_rej=PASS` |
 | `R22` | Cold .lean Certificate Disk Tamper Rejection | **PASS** | `ok=1 ast_rej=1 sorry_rej=1` |
+| `R23` | P0-01 Irrelevant `n = n := rfl` Rejected in Reverify, Disk Replay & Gate 7 | **PASS** | `rev_rej=1 disk_rej=1 g7_rej=1` |
+| `R24` | P0-02 Narrow/Spec/Unreg Route Block, Referee Tamper & Runtime OOB | **PASS** | `oob=1 narrow=1 spec=1 unreg=1 ref_tamper=1` |
+| `R25` | Metered Lean Budget, RFC 4231 HMAC, Unbacked Export & C0 ELF Worker | **PASS** | `b603_rej=1 b700_ok=1 rfc4231=1 unbacked=1 c0_elf=1` |

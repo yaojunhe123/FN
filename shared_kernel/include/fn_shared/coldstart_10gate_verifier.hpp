@@ -34,71 +34,6 @@ inline bool json_file_valid_and_non_empty(const std::filesystem::path& p) {
     return s.find('{') != std::string::npos && s.find('}') != std::string::npos;
 }
 
-inline FnNativeFullVal runtime_val_to_full_abi(const RuntimeVal& rv) {
-    auto big_to_i128 = [](int8_t sgn, const BigUInt& bu) -> __int128 {
-        if (sgn == 0 || bu.is_zero()) return 0;
-        unsigned __int128 mag = 0u;
-        for (size_t i = 0; i < bu.limbs.size() && i < 4u; ++i) {
-            mag |= (static_cast<unsigned __int128>(bu.limbs[i]) << (i * 32u));
-        }
-        return (sgn < 0) ? (-static_cast<__int128>(mag - 1u) - 1) : static_cast<__int128>(mag);
-    };
-    FnNativeFullVal out{};
-    out.carrier = static_cast<uint8_t>(rv.carrier);
-    out.arity = rv.arity;
-    out.is_rat = (rv.carrier == CarrierTag::ExactRat) ? 1u : 0u;
-    out.is_iv = (rv.carrier == CarrierTag::IntervalQ64_64) ? 1u : 0u;
-    out.modulus = rv.modulus;
-    for (int k = 0; k < 4; ++k) {
-        out.lanes[k] = pack_i128_abi(rv.lanes[k]);
-        const ExactRat& rk = (k == 0) ? rv.rat : rv.rat_lanes[k];
-        out.rat_num[k] = pack_i128_abi(big_to_i128(rk.sign, rk.num));
-        out.rat_den[k] = pack_i128_abi(big_to_i128(1, rk.den));
-        const IntervalQ64_64& ik = (k == 0) ? rv.iv : rv.iv_lanes[k];
-        out.iv_lo[k] = pack_i128_abi(ik.lo);
-        out.iv_hi[k] = pack_i128_abi(ik.hi);
-    }
-    return out;
-}
-
-inline bool compare_vm_vs_native_full(
-    const VmExecResult& vm,
-    int32_t st_so,
-    const FnNativeFullVal& out_so,
-    std::string& err) {
-    if (st_so != static_cast<int32_t>(vm.status)) {
-        err = "status mismatch so=" + std::to_string(st_so) + " vm=" + std::to_string(static_cast<int>(vm.status));
-        return false;
-    }
-    if (vm.status != ExecStatus::Ok) return true;
-    if (out_so.arity != vm.val.arity) {
-        err = "arity mismatch so=" + std::to_string(out_so.arity) + " vm=" + std::to_string(vm.val.arity);
-        return false;
-    }
-    FnNativeFullVal vm_full = runtime_val_to_full_abi(vm.val);
-    for (uint8_t k = 0; k < vm.val.arity && k < 4u; ++k) {
-        if (vm.val.carrier == CarrierTag::IntervalQ64_64) {
-            if (unpack_i128_abi(out_so.iv_lo[k]) != unpack_i128_abi(vm_full.iv_lo[k]) ||
-                unpack_i128_abi(out_so.iv_hi[k]) != unpack_i128_abi(vm_full.iv_hi[k])) {
-                err = "interval [iv_lo, iv_hi] mismatch at lane " + std::to_string(k);
-                return false;
-            }
-        } else if (vm.val.carrier == CarrierTag::ExactRat) {
-            if (unpack_i128_abi(out_so.rat_num[k]) != unpack_i128_abi(vm_full.rat_num[k]) ||
-                unpack_i128_abi(out_so.rat_den[k]) != unpack_i128_abi(vm_full.rat_den[k])) {
-                err = "ExactRat mismatch at lane " + std::to_string(k);
-                return false;
-            }
-        } else {
-            if (unpack_i128_abi(out_so.lanes[k]) != unpack_i128_abi(vm_full.lanes[k])) {
-                err = "lane[" + std::to_string(k) + "] integer mismatch";
-                return false;
-            }
-        }
-    }
-    return true;
-}
-
 inline SnapshotVerificationReport verify_snapshot_10gates(
     const std::filesystem::path& snap_dir,
     const std::filesystem::path& constitution_dir,
@@ -171,7 +106,7 @@ inline SnapshotVerificationReport verify_snapshot_10gates(
                     cold.error_reason = "Trailing bits after state decode";
                 } else if (cold.organ_dir.size() != restored.organs.size() ||
                            cold.status_words.size() != restored.status_index.size() * 3u ||
-                           cold.route_words.size() != restored.routing_table.size() * 3u) {
+                           cold.route_words.size() != restored.routing_table.size() * 4u) {
                     g2_ok = false;
                     cold.error_reason = "On-disk CoW directory entry counts disagree with decoded state";
                 }
@@ -455,7 +390,7 @@ inline SnapshotVerificationReport verify_snapshot_10gates(
         std::string bsha = compute_state_canonical_sha256(restored);
         SystemState m1 = restored; m1.counterexamples.push_back({999u, 0u, "S", {1}, "a", "b", false});
         SystemState m2 = restored; m2.rng_state.s0 ^= 1ULL;
-        SystemState m3 = restored; m3.routing_table.push_back({99u, 0, 1u});
+        SystemState m3 = restored; m3.routing_table.push_back({99u, "canary_task", 0, 1u});
         SystemState m4 = restored; m4.learner_state.splitmix64_state ^= 1ULL;
         SystemState m5 = restored; m5.learner_state.topology_edges.push_back({991u, 992u, "canary_edge"});
         SystemState m6 = restored; m6.learner_state.op_prior_weights[0] ^= 1u;
@@ -481,6 +416,14 @@ inline SnapshotVerificationReport verify_snapshot_10gates(
         g7_ok = false;
         g7_detail = "Missing certs.json or proof_coverage_manifest.json";
     }
+    if (g7_ok && cov_txt.find("\"authority_backed\": true") == std::string::npos) {
+        g7_ok = false;
+        g7_detail = "proof_coverage_manifest.json missing authority_backed=true";
+    }
+    if (g7_ok && !restored.organs.empty() && cov_txt.find("\"unknown_unproved_count\": 0") == std::string::npos) {
+        g7_ok = false;
+        g7_detail = "proof_coverage_manifest.json reports non-zero unknown_unproved_count";
+    }
     for (const auto& o : restored.organs) {
         if (!g7_ok) break;
         if (canonical_ast_sha256(o.ast) != o.ast_sha256) { g7_ok = false; g7_detail = "AST hash mismatch"; break; }
@@ -491,10 +434,22 @@ inline SnapshotVerificationReport verify_snapshot_10gates(
             g7_detail = "Verified organ AST hash missing in certs.json for organ " + std::to_string(o.id);
             break;
         }
-        if (cov_txt.find("\"organ_id\": " + std::to_string(o.id)) == std::string::npos) {
+        std::string oid_key = "\"organ_id\": " + std::to_string(o.id);
+        size_t opos = cov_txt.find(oid_key);
+        if (opos == std::string::npos) {
             g7_ok = false;
             g7_detail = "proof_coverage_manifest.json missing organ " + std::to_string(o.id);
             break;
+        }
+        size_t oend = cov_txt.find("}", opos);
+        std::string oentry = (oend != std::string::npos) ? cov_txt.substr(opos, oend - opos) : cov_txt.substr(opos);
+        if (!oos) {
+            if (oentry.find("\"authority_verified\": true") == std::string::npos ||
+                oentry.find("\"evidence_level\": \"UnknownUnproved\"") != std::string::npos) {
+                g7_ok = false;
+                g7_detail = "proof_coverage_manifest.json unverified/UnknownUnproved entry for organ " + std::to_string(o.id);
+                break;
+            }
         }
     }
     if (g7_ok) {

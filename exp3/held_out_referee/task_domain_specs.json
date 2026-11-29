@@ -1,0 +1,102 @@
+{
+  "schema_version": "FN-PhysX-v2.1-Exp3-HeldOutReferee",
+  "learner_access_policy": "FORBIDDEN_FROM_LEARNER_READ_OR_IMPORT",
+  "preregistered_task_contracts": [
+    {
+      "task_spec_id": "EXP3_TASK0_CF_TARGET_AFFINE_998M",
+      "task_id": 0,
+      "stage_scope": "default",
+      "task_name": "TRIDOMAIN_CF_TARGET_AFFINE_TASK_0",
+      "spec_fn_name": "FNRefereeTriSpecs.specCfTargetAffine998M",
+      "spec_kind": "ModM_AffineParametricStep",
+      "required_domain_lo": -1000000000,
+      "required_domain_hi": 1000000000,
+      "max_resource_ticks": 32,
+      "preamble_relpath": "held_out_referee/referee_task_specs.lean"
+    },
+    {
+      "task_spec_id": "EXP3_TASK1_PHYS_AFFINE_1E9P7",
+      "task_id": 1,
+      "stage_scope": "default",
+      "task_name": "TRIDOMAIN_PHYS_AFFINE_1E9P7",
+      "spec_fn_name": "FNRefereeTriSpecs.specPhysAffine1e9p7",
+      "spec_kind": "ModM_AffineParametricStep",
+      "required_domain_lo": -1000000000,
+      "required_domain_hi": 1000000000,
+      "max_resource_ticks": 32,
+      "preamble_relpath": "held_out_referee/referee_task_specs.lean"
+    },
+    {
+      "task_spec_id": "EXP3_TASK2_MATH_RAT_FINITE",
+      "task_id": 2,
+      "stage_scope": "default",
+      "task_name": "TRIDOMAIN_MATH_RAT_FINITE_CONFORMANCE",
+      "spec_fn_name": "FNRefereeTriSpecs.specMathRatFiniteProbe",
+      "spec_kind": "ExactRat_AffineParametricStep",
+      "required_domain_lo": -1000000000,
+      "required_domain_hi": 1000000000,
+      "max_resource_ticks": 32,
+      "preamble_relpath": "held_out_referee/referee_task_specs.lean"
+    },
+    {
+      "task_spec_id": "EXP3_TASK3_AFFINE_COMPOSE_998M",
+      "task_id": 3,
+      "stage_scope": "default",
+      "task_name": "TRIDOMAIN_AFFINE_COMPOSE_998M",
+      "spec_fn_name": "FNRefereeTriSpecs.specAffineCompose998M",
+      "spec_kind": "AffinePairCompose_Tuple2_R1",
+      "required_domain_lo": -1000000000,
+      "required_domain_hi": 1000000000,
+      "max_resource_ticks": 32,
+      "preamble_relpath": "held_out_referee/referee_task_specs.lean"
+    },
+    {
+      "task_spec_id": "EXP3_TASK4_TWOBODY_FULL",
+      "task_id": 4,
+      "stage_scope": "default",
+      "task_name": "TRIDOMAIN_R2_TWOBODY_FULL",
+      "spec_fn_name": "FNRefereeTriSpecs.specTwoBodyFull",
+      "spec_kind": "TwoBodyFullStep_Tuple2_R2",
+      "required_domain_lo": 0,
+      "required_domain_hi": 1000000000,
+      "max_resource_ticks": 64,
+      "preamble_relpath": "held_out_referee/referee_task_specs.lean"
+    },
+    {
+      "task_spec_id": "EXP3_TASK5_TWOBODY_PISORT",
+      "task_id": 5,
+      "stage_scope": "default",
+      "task_name": "TRIDOMAIN_R2_TWOBODY_PISORT",
+      "spec_fn_name": "FNRefereeTriSpecs.specTwoBodyPiSort",
+      "spec_kind": "TwoBodyPiSort_Tuple2_R2",
+      "required_domain_lo": 0,
+      "required_domain_hi": 1000000000,
+      "max_resource_ticks": 64,
+      "preamble_relpath": "held_out_referee/referee_task_specs.lean"
+    },
+    {
+      "task_spec_id": "EXP3_TASK6_TWOBODY_QSTEP",
+      "task_id": 6,
+      "stage_scope": "default",
+      "task_name": "TRIDOMAIN_R2_TWOBODY_QSTEP",
+      "spec_fn_name": "FNRefereeTriSpecs.specTwoBodyQuotStep",
+      "spec_kind": "TwoBodyQuotStep_Tuple2_R2",
+      "required_domain_lo": 0,
+      "required_domain_hi": 1000000000,
+      "max_resource_ticks": 64,
+      "preamble_relpath": "held_out_referee/referee_task_specs.lean"
+    },
+    {
+      "task_spec_id": "EXP3_TASK7_TWOBODY_OBS_PIPELINE",
+      "task_id": 7,
+      "stage_scope": "default",
+      "task_name": "TRIDOMAIN_R2_TWOBODY_OBS_PIPELINE",
+      "spec_fn_name": "FNRefereeTriSpecs.specTwoBodyObsPipeline",
+      "spec_kind": "TwoBodyObsPipeline_R2",
+      "required_domain_lo": 0,
+      "required_domain_hi": 1000000000,
+      "max_resource_ticks": 128,
+      "preamble_relpath": "held_out_referee/referee_task_specs.lean"
+    }
+  ]
+}
